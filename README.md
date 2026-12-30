@@ -4,6 +4,10 @@ Lookout is unofficial firmware for the Radtel RT-950 Pro. It adds a receive-only
 
 This build is for personal, noncommercial use by a licensed amateur. Transmit stays inside the US amateur bands.
 
+## Credits
+
+Lookout is an unofficial fork of Ferrite (https://ferritefw.dev), the free firmware for the Radtel RT-950 Pro by Alex Harvey (VA7IF). Huge thanks to Alex for writing Ferrite and publishing its source. Lookout is not affiliated with or endorsed by the Ferrite project.
+
 ## Why this base
 
 `git merge-base` cannot name a shared commit: Lookout's history starts at its own initial commit, and the Ferrite tree was imported as a snapshot. This tree is Ferrite `v0.9.20` (`a685955`) with the Lookout changes applied on top. That tag adds dual scan (MENU 0 1 6), the faster scan engine, and the user boot picture. Channel scans that span VHF and UHF use Ferrite's dual scan. The activity scanner is a range scan, and dual scan walks a channel list of at most 512 stops, so the activity sweep stays on the range engine. The Lookout boot screen still draws during the logo time. A user boot picture still shows after that screen when 0 7 3 3 selects Picture. The boot line reads `Ferrite 0.9.20`.
