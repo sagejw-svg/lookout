@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lookout v5 — Unofficial RT-950 Pro Activity Scanner &amp; SIGINT Firmware</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>LOOKOUT</span>
+      <small>v5 · UNOFFICIAL</small>
+    </a>
+    <nav class="links">
+      <a href="index.html" class="active">Home</a>
+      <a href="index.html#features">Features</a>
+      <a href="index.html#screenshots">Screenshots</a>
+      <a href="index.html#install">Install &amp; Live View</a>
+      <a href="index.html#downloads">Downloads</a>
+      <a href="simulator.html" class="">Try in Browser</a>
+      <a href="manual.html" class="">Manual</a>
+      <a href="https://github.com/sagejw-svg/lookout" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+<div class="notice-banner">
+  <div class="wrap">
+    <strong>Unofficial build — untested on hardware.</strong> Lookout is built from <a href="https://ferritefw.dev/" target="_blank" rel="noopener">Ferrite</a> (commit <code>3e444b2</code>) for personal, noncommercial use. It is not an official Ferrite release and is not supported or endorsed by the Ferrite project.
+  </div>
+</div>
+
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="kicker">Radtel RT-950 Pro · Unofficial Fork Based on Ferrite</div>
+      <h1>Fast receive-only activity scanning, GPS diagnostics &amp; Close Call.</h1>
+      <p class="lead">
+        Lookout keeps daily US amateur-radio transceiver operation and layers a 15&nbsp;ms activity scanner, Close Call lock, GPS map &amp; satellite views, FM RDS survey, GPS triangulation, overnight watch, and read-only JSON logging on top of Ferrite commit <code>3e444b2</code>.
+      </p>
+      <div class="btn-row">
+        <a class="btn primary" href="simulator.html">Try Lookout in Your Browser</a>
+        <a class="btn amber" href="#downloads">Download v5 (.ffw)</a>
+        <a class="btn" href="manual.html">Read the Manual</a>
+        <a class="btn" href="https://github.com/sagejw-svg/lookout" target="_blank" rel="noopener">Source on GitHub</a>
+      </div>
+    </div>
+    <div class="hero-screen">
+      <div class="bezel">
+        <img src="img/v4_close_call.png" alt="Lookout Close Call lock on 146.520 MHz">
+        <div class="bezel-cap">CLOSE CALL · 146.520 MHz</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What's in Lookout v5</h2>
+    <p class="sub">All scanner and survey tools (key <code>8</code> on the activity scan) are receive-only. Transmit in <code>lookout-tx</code> remains locked to US amateur bands.</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Fast Activity Scanner <span class="tag rx">RX ONLY</span></h3>
+        <p>Sweeps at 15&nbsp;ms per step with an adaptive noise floor (10&nbsp;dB default margin), band-plan labels, and optional public location packs (<code>San Diego</code>, <code>Phoenix</code>, <code>Bradley, CA</code>, <code>Ramona, CA</code>, <code>Morgan Hill</code>, <code>All packs</code>).</p>
+      </div>
+      <div class="card">
+        <h3>Close Call <span class="tag rx">RX ONLY</span></h3>
+        <p>Uses Ferrite's frequency counter for near-instant lock on strong nearby transmitters, with fast-sweep fallback on 6&nbsp;m below 64&nbsp;MHz. Logs hits with peak RSSI and GPS stamp.</p>
+      </div>
+      <div class="card">
+        <h3>GPS Diagnostics &amp; Map <span class="tag">ATGM336H</span></h3>
+        <p>No fix / 2D / 3D status, HDOP, altitude, speed, satellite SNR bar graph, raw NMEA 0183 monitor, and a north-up grid map with trail, scale bar, and nearest pack bearing.</p>
+      </div>
+      <div class="card">
+        <h3>FM RDS Survey <span class="tag rx">v5 TOOL</span></h3>
+        <p>Walks the FM broadcast band on the SI4732, logging PS station names, PI/PTY, Radio Text, GPS coordinates, and an unconfirmed "HD likely" signal-strength hint.</p>
+      </div>
+      <div class="card">
+        <h3>Triangulation &amp; Yagi Bearing <span class="tag rx">v5 TOOL</span></h3>
+        <p>Logs GPS-stamped RSSI samples as you move to estimate a transmitter's center and uncertainty radius, plus a manual Yagi peak-sweep bearing mode for crossing lines.</p>
+      </div>
+      <div class="card">
+        <h3>Marine Ch 70 DSC Watch <span class="tag rx">v5 TOOL</span></h3>
+        <p>Receive-only carrier activity watch on 156.525&nbsp;MHz (Marine Ch 70). Flags activity bursts only; does not decode MMSI or distress frames and never transmits on marine frequencies.</p>
+      </div>
+      <div class="card">
+        <h3>Repeater Save <span class="tag rx">v5 TOOL</span></h3>
+        <p>Saves a heard repeater with its detected CTCSS/DCS tone and standard band offset, or stores it as a receive-only channel when no tone is detected.</p>
+      </div>
+      <div class="card">
+        <h3>Overnight Watch &amp; Summary <span class="tag rx">v5 TOOL</span></h3>
+        <p>Runs unattended logging with the screen off overnight. Any keypress in the morning shows a concise summary of logged hits, DSC alerts, and 900&nbsp;MHz bursts.</p>
+      </div>
+      <div class="card">
+        <h3>900 MHz LoRa Watch <span class="tag warn">EXPERIMENTAL</span></h3>
+        <p>Activity watch on 906.875&nbsp;MHz / 902–928&nbsp;MHz for strong nearby Meshtastic/LoRa bursts (no LoRa decode; analog path above 520&nbsp;MHz is untested on hardware).</p>
+      </div>
+      <div class="card">
+        <h3>Ferrite Tools Wired In <span class="tag">CORE</span></h3>
+        <p>NOAA SAME weather alerts, APRS receive, fox hunt, and CW Morse ID are wired directly into Lookout's event log and dual-copy SPI flash ring.</p>
+      </div>
+      <div class="card">
+        <h3>CSV / KML / GPX &amp; Sync <span class="tag">TOOLS</span></h3>
+        <p>Export GPS-stamped logs to CSV, KML, or GPX, or pull <code>radtel.v1</code> JSON read-only over the CH340 cable with <code>tools/lookout_sync.py</code> and optional systemd user units.</p>
+      </div>
+      <div class="card">
+        <h3>Safe Dual-Image Design <span class="tag warn">SAFETY</span></h3>
+        <p><code>lookout-bringup</code> cannot write SPI flash and has no transmit code. Verify hardware on bringup before flashing <code>lookout-tx</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <h2>Screenshots</h2>
+    <p class="sub">Captured from the Lookout simulator (240&times;320 RT-950 Pro display). Click any screenshot to enlarge.</p>
+    <div class="gallery">
+
+  <div class="shot" data-src="img/v4_activity_scan.png" data-title="Activity Scan" data-cap="15 ms fast sweep with adaptive noise floor and band labels">
+    <img src="img/v4_activity_scan.png" alt="Activity Scan" loading="lazy">
+    <div class="shot-title">Activity Scan</div>
+    <div class="shot-cap">15 ms fast sweep with adaptive noise floor and band labels</div>
+  </div>
+
+  <div class="shot" data-src="img/v4_activity_settings.png" data-title="Scan Settings" data-cap="Tune fast-pass speed, margin (dB), and priority ranges">
+    <img src="img/v4_activity_settings.png" alt="Scan Settings" loading="lazy">
+    <div class="shot-title">Scan Settings</div>
+    <div class="shot-cap">Tune fast-pass speed, margin (dB), and priority ranges</div>
+  </div>
+
+  <div class="shot" data-src="img/v4_close_call.png" data-title="Close Call Lock" data-cap="Rapid frequency-counter lock on nearby transmitters">
+    <img src="img/v4_close_call.png" alt="Close Call Lock" loading="lazy">
+    <div class="shot-title">Close Call Lock</div>
+    <div class="shot-cap">Rapid frequency-counter lock on nearby transmitters</div>
+  </div>
+
+  <div class="shot" data-src="img/v4_gps.png" data-title="GPS Diagnostics" data-cap="Fix mode, satellites used, HDOP, coordinates, and pack bearing">
+    <img src="img/v4_gps.png" alt="GPS Diagnostics" loading="lazy">
+    <div class="shot-title">GPS Diagnostics</div>
+    <div class="shot-cap">Fix mode, satellites used, HDOP, coordinates, and pack bearing</div>
+  </div>
+
+  <div class="shot" data-src="img/v4_gps_map.png" data-title="GPS Map" data-cap="North-up grid map with position marker, trail, and scale bar">
+    <img src="img/v4_gps_map.png" alt="GPS Map" loading="lazy">
+    <div class="shot-title">GPS Map</div>
+    <div class="shot-cap">North-up grid map with position marker, trail, and scale bar</div>
+  </div>
+
+  <div class="shot" data-src="img/v4_gps_sats.png" data-title="GPS Satellites" data-cap="Per-satellite SNR bar graph for in-view and used birds">
+    <img src="img/v4_gps_sats.png" alt="GPS Satellites" loading="lazy">
+    <div class="shot-title">GPS Satellites</div>
+    <div class="shot-cap">Per-satellite SNR bar graph for in-view and used birds</div>
+  </div>
+
+  <div class="shot" data-src="img/v4_gps_nmea.png" data-title="Raw NMEA" data-cap="Live NMEA 0183 sentence monitor (GGA, RMC, GSA, GSV)">
+    <img src="img/v4_gps_nmea.png" alt="Raw NMEA" loading="lazy">
+    <div class="shot-title">Raw NMEA</div>
+    <div class="shot-cap">Live NMEA 0183 sentence monitor (GGA, RMC, GSA, GSV)</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_tools.png" data-title="Lookout Tools" data-cap="Press 8 on Activity Scan for all v5 receive-only tools">
+    <img src="img/v5_tools.png" alt="Lookout Tools" loading="lazy">
+    <div class="shot-title">Lookout Tools</div>
+    <div class="shot-cap">Press 8 on Activity Scan for all v5 receive-only tools</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_rds.png" data-title="FM RDS Survey" data-cap="Walks FM broadcast band logging PS names and HD hints">
+    <img src="img/v5_rds.png" alt="FM RDS Survey" loading="lazy">
+    <div class="shot-title">FM RDS Survey</div>
+    <div class="shot-cap">Walks FM broadcast band logging PS names and HD hints</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_rds_station.png" data-title="RDS Station Detail" data-cap="PI code, PTY, HD signal-strength hint, and GPS stamp">
+    <img src="img/v5_rds_station.png" alt="RDS Station Detail" loading="lazy">
+    <div class="shot-title">RDS Station Detail</div>
+    <div class="shot-cap">PI code, PTY, HD signal-strength hint, and GPS stamp</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_triangulate.png" data-title="GPS Triangulation" data-cap="Builds an RSSI-weighted estimate as you move with GPS">
+    <img src="img/v5_triangulate.png" alt="GPS Triangulation" loading="lazy">
+    <div class="shot-title">GPS Triangulation</div>
+    <div class="shot-cap">Builds an RSSI-weighted estimate as you move with GPS</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_bearing.png" data-title="Yagi Bearing" data-cap="Manual directional antenna peak-sweep bearing logger">
+    <img src="img/v5_bearing.png" alt="Yagi Bearing" loading="lazy">
+    <div class="shot-title">Yagi Bearing</div>
+    <div class="shot-cap">Manual directional antenna peak-sweep bearing logger</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_dsc.png" data-title="Marine Ch 70 DSC Watch" data-cap="Receive-only carrier activity watch on 156.525 MHz">
+    <img src="img/v5_dsc.png" alt="Marine Ch 70 DSC Watch" loading="lazy">
+    <div class="shot-title">Marine Ch 70 DSC Watch</div>
+    <div class="shot-cap">Receive-only carrier activity watch on 156.525 MHz</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_repeater.png" data-title="Repeater Save" data-cap="Saves heard repeater with detected tone and standard offset">
+    <img src="img/v5_repeater.png" alt="Repeater Save" loading="lazy">
+    <div class="shot-title">Repeater Save</div>
+    <div class="shot-cap">Saves heard repeater with detected tone and standard offset</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_overnight.png" data-title="Overnight Watch" data-cap="Screen-off unattended logging for overnight band watch">
+    <img src="img/v5_overnight.png" alt="Overnight Watch" loading="lazy">
+    <div class="shot-title">Overnight Watch</div>
+    <div class="shot-cap">Screen-off unattended logging for overnight band watch</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_morning.png" data-title="Morning Summary" data-cap="One-key summary of overnight hits, DSC alerts, and bursts">
+    <img src="img/v5_morning.png" alt="Morning Summary" loading="lazy">
+    <div class="shot-title">Morning Summary</div>
+    <div class="shot-cap">One-key summary of overnight hits, DSC alerts, and bursts</div>
+  </div>
+
+  <div class="shot" data-src="img/v5_lora.png" data-title="900 MHz LoRa Watch" data-cap="Experimental 906.875 MHz / 902–928 MHz burst watch">
+    <img src="img/v5_lora.png" alt="900 MHz LoRa Watch" loading="lazy">
+    <div class="shot-title">900 MHz LoRa Watch</div>
+    <div class="shot-cap">Experimental 906.875 MHz / 902–928 MHz burst watch</div>
+  </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install via Ferrite Console &amp; Remote Live View</h2>
+    <p class="sub">Lookout uses <a href="https://console.ferritefw.dev" target="_blank" rel="noopener">Ferrite Console</a> in Chrome or Edge over the radio's USB CH340 cable. Always install official Ferrite first so your stock calibration backup is verified before running any custom build.</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">STEP 1 · STOCK BACKUP &amp; OFFICIAL FERRITE</div>
+        <h3>Install Official Ferrite First</h3>
+        <p>Charge the radio above 50%, plug in the CH340 cable, and open <a href="https://console.ferritefw.dev" target="_blank" rel="noopener">console.ferritefw.dev</a> in Chrome or Edge. Go to <strong>Firmware &rsaquo; Install</strong>, take <strong>two matching full backups</strong> of your stock radio (keep them private — they hold calibration), and install official Ferrite first.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">STEP 2 · SAFE BRINGUP IMAGE</div>
+        <h3>Flash <code>lookout-bringup-v5.ffw</code></h3>
+        <p>In Ferrite Console, open <strong>Firmware &rsaquo; Update &rsaquo; Advanced &rsaquo; install an update file</strong>, select <code>lookout-bringup-v5.ffw</code>, and tick <strong>Allow unsigned files</strong>. Bringup cannot write SPI flash and has no TX code. Run the checks in <a href="manual.html#testing">TESTING.md</a>.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">STEP 3 · FULL IMAGE</div>
+        <h3>Flash <code>lookout-tx-v5.ffw</code></h3>
+        <p>Once bringup checks out, repeat <strong>Firmware &rsaquo; Update &rsaquo; Advanced &rsaquo; install an update file</strong> with <code>lookout-tx-v5.ffw</code> and <strong>Allow unsigned files</strong> ticked. Then set your own callsign under <code>MENU 0 8 6 1</code> (public builds default to <code>NOCALL</code>).</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <h3>Remote View with Console Live View</h3>
+      <p>With the radio connected over USB to <a href="https://console.ferritefw.dev" target="_blank" rel="noopener">Ferrite Console</a> in Chrome or Edge, open <strong>Live View</strong> to mirror the radio's 240&times;320 display on your computer in real time, press keypad buttons remotely, navigate menus, and capture clean screenshots while monitoring Lookout.</p>
+    </div>
+
+    <div class="callout warn">
+      <h3>Setting Your Callsign</h3>
+      <p>Public builds default to <code>NOCALL</code> (APRS <code>NOCALL-7</code>). Set your own callsign during first-run setup or on the radio at <code>MENU 0 8 6 1</code>. If building from source, change the one-line constant <code>DEFAULT_CALLSIGN</code> in <code>crates/ferrite-app/src/settings.rs</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="downloads">
+  <div class="wrap">
+    <h2>Downloads (Lookout v5)</h2>
+    <p class="sub">Prerelease binaries built from the scrubbed public <code>lookout</code> branch (default callsign <code>NOCALL</code>, <code>Bradley, CA</code> pack). Both images pass <code>slowcheck</code>, <code>stackcheck</code>, <code>stallcheck</code>, and <code>regcheck</code>, but are <strong>untested on physical hardware</strong>.</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Image</th>
+          <th>Purpose</th>
+          <th>SHA-256</th>
+          <th>Download</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>lookout-bringup-v5.ffw</code></td>
+          <td>Safe first-flash image (no SPI flash writes, no TX, bench commands enabled)</td>
+          <td class="sha">78a1721cbbe68e2f3e807fb9fb84d742d3e69242770ba2bfe1b25b6072d86e23</td>
+          <td><a class="btn" href="https://github.com/sagejw-svg/lookout/releases/download/lookout-v5/lookout-bringup-v5.ffw">Download (990 KB)</a></td>
+        </tr>
+        <tr>
+          <td><code>lookout-tx-v5.ffw</code></td>
+          <td>Full Lookout v5 image (US amateur bands TX only, persistent flash event ring)</td>
+          <td class="sha">65fb5f6a0eca81193339a7039c72e3654b24a6a641a9fd1be9d01a6a681a2788</td>
+          <td><a class="btn" href="https://github.com/sagejw-svg/lookout/releases/download/lookout-v5/lookout-tx-v5.ffw">Download (908 KB)</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:1rem;">
+      See the <a href="https://github.com/sagejw-svg/lookout/releases/tag/lookout-v5" target="_blank" rel="noopener">Lookout v5 Release Page on GitHub</a> for full release notes, or <a href="simulator.html">try Lookout right now in your browser</a>.
+    </p>
+  </div>
+</section>
+
+
+<footer>
+  <div class="wrap">
+    <p><strong>Lookout</strong> is an unofficial fork built from <a href="https://github.com/FerriteFW/ferrite" target="_blank" rel="noopener">Ferrite</a> and is not affiliated with, endorsed by, or supported by the Ferrite project.</p>
+    <p>Licensed under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener">PolyForm Noncommercial License 1.0.0</a>. Free for personal and noncommercial use; commercial use requires a separate license from the copyright holder.</p>
+    <p><code>Required Notice: Copyright 2026 Alex Harvey (https://ferritefw.dev)</code></p>
+  </div>
+</footer>
+
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+  <div class="lightbox-inner">
+    <img id="lbImg" src="" alt="">
+    <h4 id="lbTitle"></h4>
+    <p id="lbCap"></p>
+    <button class="ctrl-btn" id="lbClose">Close</button>
+  </div>
+</div>
+
+<script>
+const lb = document.getElementById('lightbox');
+const lbImg = document.getElementById('lbImg');
+const lbTitle = document.getElementById('lbTitle');
+const lbCap = document.getElementById('lbCap');
+document.querySelectorAll('.shot').forEach(el => {
+  el.addEventListener('click', () => {
+    lbImg.src = el.dataset.src;
+    lbImg.alt = el.dataset.title;
+    lbTitle.textContent = el.dataset.title;
+    lbCap.textContent = el.dataset.cap;
+    lb.classList.add('open');
+  });
+});
+document.getElementById('lbClose').addEventListener('click', () => lb.classList.remove('open'));
+lb.addEventListener('click', e => { if (e.target === lb) lb.classList.remove('open'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+</script>
+</body>
+</html>

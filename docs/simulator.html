@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Try Lookout in Your Browser — WebAssembly Simulator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>LOOKOUT</span>
+      <small>v5 · UNOFFICIAL</small>
+    </a>
+    <nav class="links">
+      <a href="index.html" class="">Home</a>
+      <a href="index.html#features">Features</a>
+      <a href="index.html#screenshots">Screenshots</a>
+      <a href="index.html#install">Install &amp; Live View</a>
+      <a href="index.html#downloads">Downloads</a>
+      <a href="simulator.html" class="active">Try in Browser</a>
+      <a href="manual.html" class="">Manual</a>
+      <a href="https://github.com/sagejw-svg/lookout" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+<div class="notice-banner">
+  <div class="wrap">
+    <strong>Unofficial build — untested on hardware.</strong> Lookout is built from <a href="https://ferritefw.dev/" target="_blank" rel="noopener">Ferrite</a> (commit <code>3e444b2</code>) for personal, noncommercial use. It is not an official Ferrite release and is not supported or endorsed by the Ferrite project.
+  </div>
+</div>
+
+
+<section>
+  <div class="wrap">
+    <div class="kicker">WebAssembly Simulator · Runs 100% Locally in Your Browser</div>
+    <h1>Try Lookout in Your Browser</h1>
+    <p class="sub">
+      The real Lookout v5 UI, state machine, and simulated radio compiled to WebAssembly (<code>sim-web</code>). Click keys on the radio panel, use your keyboard, jump directly to any screen, or inject simulated GPS, SAME, APRS, FM RDS, and fox-hunt events.
+    </p>
+
+    <div class="sim-layout">
+      <div class="sim-canvas-wrap">
+        <canvas id="simCanvas" width="315" height="506"></canvas>
+        <div class="sim-status" id="simStatus">Loading ferrite_sim_web.wasm…</div>
+      </div>
+
+      <div class="sim-controls">
+        <div class="ctrl-box">
+          <h3>JUMP TO SCREEN</h3>
+          <div class="ctrl-row">
+            <select id="destSelect" aria-label="Jump to screen">
+              <option value="">Loading screens…</option>
+            </select>
+            <button class="ctrl-btn" id="jumpBtn">Go</button>
+            <button class="ctrl-btn" id="resetBtn">Reboot</button>
+          </div>
+        </div>
+
+        <div class="ctrl-box">
+          <h3>SIMULATOR EVENTS</h3>
+          <div class="ctrl-row">
+            <button class="ctrl-btn" data-ev="2">GPS: Off / Search / Fix</button>
+            <button class="ctrl-btn" data-ev="14">FM Broadcast RDS</button>
+            <button class="ctrl-btn" data-ev="1">SAME Weather Alert</button>
+            <button class="ctrl-btn" data-ev="0">APRS Message</button>
+            <button class="ctrl-btn" data-ev="16">Fox Hunt Signal</button>
+            <button class="ctrl-btn" data-ev="10">Cycle Home Layout</button>
+            <button class="ctrl-btn" data-ev="5">Power Switch (VOL)</button>
+          </div>
+        </div>
+
+        <div class="ctrl-box">
+          <h3>QUICK LOOKOUT SHORTCUTS</h3>
+          <p style="margin:0 0 0.6rem; color:var(--muted); font-size:0.88rem;">
+            From Home, open Activity Scan via <strong>MENU 0 4 9</strong> (or pick <em>B28 Activity scan</em> in the Jump dropdown). Inside Activity Scan, press <code>8</code> for Lookout v5 tools (RDS survey, Triangulate, Yagi bearing, DSC watch, Repeater save, Overnight, LoRa watch), <code>6</code> for Scan settings, or <code>5</code> for GPS pages.
+          </p>
+        </div>
+
+        <div class="ctrl-box">
+          <h3>KEYBOARD CONTROLS</h3>
+          <div class="kbd-list">
+            <div><kbd>Enter</kbd> MENU / OK</div>
+            <div><kbd>Esc</kbd> BACK</div>
+            <div><kbd>0</kbd>–<kbd>9</kbd> Digits</div>
+            <div><kbd>Arrows</kbd> D-Pad</div>
+            <div><kbd>[</kbd> / <kbd>]</kbd> Channel knob</div>
+            <div><kbd>S</kbd> SLOT (A·B·C)</div>
+            <div><kbd>V</kbd> V/M</div>
+            <div><kbd>,</kbd> * &nbsp; <kbd>.</kbd> #</div>
+            <div><kbd>Q</kbd> SIDE1 &nbsp; <kbd>W</kbd> SIDE2</div>
+            <div><kbd>Space</kbd> PTT A</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<footer>
+  <div class="wrap">
+    <p><strong>Lookout</strong> is an unofficial fork built from <a href="https://github.com/FerriteFW/ferrite" target="_blank" rel="noopener">Ferrite</a> and is not affiliated with, endorsed by, or supported by the Ferrite project.</p>
+    <p>Licensed under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener">PolyForm Noncommercial License 1.0.0</a>. Free for personal and noncommercial use; commercial use requires a separate license from the copyright holder.</p>
+    <p><code>Required Notice: Copyright 2026 Alex Harvey (https://ferritefw.dev)</code></p>
+  </div>
+</footer>
+
+
+<script>
+(async function() {
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  const statusEl = document.getElementById('simStatus');
+  const destSelect = document.getElementById('destSelect');
+
+  try {
+    const resp = await fetch('ferrite_sim_web.wasm');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const bytes = await resp.arrayBuffer();
+    const { instance: { exports: x } } = await WebAssembly.instantiate(bytes, {});
+    const dec = new TextDecoder();
+    const str = (p) => dec.decode(new Uint8Array(x.memory.buffer, p, x.text_len()));
+
+    const scale = window.devicePixelRatio >= 2 ? 2 : 1;
+    x.init(scale, 0);
+    x.set_clock(Math.floor(Date.now() / 1000));
+
+    canvas.width = x.width();
+    canvas.height = x.height();
+    canvas.style.width = (x.width() / scale) + 'px';
+    canvas.style.height = (x.height() / scale) + 'px';
+
+    // Populate Jump dropdown
+    const n = x.dest_count();
+    destSelect.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = str(x.dest_name(i));
+      destSelect.appendChild(opt);
+    }
+
+    document.getElementById('jumpBtn').addEventListener('click', () => {
+      x.jump(Number(destSelect.value));
+    });
+    destSelect.addEventListener('change', () => {
+      x.jump(Number(destSelect.value));
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      x.init(scale, 0);
+      x.set_clock(Math.floor(Date.now() / 1000));
+    });
+    document.querySelectorAll('[data-ev]').forEach(btn => {
+      btn.addEventListener('click', () => x.event(Number(btn.dataset.ev)));
+    });
+
+    // Pointer events on panel
+    function panelCoords(e) {
+      const r = canvas.getBoundingClientRect();
+      return [
+        Math.round((e.clientX - r.left) * (canvas.width / r.width)),
+        Math.round((e.clientY - r.top) * (canvas.height / r.height))
+      ];
+    }
+    let down = false;
+    canvas.addEventListener('pointerdown', e => {
+      canvas.setPointerCapture(e.pointerId);
+      down = true;
+      const [px, py] = panelCoords(e);
+      x.mouse(px, py, 1);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!down) return;
+      const [px, py] = panelCoords(e);
+      x.mouse(px, py, 1);
+    });
+    canvas.addEventListener('pointerup', e => {
+      down = false;
+      const [px, py] = panelCoords(e);
+      x.mouse(px, py, 0);
+    });
+    canvas.addEventListener('pointercancel', e => {
+      down = false;
+      const [px, py] = panelCoords(e);
+      x.mouse(px, py, 0);
+    });
+
+    // Keyboard mapping
+    const keyMap = {
+      '0': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9,
+      ',': 10, '*': 10, '.': 11, '#': 11,
+      'Enter': 12, 's': 13, 'S': 13, 'v': 14, 'V': 14, 'Escape': 15, 'Backspace': 15,
+      'ArrowUp': 16, 'ArrowDown': 17, 'ArrowLeft': 18, 'ArrowRight': 19,
+      'q': 20, 'Q': 20, 'w': 21, 'W': 21, ' ': 22
+    };
+    window.addEventListener('keydown', e => {
+      if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT')) return;
+      if (e.key === '[') { x.knob(-1); e.preventDefault(); return; }
+      if (e.key === ']') { x.knob(1); e.preventDefault(); return; }
+      if (e.key in keyMap) {
+        if (!e.repeat) x.key(keyMap[e.key], 1);
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key in keyMap) {
+        x.key(keyMap[e.key], 0);
+        e.preventDefault();
+      }
+    });
+
+    const t0 = performance.now();
+    let lastStatus = 0;
+    function tick(now) {
+      const ms = Math.max(0, Math.floor(now - t0));
+      const p = x.frame(ms);
+      const w = x.width();
+      const h = x.height();
+      const img = new ImageData(new Uint8ClampedArray(x.memory.buffer, p, w * h * 4), w, h);
+      ctx.putImageData(img, 0, 0);
+      if (now - lastStatus > 250) {
+        statusEl.textContent = str(x.status_text());
+        lastStatus = now;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  } catch (err) {
+    statusEl.textContent = 'Could not load simulator WASM: ' + err.message;
+    statusEl.style.color = '#f87171';
+  }
+})();
+</script>
+</body>
+</html>
