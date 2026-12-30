@@ -1,37 +1,56 @@
 name: Bug report
-description: Something on the radio doesn't work as the user guide says.
+description: Something in Lookout does not work as the manual says.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. We fix bugs in official releases: a bug seen only on an unofficial build (your own, or someone else's changed one) is closed unless it also happens on an official release.
+        Report Lookout bugs here: https://github.com/sagejw-svg/lookout/issues
+        If the same bug also happens on official Ferrite, report that Ferrite bug upstream. Do not send Lookout-only bugs to Ferrite.
+        Public images default to NOCALL. Do not include a personal callsign, a street address, or a private coordinate.
   - type: input
     id: version
     attributes:
-      label: Version
-      description: The version line from About (MENU 0 9 8), as it reads, for example "v0.9.7 1a2b3c4".
+      label: Lookout version line
+      description: The version line from About (MENU 0 9 8), as it reads.
+      placeholder: Lookout v9
     validations:
       required: true
   - type: dropdown
-    id: official
+    id: build
     attributes:
-      label: Official or unofficial
-      description: About's top row says "Version" on an official release and "Unofficial" on any other.
+      label: Build
       options:
-        - Version (an official release)
-        - Unofficial
+        - TX
+        - Bring-up
+        - Public TX
+        - Public bring-up
+        - Simulator
     validations:
       required: true
   - type: textarea
-    id: what
+    id: steps
     attributes:
-      label: What happened
-      description: What you did, what happened, what you expected. The keys you pressed help most.
+      label: Steps
+      description: What you did, including the keys you pressed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: radio
+    attributes:
+      label: Radio state
+      description: Battery, GPS fix or no fix, scan or watch running, Bluetooth on or off, and anything else on the status line.
     validations:
       required: true
   - type: textarea
     id: more
     attributes:
       label: Anything else
-      description: Photos of the screen, Console's debug info (About › Save debug info), how often it happens.
+      description: Photos of the screen, how often it happens, and whether official Ferrite does the same thing.

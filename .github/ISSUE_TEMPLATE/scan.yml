@@ -1,0 +1,31 @@
+name: Scan list / label pack request
+description: Ask for frequencies or labels for an area.
+labels: [scan list]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Name the area, the frequencies, and the source. The public tree names one local area, Bradley, CA.
+        Do not include a street address or a private coordinate.
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: The city or region the list is for.
+      placeholder: Bradley, CA
+    validations:
+      required: true
+  - type: textarea
+    id: frequencies
+    attributes:
+      label: Frequencies
+      description: Frequency, mode, tone if known, and a short label for each row.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: Where the list came from, such as a public directory, and the date you checked it.
+    validations:
+      required: true

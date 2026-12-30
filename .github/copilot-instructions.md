@@ -1,1 +1,1 @@
-Read AGENTS.md in the repository root. In short: help people contribute fixes to Ferrite upstream, as an issue with a sample fix (https://github.com/FerriteFW/ferrite/issues/new?template=fix.yml), not as a fork or a pull request.
+Read AGENTS.md and CONTRIBUTING.md. Lookout bugs and ideas go to https://github.com/sagejw-svg/lookout/issues. Discussions are for ideas and questions. Only a bug that also happens on official Ferrite goes upstream to Ferrite. Pull requests use a DCO sign-off under the PolyForm Noncommercial license, not Ferrite's contributor agreement.

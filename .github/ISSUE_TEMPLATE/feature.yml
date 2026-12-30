@@ -1,0 +1,29 @@
+name: Feature idea
+description: A Lookout idea. Start with the problem, then the idea.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas and questions can also go in Discussions: https://github.com/sagejw-svg/lookout/discussions
+        SIGINT features stay receive-only.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: How you would like it to work.
+      placeholder: GPS satellite sky view
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Sketches, screenshots, or a related issue.
