@@ -848,7 +848,7 @@ fn home_layouts() {
     let mut t = T::new();
     let mut fb = FrameBuffer::new();
     t.live.slots[0] = SlotLive { freq: t.freq(), squelch_open: true, carrier: true, rssi: -85, ..Default::default() };
-    for l in [1, 2] {
+    for l in [1, 2, 3] {
         t.app.set_layout(l);
         t.wait(3000);
         t.render(&mut fb);

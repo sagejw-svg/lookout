@@ -396,10 +396,10 @@ fn summary(app: &App, n: u16) -> [Buf<32>; 7] {
     if s.clock_gps {
         v[3].push(b", GPS");
     }
-    let _ = uwrite!(v[4], "{} \u{b7} {}", LAYOUTS.at(s.layout as usize % 3), THEMES.at(s.theme as usize % THEMES.len()));
+    let _ = uwrite!(v[4], "{} \u{b7} {}", LAYOUTS.at(s.layout as usize % LAYOUTS.len()), THEMES.at(s.theme as usize % THEMES.len()));
     // (too long for its row: the layout whole, not its colours)
     if text4_width(v[4].as_bytes(), &BODY) > layout::LOOK_W {
-        v[4].set(LAYOUTS.at(s.layout as usize % 3).as_bytes());
+        v[4].set(LAYOUTS.at(s.layout as usize % LAYOUTS.len()).as_bytes());
     }
     let mut bs = Buf::<16>::new();
     app.item_text(Item::BatterySave, true, &mut bs);
@@ -457,7 +457,7 @@ impl Setup {
                 }
             }
             Ask::Look => {
-                row(b"Home", LAYOUTS.at(app.set.layout as usize % 3).as_bytes(), self.row == 0);
+                row(b"Home", LAYOUTS.at(app.set.layout as usize % LAYOUTS.len()).as_bytes(), self.row == 0);
                 row(b"Theme", THEMES.at(app.set.theme as usize % THEMES.len()).as_bytes(), self.row == 1);
             }
             Ask::BatterySave => {

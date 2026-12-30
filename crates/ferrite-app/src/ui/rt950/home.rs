@@ -344,6 +344,8 @@ pub(super) fn render(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl Channel
         crate::lpm::HOME_LOW_POWER => return crate::screens::lowpower::render(app, lcd, cx), // PWR-24.7
         1 => return crate::screens::layouts::single(app, lcd, cx),
         2 => return crate::screens::layouts::activity(app, lcd, cx),
+        #[cfg(not(feature = "bench"))]
+        3 => return crate::screens::layouts::stack(app, lcd, cx),
         _ => {}
     }
     // The large card moved (SLOT): the gaps between cards moved too, so clear them and draw every card again;

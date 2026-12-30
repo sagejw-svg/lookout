@@ -40,15 +40,20 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
             app.v5.dark = false;
             s.page = 32;
         }
-        Key::Exit if s.page == 24 => s.page = 0,
+        Key::Exit if s.page == 24 => {
+            s.page = if matches!(app.lookout_from, 0 | 1) { 44 } else { 0 };
+        }
         Key::Exit if s.page == 38 => {
             s.seg = 0;
             s.at = 0;
-            s.page = 24;
+            s.page = if matches!(app.lookout_from, 0 | 1) { 44 } else { 24 };
+        }
+        Key::Exit if s.page == 26 => {
+            s.page = 25;
         }
         Key::Exit => {
             stop_tools(app);
-            s.page = 24;
+            s.page = if matches!(app.lookout_from, 0 | 1) { 44 } else { 24 };
         }
         Key::Up if s.page == 24 => s.sel = (s.sel + 1).min(TOOLS.len() as u16 - 1),
         Key::Down if s.page == 24 => s.sel = s.sel.saturating_sub(1),
@@ -150,6 +155,8 @@ fn start_survey(app: &mut App) {
     app.v5.survey_khz = 8810;
     app.v5.survey_phase = 0;
     app.v5.station_n = 0;
+    // u32::MAX means the survey clock has not started. Zero is a real millisecond.
+    app.v5.sweep_at = u32::MAX;
     app.sigint_tuned = false;
 }
 
@@ -191,20 +198,37 @@ fn survey_tick(app: &mut App, live: &LiveAll) {
         app.out.push(RadioCmd::Broadcast(BroadcastCmd::Off));
         return;
     }
-    if !app.sigint_tuned {
-        app.out.push(RadioCmd::Broadcast(BroadcastCmd::Fm(tune_khz(app))));
-        app.sigint_tuned = true;
+    let want = tune_khz(app);
+    let waited = app.now.wrapping_sub(app.v5.sweep_at);
+    // A report within 10 kHz counts. The chip can sit one step off, and an exact match then
+    // retuned forever. The clock is not restarted on every miss, or a stuck report never times out.
+    let matched = matches!(live.mode, ModeLive::Fm { freq, .. } if freq.abs_diff(want) <= 1);
+    if !matched {
+        if app.v5.sweep_at == u32::MAX {
+            app.out.push(RadioCmd::Broadcast(BroadcastCmd::Fm(want)));
+            app.sigint_tuned = true;
+            app.v5.sweep_at = app.now;
+            return;
+        }
+        if !app.sigint_tuned || waited >= 800 {
+            app.out.push(RadioCmd::Broadcast(BroadcastCmd::Fm(want)));
+            app.sigint_tuned = true;
+        }
+        if waited < 5_000 {
+            return;
+        }
+        // The slot can stay on a ham channel while the survey runs. Step on so the walk still
+        // reaches the top of the band.
+        next_station(app);
         app.v5.sweep_at = app.now;
         return;
     }
-    // The chip can drop out when the lease is not renewed, or when the slot is not on broadcast.
-    // Either way the survey tunes again instead of waiting on a mode that is no longer FM.
-    let ModeLive::Fm { freq, ps, rt, rssi, pty, pi, .. } = live.mode else {
-        app.sigint_tuned = false;
+    let ModeLive::Fm { ps, rt, rssi, pty, pi, .. } = live.mode else {
         return;
     };
-    if freq != tune_khz(app) {
-        app.sigint_tuned = false;
+    if !app.sigint_tuned {
+        app.sigint_tuned = true;
+        app.v5.sweep_at = app.now;
         return;
     }
     let waited = app.now.wrapping_sub(app.v5.sweep_at);
@@ -276,12 +300,15 @@ fn tune_khz(app: &App) -> u16 {
 }
 
 /// FM frequency the survey wants now, in 10 kHz units.
+/// Sideband reads stay inside the region's FM band so the last channel can finish.
 pub fn survey_khz(app: &App) -> u16 {
-    match app.v5.survey_phase {
+    let (lo, hi) = app.fm_range();
+    let raw = match app.v5.survey_phase {
         2 => app.v5.survey_khz.saturating_sub(15),
         3 => app.v5.survey_khz.saturating_add(15),
         _ => app.v5.survey_khz,
-    }
+    };
+    raw.clamp(lo, hi)
 }
 
 fn next_station(app: &mut App) {
@@ -533,7 +560,10 @@ fn draw_survey(app: &App, lcd: &mut impl Panel) {
     title(lcd, b"RDS survey");
     let mut b = Buf::<28>::new();
     if app.v5.survey_on {
-        let _ = uwrite!(b, "FM {} stations", app.v5.station_n);
+        let khz = app.v5.survey_khz;
+        let _ = uwrite!(b, "{}.{}  {} st", khz / 100, khz % 100, app.v5.station_n);
+    } else if app.v5.survey_khz > 10_790 {
+        let _ = uwrite!(b, "Done  {} stations", app.v5.station_n);
     } else {
         let _ = uwrite!(b, "{} stations  OK start", app.v5.station_n);
     }

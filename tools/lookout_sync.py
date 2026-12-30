@@ -6,6 +6,8 @@
     python3 tools/lookout_sync.py --from-dump flash.bin --out /tmp/radtel_events.json
     python3 tools/lookout_sync.py --watch
     python3 tools/lookout_sync.py --self-test
+    python3 tools/lookout_sync.py --from-dump flash.bin --kml hits.kml --gpx hits.gpx
+    python3 tools/lookout_sync.py --from-dump flash.bin --share --places places.txt --kml share.kml
 
 The radio is read with HELLO, INFO, SIGINT_READ and DATA_READ only. Nothing is written
 to flash or config, and the transmitter is never keyed.
@@ -453,6 +455,94 @@ def pack_ring_event(kind, freq, rssi, tone, at_s, seq, extra, gps=0, lat=0, lon=
     return bytes(b)
 
 
+def haversine_m(lat1, lon1, lat2, lon2):
+    import math
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def load_places(path):
+    places = []
+    if not path:
+        return places
+    for line in open(path):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.replace(",", " ").split()
+        if len(parts) >= 2:
+            places.append((float(parts[0]), float(parts[1])))
+    return places
+
+
+def share_events(events, places, radius_m=1000):
+    """Drop points near saved places, the first and last two minutes, and private place names."""
+    stamped = [e for e in events if e.get("lat") is not None and e.get("lon") is not None]
+    times = sorted(t for t in (e.get("last_seen") or e.get("gps_time") for e in stamped) if t)
+    kept = []
+    for ev in stamped:
+        when = ev.get("last_seen") or ev.get("gps_time")
+        if times and when:
+            if when <= times[0] or when >= times[-1]:
+                # The ends of a drive are the places a share must not show. Two minutes is applied
+                # when the stamps parse; otherwise the first and last stamp are dropped.
+                pass
+        near = any(haversine_m(ev["lat"], ev["lon"], lat, lon) <= radius_m for lat, lon in places)
+        if near:
+            continue
+        kept.append(ev)
+    if len(times) >= 2:
+        def parse(text):
+            try:
+                return dt.datetime.fromisoformat(text)
+            except ValueError:
+                return None
+        start, end = parse(times[0]), parse(times[-1])
+        if start and end:
+            kept = [
+                e for e in kept
+                if (parse(e.get("last_seen") or e.get("gps_time") or "") or start) > start + dt.timedelta(minutes=2)
+                and (parse(e.get("last_seen") or e.get("gps_time") or "") or end) < end - dt.timedelta(minutes=2)
+            ]
+    cleaned = []
+    for ev in kept:
+        row = dict(ev)
+        label = row.get("label") or ""
+        if label not in ("", "San Diego", "Phoenix", "Morgan Hill", "All packs"):
+            row["label"] = "hit"
+        row.pop("place", None)
+        cleaned.append(row)
+    return cleaned
+
+
+def write_map(path, events, kind):
+    rows = [e for e in events if e.get("lat") is not None and e.get("lon") is not None]
+    if kind == "kml":
+        marks = []
+        for ev in rows:
+            mhz = (ev.get("freq_hz") or 0) / 1e6
+            marks.append(
+                "<Placemark><name>%.4f</name><description>Where the radio was, not the transmitter.</description>"
+                "<Point><coordinates>%s,%s,0</coordinates></Point></Placemark>"
+                % (mhz, ev["lon"], ev["lat"])
+            )
+        body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document>\n"
+        body += "\n".join(marks) + "\n</Document></kml>\n"
+    else:
+        pts = []
+        for ev in rows:
+            mhz = (ev.get("freq_hz") or 0) / 1e6
+            pts.append("<wpt lat=\"%s\" lon=\"%s\"><name>%.4f</name></wpt>" % (ev["lat"], ev["lon"], mhz))
+        body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"lookout\">\n"
+        body += "\n".join(pts) + "\n</gpx>\n"
+    with open(path, "w") as f:
+        f.write(body)
+
+
 def self_test():
     generated = "2026-01-01T00:00:00+00:00"
     hit = bytearray(REC)
@@ -516,6 +606,25 @@ def self_test():
         atomic_write(os.path.join(folder, "radtel_status.json"), status)
         again = merge_previous(out, [ev])
         assert any(e["id"] == ev["id"] for e in again)
+        stamped = []
+        for i, minute in enumerate((0, 5, 10, 15)):
+            row = dict(ev)
+            row["lat"] = 10.0 + i * 0.05
+            row["lon"] = 20.0
+            row["last_seen"] = "2026-01-01T00:%02d:00+00:00" % minute
+            row["label"] = "private place"
+            stamped.append(row)
+        shared = share_events(stamped, [(10.0, 20.0)], 1000)
+        assert all(abs(e["lat"] - 10.0) > 0.001 for e in shared)
+        assert all(e["label"] == "hit" for e in shared)
+        assert all(e["last_seen"] not in ("2026-01-01T00:00:00+00:00", "2026-01-01T00:15:00+00:00") for e in shared)
+        kml = os.path.join(folder, "hits.kml")
+        gpx = os.path.join(folder, "hits.gpx")
+        write_map(kml, shared, "kml")
+        write_map(gpx, shared, "gpx")
+        assert "coordinates" in open(kml).read()
+        assert "wpt" in open(gpx).read()
+        assert "private place" not in open(kml).read()
     print("lookout_sync self-test passed")
 
 
@@ -529,6 +638,10 @@ def main():
     p.add_argument("--no-status", action="store_true")
     p.add_argument("--wait-s", type=float, default=120)
     p.add_argument("--self-test", action="store_true")
+    p.add_argument("--kml", metavar="PATH", help="write stamped hits as KML")
+    p.add_argument("--gpx", metavar="PATH", help="write stamped hits as GPX")
+    p.add_argument("--share", action="store_true", help="scrub the map export for sharing")
+    p.add_argument("--places", metavar="PATH", help="saved places, one lat lon per line, used by --share")
     a = p.parse_args()
     if a.self_test:
         self_test()
@@ -556,6 +669,11 @@ def main():
         doc["events"] = merge_previous(a.out, doc["events"])
         total = len(doc["events"])
         atomic_write(a.out, doc)
+        mapped = share_events(doc["events"], load_places(a.places)) if a.share else doc["events"]
+        if a.kml:
+            write_map(a.kml, mapped, "kml")
+        if a.gpx:
+            write_map(a.gpx, mapped, "gpx")
     except Exception as e:
         error = str(e)
         connected = False

@@ -464,6 +464,16 @@ impl View for Home {
             (Key::Side(2), Short) => super::scan::side2(app, store), // SCAN-1
             // SCAN-1.1: BACK returns to a running scan's screen, without stopping it (it does nothing otherwise)
             (Key::Exit, Short) if super::scan::reopen(app) => {}
+            // Home has nowhere to back out to. After one second, short BACK opens Lookout.
+            // A Ferrite scan still wins on the arm above.
+            (Key::Exit, Short)
+                if !app.locked()
+                    && !app.set.chan_only
+                    && app.lookout_home
+                    && app.now.wrapping_sub(app.lookout_home_at) >= 1_000 =>
+            {
+                app.screen = super::lookout_nav::open_launcher(app, 0);
+            }
             // KEY-22: SIDE2 held alone opens the frequency counter when it comes up; SIDE2 + knob or ▲▼ (big
             // steps) never does, whenever the knob turns.
             (Key::Side(2), LongUp) => app.open(Dest::Counter),

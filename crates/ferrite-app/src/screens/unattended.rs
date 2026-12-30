@@ -76,54 +76,54 @@ impl Run {
     }
 }
 
-static mut RUN: Run = Run::new();
-
-pub fn run() -> &'static Run {
-    unsafe { &*core::ptr::addr_of!(RUN) }
+pub fn run(app: &App) -> &Run {
+    &app.unattended
 }
 
-fn run_mut() -> &'static mut Run {
-    unsafe { &mut *core::ptr::addr_of_mut!(RUN) }
+fn run_mut(app: &mut App) -> &mut Run {
+    &mut app.unattended
 }
 
 /// True while the dark watch is running and a new signal should blink the LED.
-pub fn led_blink(now: u32) -> bool {
-    let r = run();
+pub fn led_blink(app: &App, now: u32) -> bool {
+    let r = run(app);
     r.on && r.led_until != 0 && now < r.led_until && (now / 200) % 2 == 0
 }
 
 pub fn arm_countdown(app: &mut App) {
-    if !app.prefs.unattended_boot || app.safe_boot || run().on || run().count != 0 {
+    if !app.prefs.unattended_boot || app.safe_boot || run(app).on || run(app).count != 0 {
         return;
     }
     if !matches!(app.screen, Screen::Home) {
         return;
     }
-    let r = run_mut();
+    let now = app.now;
+    let r = run_mut(app);
     r.count = 3;
-    r.count_at = app.now;
+    r.count_at = now;
     app.screen = sigint::open_page(app, 43);
 }
 
 pub fn cancel_countdown(app: &mut App) {
-    run_mut().count = 0;
+    run_mut(app).count = 0;
     app.go_home();
 }
 
 pub fn start(app: &mut App) {
     let boot = app.prefs.unattended_boot;
     let _ = boot;
-    *run_mut() = Run::new();
-    let r = run_mut();
+    *run_mut(app) = Run::new();
+    let now = app.now;
+    let r = run_mut(app);
     r.on = true;
-    r.since = app.now;
+    r.since = now;
     app.v5.dark = true;
     enter(app, 0);
 }
 
 pub fn stop(app: &mut App, why: u8) {
     close_open(app);
-    let r = run_mut();
+    let r = run_mut(app);
     r.on = false;
     r.why = why;
     r.count = 0;
@@ -147,12 +147,13 @@ pub fn stop(app: &mut App, why: u8) {
 
 /// A SAME or DSC alert jumps the rotation.
 pub fn interrupt(app: &mut App, freq: Freq10, rssi: i16) {
-    if !run().on {
+    if !run(app).on {
         return;
     }
     note(app, freq, rssi, true);
-    run_mut().since = app.now;
-    run_mut().led_until = app.now.wrapping_add(4_000);
+    let now = app.now;
+    run_mut(app).since = now;
+    run_mut(app).led_until = now.wrapping_add(4_000);
 }
 
 fn dwell_ms(app: &App) -> u32 {
@@ -165,9 +166,10 @@ fn enter(app: &mut App, step: u8) {
         step = 5;
     }
     {
-        let r = run_mut();
+        let now = app.now;
+        let r = run_mut(app);
         r.step = step;
-        r.since = app.now;
+        r.since = now;
         r.paused_until = 0;
         r.wake = false;
     }
@@ -198,6 +200,7 @@ fn enter(app: &mut App, step: u8) {
         app.v5.survey_khz = 8810;
         app.v5.survey_phase = 0;
         app.v5.station_n = 0;
+        app.v5.sweep_at = u32::MAX;
     }
     if step == 2 {
         app.v5.lora_sel = (app.v5.lora_sel + 1) % lookout5::LORA_PRESETS.len() as u8;
@@ -226,13 +229,13 @@ fn band_of(freq: Freq10) -> usize {
     }
 }
 
-fn known(freq: Freq10) -> bool {
-    let r = run();
+fn known(app: &App, freq: Freq10) -> bool {
+    let r = run(app);
     r.seen[..r.seen_n as usize].iter().any(|&f| f.abs_diff(freq) <= 500)
 }
 
-fn remember(freq: Freq10) {
-    let r = run_mut();
+fn remember(app: &mut App, freq: Freq10) {
+    let r = run_mut(app);
     if r.seen[..r.seen_n as usize].iter().any(|&f| f.abs_diff(freq) <= 500) {
         return;
     }
@@ -245,14 +248,14 @@ fn remember(freq: Freq10) {
     }
 }
 
-fn close_open(app: &App) {
-    let r = run();
+fn close_open(app: &mut App) {
+    let r = run(app);
     if r.open_f == 0 {
         return;
     }
     let secs = app.now.wrapping_sub(r.open_at) / 1000;
     let freq = r.open_f;
-    let r = run_mut();
+    let r = run_mut(app);
     if let Some(i) = r.top_f.iter().position(|&f| f.abs_diff(freq) <= 500) {
         r.top_s[i] = r.top_s[i].saturating_add(secs.min(u16::MAX as u32) as u16);
     }
@@ -263,29 +266,30 @@ fn note(app: &mut App, freq: Freq10, rssi: i16, alert: bool) {
     if freq == 0 {
         return;
     }
-    if run().open_f != 0 && run().open_f.abs_diff(freq) > 500 {
+    if run(app).open_f != 0 && run(app).open_f.abs_diff(freq) > 500 {
         close_open(app);
     }
-    let fresh = run().learned && !known(freq);
-    let already = known(freq);
-    remember(freq);
-    let first = run().open_f.abs_diff(freq) > 500;
+    let fresh = run(app).learned && !known(app, freq);
+    let already = known(app, freq);
+    remember(app, freq);
+    let first = run(app).open_f.abs_diff(freq) > 500;
     {
-        let r = run_mut();
+        let now = app.now;
+        let r = run_mut(app);
         if first {
             r.hits = r.hits.saturating_add(1);
             r.open_f = freq;
-            r.open_at = app.now;
+            r.open_at = now;
             let b = band_of(freq);
             r.bands[b] = r.bands[b].saturating_add(1);
         }
         if fresh {
             r.fresh = r.fresh.saturating_add(1);
-            r.led_until = app.now.wrapping_add(2_000);
+            r.led_until = now.wrapping_add(2_000);
         }
         if alert {
             r.alerts = r.alerts.saturating_add(1);
-            r.led_until = app.now.wrapping_add(4_000);
+            r.led_until = now.wrapping_add(4_000);
         }
         if let Some(i) = r.top_f.iter().position(|&f| f == 0 || f.abs_diff(freq) <= 500) {
             if r.top_f[i] == 0 || rssi >= r.top_r[i] {
@@ -312,22 +316,23 @@ fn note(app: &mut App, freq: Freq10, rssi: i16, alert: bool) {
 
 /// Called from the scanner tick while the countdown or the watch is on.
 pub fn supervise(app: &mut App, live: &LiveAll) {
-    if run().count != 0 {
-        if app.now.wrapping_sub(run().count_at) >= 1_000 {
-            let left = run().count.saturating_sub(1);
-            run_mut().count_at = app.now;
-            run_mut().count = left;
+    if run(app).count != 0 {
+        if app.now.wrapping_sub(run(app).count_at) >= 1_000 {
+            let left = run(app).count.saturating_sub(1);
+            let now = app.now;
+            run_mut(app).count_at = now;
+            run_mut(app).count = left;
             if left == 0 {
                 start(app);
             }
         }
         return;
     }
-    if !run().on {
+    if !run(app).on {
         return;
     }
     // Summary is up. The watch waits until OK starts it again or a long BACK ends it.
-    if run().wake {
+    if run(app).wake {
         return;
     }
     let batt = app.batt_pct();
@@ -342,38 +347,40 @@ pub fn supervise(app: &mut App, live: &LiveAll) {
         let strong = lv.rssi_raw > -75;
         note(app, lv.freq, lv.rssi_raw, false);
         if strong || wx && lv.rssi_raw > -70 {
-            run_mut().since = app.now;
+            let now = app.now;
+            run_mut(app).since = now;
         }
-    } else if run().open_f != 0 {
+    } else if run(app).open_f != 0 {
         close_open(app);
     }
-    if app.v5.dsc_heard && run().step == 3 {
+    if app.v5.dsc_heard && run(app).step == 3 {
         interrupt(app, lookout5::DSC_FREQ, lv.rssi_raw);
         app.v5.dsc_heard = false;
     }
-    if !run().learned && run().step == 0 && app.now.wrapping_sub(run().since) >= dwell_ms(app) {
-        run_mut().learned = true;
+    if !run(app).learned && run(app).step == 0 && app.now.wrapping_sub(run(app).since) >= dwell_ms(app) {
+        run_mut(app).learned = true;
     }
-    if app.prefs.unattended_duty && run().paused_until == 0 && app.now.wrapping_sub(run().since) >= dwell_ms(app) {
-        run_mut().paused_until = app.now.wrapping_add(dwell_ms(app) / 2);
+    if app.prefs.unattended_duty && run(app).paused_until == 0 && app.now.wrapping_sub(run(app).since) >= dwell_ms(app) {
+        let pause = app.now.wrapping_add(dwell_ms(app) / 2);
+        run_mut(app).paused_until = pause;
         app.out.push(RadioCmd::Scan { slot, on: false });
         return;
     }
-    if run().paused_until != 0 {
-        if app.now < run().paused_until {
+    if run(app).paused_until != 0 {
+        if app.now < run(app).paused_until {
             return;
         }
-        let next = run().step.wrapping_add(1);
+        let next = run(app).step.wrapping_add(1);
         enter(app, next);
         return;
     }
-    if app.now.wrapping_sub(run().since) >= dwell_ms(app) {
-        let next = run().step.wrapping_add(1);
+    if app.now.wrapping_sub(run(app).since) >= dwell_ms(app) {
+        let next = run(app).step.wrapping_add(1);
         enter(app, next);
         return;
     }
-    if matches!(run().step, 4 | 5) {
-        let freq = if run().step == 4 { mhz(162) + 550_000 } else { mhz(144) + 390_000 };
+    if matches!(run(app).step, 4 | 5) {
+        let freq = if run(app).step == 4 { mhz(162) + 550_000 } else { mhz(144) + 390_000 };
         if !app.sigint_tuned || lv.freq != freq {
             app.out.push(RadioCmd::Scan { slot, on: false });
             app.out.push(RadioCmd::TuneSlot { slot, freq });
@@ -383,20 +390,20 @@ pub fn supervise(app: &mut App, live: &LiveAll) {
 }
 
 pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
-    if s.page == 43 || run().count != 0 {
+    if s.page == 43 || run(app).count != 0 {
         cancel_countdown(app);
         return s;
     }
-    if long && key == Key::Exit && run().on {
+    if long && key == Key::Exit && run(app).on {
         stop(app, 0);
         return match app.screen {
             Screen::ScanSig(s) => s,
             _ => s,
         };
     }
-    if run().on && app.v5.dark {
+    if run(app).on && app.v5.dark {
         app.v5.dark = false;
-        run_mut().wake = true;
+        run_mut(app).wake = true;
         app.out.push(RadioCmd::Scan { slot: app.active, on: false });
         let mut s = s;
         s.page = 40;
@@ -405,7 +412,7 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
     let mut s = s;
     match key {
         Key::Exit | Key::Up if s.page == 40 => {
-            if run().on {
+            if run(app).on {
                 stop(app, 0);
             }
             s.page = 38;
@@ -415,7 +422,7 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
         _ => {}
     }
     match app.screen {
-        Screen::ScanSig(now) if now.page == 40 || run().on => now,
+        Screen::ScanSig(now) if now.page == 40 || run(app).on => now,
         _ => s,
     }
 }
@@ -424,7 +431,7 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan) {
     if s.page == 43 {
         title(lcd, b"Unattended");
         let mut b = Buf::<24>::new();
-        let n = run().count.max(1);
+        let n = run(app).count.max(1);
         let _ = uwrite!(b, "Starting in {}", n);
         line(lcd, 80, b.as_bytes());
         line(lcd, 120, b"Any key cancels");
@@ -433,13 +440,13 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan) {
         return;
     }
     if s.page == 39 {
-        title(lcd, if run().step == 4 { b"NOAA watch" } else { b"APRS watch" });
+        title(lcd, if run(app).step == 4 { b"NOAA watch" } else { b"APRS watch" });
         line(lcd, 60, b"Receive only");
         return;
     }
     if s.page == 40 {
         title(lcd, b"Unattended summary");
-        let r = run();
+        let r = run(app);
         let mut b = Buf::<28>::new();
         let _ = uwrite!(b, "Hits {}  new {}", r.hits, r.fresh);
         line(lcd, 48, b.as_bytes());

@@ -1203,7 +1203,7 @@ impl SimCore {
             }
             Event::Crossband if live => app.open(Dest::Crossband),
             Event::Layout if live => {
-                self.layout = (self.layout + 1) % 3;
+                self.layout = (self.layout + 1) % 4;
                 app.set_layout(self.layout);
             }
             Event::Beacon if live => {

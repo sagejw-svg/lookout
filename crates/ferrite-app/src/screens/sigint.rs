@@ -113,6 +113,8 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
 
 /// MENU 0 4 9 1, and the jump list.
 pub fn open(app: &mut App) -> Screen {
+    // MENU 0 4 9 is the old path. BACK from its tools stays on the old list.
+    app.lookout_from = 2;
     open_page(app, 0)
 }
 
@@ -125,7 +127,11 @@ pub fn leave(app: &mut App) {
     app.sigint_tuned = false;
     let slot = app.active;
     app.out.push(RadioCmd::Scan { slot, on: false });
-    app.out.push(RadioCmd::Counter(false));
+    // Opening the counter reconciles it on before this leave runs. Stopping it here would
+    // leave the counter screen with the counter off.
+    if !matches!(app.screen, Screen::Probe(p) if p.count) {
+        app.out.push(RadioCmd::Counter(false));
+    }
     if let Some((slot, freq, mode)) = app.sigint_hold.take() {
         app.out.push(RadioCmd::TuneSlot { slot, freq });
         app.out.push(RadioCmd::SlotParam {
@@ -160,13 +166,13 @@ impl View for SigScan {
     }
 
     fn key(self, app: &mut App, e: KeyEvent, store: &impl ChannelStore) {
-        if self.page == 43 || super::unattended::run().on || self.page == 40 {
+        if self.page == 43 || app.unattended.on || self.page == 40 {
             let long = e.press == Press::Long;
             if matches!(e.press, Press::Short | Press::Repeat | Press::Long) {
-                let countdown = self.page == 43 || super::unattended::run().count != 0;
+                let countdown = self.page == 43 || app.unattended.count != 0;
                 let s = super::unattended::key(self, app, e.key, long);
                 // Cancel goes home. Putting this page back would leave the countdown on screen.
-                if countdown && super::unattended::run().count == 0 && !super::unattended::run().on {
+                if countdown && app.unattended.count == 0 && !app.unattended.on {
                     return;
                 }
                 app.screen = Screen::ScanSig(s);
@@ -174,6 +180,17 @@ impl View for SigScan {
             return;
         }
         if !matches!(e.press, Press::Short | Press::Repeat) {
+            return;
+        }
+        if super::lookout_nav::is_page(self.page) {
+            let s = super::lookout_nav::key(self, app, e.key, store);
+            if !matches!(app.screen, Screen::ScanSig(_)) {
+                return;
+            }
+            if s.page != self.page {
+                app.forget(1, 1);
+            }
+            app.screen = Screen::ScanSig(s);
             return;
         }
         if (34..=37).contains(&self.page) {
@@ -218,6 +235,7 @@ impl View for SigScan {
             Key::Exit if s.page == 21 => {
                 s.page = match app.v5.close_from {
                     17 | 24 => app.v5.close_from,
+                    _ if matches!(app.lookout_from, 0 | 1) && app.lookout_entry == 21 => 44,
                     _ => 0,
                 };
                 app.sigint_tuned = false;
@@ -248,12 +266,30 @@ impl View for SigScan {
                 s.page = 12;
                 s.sel = 0;
             }
+            Key::Exit if matches!(s.page, 18..=20) => {
+                s.page = 17;
+            }
+            Key::Exit if s.page == 17 && matches!(app.lookout_from, 0 | 1) && app.lookout_entry == 17 => {
+                leave(app);
+                s.page = 44;
+                s.sel = 0;
+            }
+            Key::Exit if s.page == 6 && matches!(app.lookout_from, 0 | 1) && app.lookout_entry == 6 => {
+                leave(app);
+                s.page = 44;
+                s.sel = 0;
+            }
             Key::Exit if s.page >= 2 => {
                 if s.page == 9 {
                     s.seg = 0;
                     s.at = 0;
                 }
                 s.page = 0;
+            }
+            Key::Exit if matches!(app.lookout_from, 0 | 1) && app.lookout_entry == 0 => {
+                leave(app);
+                s.page = 44;
+                s.sel = 0;
             }
             Key::Exit => {
                 leave(app);
@@ -274,10 +310,14 @@ impl View for SigScan {
             Key::Digit(2) if s.page == 21 => {
                 s.page = 42;
                 s.sel = 0;
+                app.sigint_tuned = false;
+                app.out.push(RadioCmd::Counter(false));
             }
             Key::Menu if s.page == 21 => {
                 s.page = 42;
                 s.sel = 0;
+                app.sigint_tuned = false;
+                app.out.push(RadioCmd::Counter(false));
             }
             Key::Up if s.page == 21 => {
                 s.page = 22;
@@ -361,7 +401,8 @@ impl View for SigScan {
                 s.sel = 0;
             }
             Key::Digit(8) if s.page == 0 => {
-                s.page = 24;
+                app.lookout_from = 1;
+                s.page = 44;
                 s.sel = 0;
             }
             Key::Menu if s.page == 5 => {
@@ -503,7 +544,7 @@ impl View for SigScan {
 
     fn tick(self, app: &mut App, live: &LiveAll) {
         app.seen = app.now;
-        if self.page == 43 || super::unattended::run().on {
+        if self.page == 43 || app.unattended.on {
             super::unattended::supervise(app, live);
             if !matches!(app.screen, Screen::ScanSig(s) if s.page == self.page) {
                 return;
@@ -538,6 +579,10 @@ impl View for SigScan {
         }
         if self.page == 42 {
             hold_sweep(app, live);
+            return;
+        }
+        if super::lookout_nav::is_page(self.page) {
+            super::lookout_nav::tick(self, app, live);
             return;
         }
         if self.page >= 24 {
@@ -601,14 +646,17 @@ impl View for SigScan {
                     app.sigint_awake = app.now;
                     app.out.push(RadioCmd::Activity);
                 }
-                let present = lv.squelch_open || lv.carrier;
+                // A carrier flag that never drops used to hold the listen open. Squelch is the audio.
+                let present = lv.squelch_open;
                 if present {
                     s.hang_at = 0;
                 } else if s.hang_at == 0 {
                     s.hang_at = app.now;
                 }
                 let hung = s.hang_at != 0 && app.now.wrapping_sub(s.hang_at) >= app.prefs.listen_hang_ms as u32;
-                if waited >= sigint::DWELL_MS && hung {
+                // Listen-on-hit still yields after a long dwell so a stuck squelch cannot park the sweep.
+                let overdue = waited >= 20_000;
+                if (waited >= sigint::DWELL_MS && hung) || overdue {
                     if ferrite_core::bandplan::am(s.hold) {
                         finish_hit(app, &mut s, 0);
                     } else {
@@ -642,7 +690,8 @@ impl View for SigScan {
         let radio_hit = lv.held && lv.scanning;
         // The harness can inject a carrier the scan engine has not held yet. Monitor alone is not a carrier.
         let test_hit = lv.scanning && lv.carrier && noise.over(lv.rssi_raw, margin);
-        if (radio_hit || test_hit) && on_segment(app, s, lv.freq) && !app.prefs.ignored(lv.freq) && !session_skipped(app, lv.freq) {
+        let accepted = (radio_hit || test_hit) && on_segment(app, s, lv.freq) && !app.prefs.ignored(lv.freq) && !session_skipped(app, lv.freq);
+        if accepted {
             app.out.push(RadioCmd::Scan { slot, on: false });
             s.page = 1;
             s.hold = lv.freq;
@@ -667,7 +716,32 @@ impl View for SigScan {
             app.screen = Screen::ScanSig(s);
             return;
         }
+        // The engine can hold on a carrier this pass will not stop on. The screen then says Sweeping
+        // while the slot stays on that frequency with the squelch open. Leave it and continue.
+        if lv.scanning && lv.held && !accepted {
+            let slot = app.active;
+            app.out.push(RadioCmd::Scan { slot, on: false });
+            note_session_skip(app, lv.freq);
+            app.sigint_tuned = false;
+            app.scan_watch_at = app.now;
+            app.screen = Screen::ScanSig(s);
+            return;
+        }
         if lv.scanning {
+            if !s.paused {
+                if app.scan_watch_freq != lv.freq {
+                    app.scan_watch_freq = lv.freq;
+                    app.scan_watch_at = app.now;
+                } else if app.now.wrapping_sub(app.scan_watch_at) >= 8_000 && lv.freq != 0 {
+                    let slot = app.active;
+                    app.out.push(RadioCmd::Scan { slot, on: false });
+                    note_session_skip(app, lv.freq);
+                    app.sigint_tuned = false;
+                    app.scan_watch_at = app.now;
+                    app.screen = Screen::ScanSig(s);
+                    return;
+                }
+            }
             // The range engine wraps. A Lookout segment is one pass: a single frequency ends after its
             // listen, and a sweep ends when it comes back to the frequency it started on.
             let seg = if s.prio {
@@ -726,7 +800,7 @@ impl View for SigScan {
             _ => 0,
         };
         app.sigint_dev = (cx.live.chips, cx.dev.selftest.si4732, cx.dev.battery_mv, cx.dev.battery_pct);
-        if super::unattended::run().on && app.v5.dark {
+        if app.unattended.on && app.v5.dark {
             lcd.fill(0, 0, W, 320, 0);
             return;
         }
@@ -788,12 +862,16 @@ impl View for SigScan {
                 24..=33 | 38 => super::lookout5::draw(app, lcd, self, cx.live),
                 39 | 40 | 43 => super::unattended::draw(app, lcd, self),
                 34..=37 => super::spots::draw(app, lcd, self),
+                44..=51 => super::lookout_nav::draw(app, lcd, self, cx),
                 _ => draw_scan(app, lcd, self, lv.freq, lv.rssi_raw, tone, &lv.dtmf),
             }
         }
     }
 
     fn hints(self, app: &App) -> Hints {
+        if super::lookout_nav::is_page(self.page) {
+            return super::lookout_nav::hints(self);
+        }
         match self.page {
             2 | 7 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
             5 | 15 => hints!("OK" "Use", "UP" "Next", "BACK" "Back"),
@@ -840,7 +918,7 @@ impl View for SigScan {
 }
 
 /// Stop the range scan while a page is not sweeping. The same segment starts again when the sweep resumes.
-fn hold_sweep(app: &mut App, live: &LiveAll) {
+pub(crate) fn hold_sweep(app: &mut App, live: &LiveAll) {
     let slot = app.active;
     if live.slots[slot as usize].scanning {
         app.out.push(RadioCmd::Scan { slot, on: false });
@@ -991,11 +1069,25 @@ fn resume_hit(app: &mut App, s: &mut SigScan, session: bool) {
     }
 }
 
+fn note_session_skip(app: &mut App, freq: Freq10) {
+    if freq == 0 || session_skipped(app, freq) {
+        return;
+    }
+    if (app.scan_skip_n as usize) < app.scan_skip.len() {
+        app.scan_skip[app.scan_skip_n as usize] = freq;
+        app.scan_skip_n += 1;
+    }
+}
+
 fn finish_hit(app: &mut App, s: &mut SigScan, tone: u16) {
     log_hit(app, s.hold, s.rssi, tone, &s.dtmf, s.dtmf_n);
+    let slot = app.active;
+    app.out.push(RadioCmd::Scan { slot, on: false });
     s.page = 0;
     s.hold = 0;
     s.hang_at = 0;
+    app.scan_watch_freq = 0;
+    app.scan_watch_at = app.now;
     if !s.prio {
         s.at = s.at.wrapping_add(1);
         s.seg = s.seg.wrapping_add(1);

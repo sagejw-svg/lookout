@@ -5,7 +5,12 @@ use crate::freq::{mhz, Freq10};
 use crate::sigint::Event;
 
 /// Survey stations kept in RAM. The ring keeps PS, PI, PTY and the first radio-text bytes.
-pub const STATION_CAP: usize = 12;
+/// The walk continues after this many; the list just stops growing.
+/// Bring-up keeps 16 so the image fits. The TX image keeps 24.
+#[cfg(feature = "bench")]
+pub const STATION_CAP: usize = 16;
+#[cfg(not(feature = "bench"))]
+pub const STATION_CAP: usize = 24;
 /// Drive-around readings kept for the live estimate. Sixteen keeps the bring-up image's stack check in margin.
 pub const READ_CAP: usize = 16;
 /// Bearings kept for the intersection.
@@ -176,7 +181,23 @@ fn radio_v5() -> *mut State {
     // SAFETY: the UI task is the only owner of the v5 state.
     unsafe {
         if !RADIO_V5_READY {
-            (*core::ptr::addr_of_mut!(RADIO_V5)).write(State::EMPTY);
+            // Fill the static in place. Copying `State::EMPTY` kept the station rows in the flash image.
+            let dst = (*core::ptr::addr_of_mut!(RADIO_V5)).as_mut_ptr();
+            core::ptr::write_bytes(dst, 0, 1);
+            let s = &mut *dst;
+            for st in s.stations.iter_mut() {
+                st.ps = [b' '; 8];
+            }
+            for r in s.reads.iter_mut() {
+                r.rssi = -127;
+            }
+            for b in s.bears.iter_mut() {
+                b.rssi = -127;
+            }
+            s.tri_freq = mhz(146) + 52_000;
+            s.survey_khz = 8810;
+            s.floor = 8;
+            s.peak = -127;
             RADIO_V5_READY = true;
         }
         (*core::ptr::addr_of_mut!(RADIO_V5)).as_mut_ptr()

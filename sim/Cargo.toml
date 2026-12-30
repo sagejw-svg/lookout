@@ -36,8 +36,6 @@ ui-rt950xl = ["ferrite-ui/ui-rt950xl"]
 radio-rm08 = ["ferrite-core/radio-rm08", "ferrite-ui/radio-rm08", "ferrite-app/radio-rm08", "bt-audio"]
 # The dual-mode Bluetooth audio module (the RM-08's): the fake radio answers its terminal requests.
 bt-audio = ["ferrite-app/bt-audio"]
-# Public Lookout simulator: NOCALL, and unattended start-on-power-up stays off.
-public = ["ferrite-core/public", "ferrite-app/public"]
 
 [dependencies]
 ferrite-core.workspace = true

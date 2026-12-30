@@ -56,7 +56,7 @@ fn survey_finds_90_3_with_the_slot_off_broadcast() {
     r.wait(200);
     // Leave the activity scan and open the survey with the slot still on its ham frequency.
     r.press(ferrite_core::keys::Key::Digit(8));
-    r.press(ferrite_core::keys::Key::Menu);
+    r.press(ferrite_core::keys::Key::Digit(4));
     r.press(ferrite_core::keys::Key::Digit(1));
     wait_scan(&mut r, 2_000);
     let live = r.sim.radio().live.mode;
@@ -111,7 +111,8 @@ fn lora_watch_lists_the_presets_on_ui() {
     let mut r = Radio::new();
     r.sim.jump(76);
     r.press(ferrite_core::keys::Key::Digit(8));
-    for _ in 0..7 {
+    r.press(ferrite_core::keys::Key::Digit(0));
+    for _ in 0..3 {
         r.press(ferrite_core::keys::Key::Up);
     }
     r.press(ferrite_core::keys::Key::Menu);
@@ -216,10 +217,7 @@ fn scan_wx_defaults_off_and_can_be_turned_on() {
 
     // The same toggle is on Tools > Unattended.
     r.press(ferrite_core::keys::Key::Digit(8));
-    for _ in 0..9 {
-        r.press(ferrite_core::keys::Key::Up);
-    }
-    r.press(ferrite_core::keys::Key::Menu);
+    r.press(ferrite_core::keys::Key::Digit(8));
     r.wait(100);
     let text = r.sim.screen_text();
     assert!(text.contains("Unattended") && text.contains("Scan WX"), "{text}");
@@ -721,13 +719,12 @@ fn lookout_softkeys_sit_over_menu_up_and_back() {
     tools.press(ferrite_core::keys::Key::Digit(8));
     tools.wait(80);
     let text = tools.sim.screen_text();
-    assert!(text.contains("OK Go") && text.contains("UP Next") && text.contains("BACK Back"), "{text}");
-    tools.press(ferrite_core::keys::Key::Up);
-    tools.press(ferrite_core::keys::Key::Menu);
+    assert!(text.contains("OK Open") && text.contains("UP Next") && text.contains("BACK Home"), "{text}");
+    tools.press(ferrite_core::keys::Key::Digit(5));
     tools.wait(80);
     assert!(
-        matches!(tools.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 26),
-        "tools softkeys did not open the next tool: {}",
+        matches!(tools.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 27),
+        "launcher did not open triangulate: {}",
         tools.sim.screen_text()
     );
 }
@@ -735,14 +732,11 @@ fn lookout_softkeys_sit_over_menu_up_and_back() {
 #[test]
 fn unattended_watch_runs_dark_and_long_back_shows_the_summary() {
     let mut r = Radio::new();
-    assert!(r.sim.app().prefs.unattended_boot, "the default source build starts unattended on power-up");
+    assert!(r.sim.app().prefs.unattended_boot, "personal build starts unattended on power-up");
     assert!(!r.sim.app().prefs.scan_wx, "Scan WX stays off");
     r.sim.jump(76);
     r.press(ferrite_core::keys::Key::Digit(8));
-    for _ in 0..9 {
-        r.press(ferrite_core::keys::Key::Up);
-    }
-    r.press(ferrite_core::keys::Key::Menu);
+    r.press(ferrite_core::keys::Key::Digit(8));
     r.wait(80);
     let text = r.sim.screen_text();
     assert!(text.contains("Unattended") && text.contains("Start") && text.contains("Power-up"), "{text}");
@@ -750,7 +744,7 @@ fn unattended_watch_runs_dark_and_long_back_shows_the_summary() {
     r.sim.app_mut().prefs.unattended_dwell_s = 5;
     r.press(ferrite_core::keys::Key::Menu);
     r.wait(200);
-    assert!(ferrite_app::screens::unattended::run().on, "Start did not begin the watch");
+    assert!(r.sim.app().unattended.on, "Start did not begin the watch");
     assert!(r.sim.app().v5.dark, "unattended watch did not go dark");
     let ui = r.sim.readback();
     assert!(ui.contains("unattended on=1"), "{ui}");
@@ -759,7 +753,7 @@ fn unattended_watch_runs_dark_and_long_back_shows_the_summary() {
     r.hold(ferrite_core::keys::Key::Exit);
     r.wait(120);
     assert!(
-        !ferrite_app::screens::unattended::run().on,
+        !r.sim.app().unattended.on,
         "long BACK did not end the watch: {}",
         r.sim.screen_text()
     );
@@ -778,10 +772,145 @@ fn unattended_watch_runs_dark_and_long_back_shows_the_summary() {
     assert!(text.contains("Starting in") && text.contains("Any key cancels"), "{text}");
     boot.press(ferrite_core::keys::Key::Exit);
     boot.wait(80);
-    assert!(!ferrite_app::screens::unattended::run().on);
-    assert_eq!(ferrite_app::screens::unattended::run().count, 0);
+    assert!(!boot.sim.app().unattended.on);
+    assert_eq!(boot.sim.app().unattended.count, 0);
     let text = boot.sim.screen_text();
     assert!(!text.contains("Starting in"), "countdown stayed up after a key: {text}");
+}
+
+#[test]
+fn survey_reaches_the_top_of_the_band_from_a_ham_slot() {
+    let mut r = Radio::new();
+    r.sim.jump(76);
+    r.wait(200);
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.press(ferrite_core::keys::Key::Digit(4));
+    r.press(ferrite_core::keys::Key::Digit(1));
+    let mut done = false;
+    for _ in 0..900 {
+        wait_scan(&mut r, 200);
+        if !r.sim.app().v5.survey_on && r.sim.app().v5.survey_khz > 10_790 {
+            done = true;
+            break;
+        }
+    }
+    assert!(done, "survey stopped at {} with {} stations", r.sim.app().v5.survey_khz, r.sim.app().v5.station_n);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Done"), "{text}");
+}
+
+#[test]
+fn home_back_opens_the_launcher_and_back_returns() {
+    let mut r = Radio::new();
+    r.home();
+    r.stop_c_scan();
+    r.wait(1_100);
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Lookout") && text.contains("Spectrum"), "{text}");
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    assert_eq!(r.sim.screen_name(), "Home", "{}", r.sim.screen_text());
+}
+
+#[test]
+fn ui_shows_the_boot_line_and_every_session_skip() {
+    let r = Radio::new();
+    let ui = r.sim.readback();
+    assert!(ui.contains("boot "), "{ui}");
+    assert!(ui.contains("lookout="), "{ui}");
+    assert!(ui.contains("sess n=0"), "{ui}");
+}
+
+#[test]
+fn a_held_scan_does_not_stay_on_one_frequency() {
+    let mut r = Radio::new();
+    r.sim.radio_mut().carrier_on = 1;
+    r.sim.jump(76);
+    let mut hold = 0;
+    for _ in 0..40 {
+        r.wait(100);
+        if let ferrite_app::screens::Screen::ScanSig(s) = r.sim.app().screen() {
+            if s.page == 1 {
+                hold = s.hold;
+                break;
+            }
+        }
+    }
+    assert_ne!(hold, 0, "scan did not stop");
+    // Leave the hit ignored so a later hold on it is not accepted, then keep sweeping.
+    r.sim.app_mut().prefs.ignore_add(hold, 0);
+    r.press(ferrite_core::keys::Key::Digit(1));
+    let mut left = false;
+    for _ in 0..120 {
+        r.wait(100);
+        let freq = r.sim.radio().live.slots[0].freq;
+        let sweeping = matches!(r.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 0);
+        if freq != hold && (sweeping || freq != 0) {
+            left = true;
+            break;
+        }
+    }
+    assert!(left, "scan stayed on the ignored frequency {hold}: {}", r.sim.screen_text());
+    // While the screen says Sweeping, the slot must not sit on one frequency for more than a few seconds.
+    let mut stuck_at = r.sim.radio().live.slots[0].freq;
+    let mut stuck_ms = 0u32;
+    for _ in 0..80 {
+        r.wait(100);
+        let sweeping = matches!(r.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 0 && !s.paused);
+        let freq = r.sim.radio().live.slots[0].freq;
+        if sweeping && freq == stuck_at && freq != 0 {
+            stuck_ms += 100;
+            assert!(stuck_ms < 9_000, "sweep stayed on {freq} while Sweeping: {}", r.sim.screen_text());
+        } else {
+            stuck_at = freq;
+            stuck_ms = 0;
+        }
+    }
+}
+
+#[test]
+fn back_from_a_launcher_tool_returns_to_the_launcher() {
+    let mut r = Radio::new();
+    r.home();
+    r.stop_c_scan();
+    r.wait(1_100);
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    r.press(ferrite_core::keys::Key::Digit(4));
+    r.wait(80);
+    assert!(
+        matches!(r.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 25),
+        "launcher did not open the survey: {}",
+        r.sim.screen_text()
+    );
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Lookout") && text.contains("RDS survey"), "BACK left the launcher: {text}");
+    r.press(ferrite_core::keys::Key::Digit(3));
+    r.wait(80);
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Lookout") && text.contains("Activity"), "scan BACK left the launcher: {text}");
+    r.press(ferrite_core::keys::Key::Digit(9));
+    r.wait(200);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Spectrum"), "{text}");
+    r.press(ferrite_core::keys::Key::Up);
+    r.wait(40);
+    r.press(ferrite_core::keys::Key::Right);
+    r.wait(40);
+    let text = r.sim.screen_text();
+    assert!(text.contains("thr") || text.contains("sql") || text.contains("band") || text.contains("step"), "{text}");
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(40);
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Lookout"), "spectrum BACK left the launcher: {text}");
 }
 
 fn feed_link(r: &mut Radio, seq: u8, ty: u8, payload: &[u8]) {

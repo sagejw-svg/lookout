@@ -2172,8 +2172,8 @@ mod tests {
         let mut log = Log::default();
         let mut hit = Hit::heard(mhz(146) + 52_000, 9, 100, -55, 0, [0; 8], 0);
         hit.gps = true;
-        hit.lat = 327_200_000;
-        hit.lon = -1_171_700_000;
+        hit.lat = 358_600_000;
+        hit.lon = -1_208_000_000;
         hit.close = true;
         log.note(hit);
         let mut buf = [0u8; PACK_MAX];
@@ -2183,7 +2183,7 @@ mod tests {
         loaded.unpack(&buf[..n]);
         let row = loaded.get(0).unwrap();
         assert!(row.gps && row.close);
-        assert_eq!((row.lat, row.lon), (327_200_000, -1_171_700_000));
+        assert_eq!((row.lat, row.lon), (358_600_000, -1_208_000_000));
 
         let mut v2 = [0u8; HDR + REC_V2];
         v2[..4].copy_from_slice(&MAGIC_V2);
@@ -2245,8 +2245,8 @@ mod tests {
             rssi: -72,
             tone: 1000,
             at_s: 9,
-            lat: 327_200_000,
-            lon: -1_171_700_000,
+            lat: 358_600_000,
+            lon: -1_208_000_000,
             seq: 3,
             extra: [0; 6],
         };

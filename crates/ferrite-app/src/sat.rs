@@ -144,7 +144,11 @@ impl App {
     /// The satellite screen up, or under the screen up (its options).
     pub(crate) fn sat_open(&self) -> bool {
         use crate::Screen;
-        matches!(self.screen, Screen::Sat(_)) || self.back.iter().flatten().any(|s| matches!(s, Screen::Sat(_)))
+        matches!(self.screen, Screen::Sat(_))
+            || self.back.iter().flatten().any(|s| matches!(s, Screen::Sat(_)))
+            // Lookout's pass list predicts while it is open. It does not enter satellite mode,
+            // so the uplink stays unused.
+            || matches!(self.screen, Screen::ScanSig(s) if s.page == 48)
     }
 
     /// SAT-22: the pass list's minimum elevation, whole degrees.

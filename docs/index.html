@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lookout v7 — Unofficial RT-950 Pro Activity Scanner</title>
+  <title>Lookout v8 — Unofficial RT-950 Pro Activity Scanner</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
     <a class="brand" href="index.html">
       <span class="brand-dot" aria-hidden="true"></span>
       <span>LOOKOUT</span>
-      <small>v7 · UNOFFICIAL</small>
+      <small>v8 · UNOFFICIAL</small>
     </a>
     <nav class="links">
       <a href="index.html" class="active">Home</a>
@@ -37,21 +37,21 @@
   <div class="wrap hero-grid">
     <div>
       <div class="kicker">Radtel RT-950 Pro · Unofficial Fork Based on Ferrite v0.9.20</div>
-      <h1>Receive-only activity scanning, unattended watch, and a virtual radio.</h1>
+      <h1>Launcher, spectrum, and receive-only radio tools.</h1>
       <p class="lead">
-        Lookout v7 keeps daily US amateur-radio operation and adds a 15&nbsp;ms activity scanner, Close Call, GPS, unattended receive-only watch, and a browser live page on top of Ferrite <code>v0.9.20</code> (<code>a685955</code>). Public images default to <code>NOCALL</code>. The only local place name in this public tree is Bradley, CA.
+        Lookout v8 keeps daily US amateur-radio operation and adds a launcher, a spectrum screen, and receive-only tools on top of Ferrite <code>v0.9.20</code> (<code>a685955</code>). Public images default to <code>NOCALL</code>. The only local place name in this public tree is Bradley, CA. v7 was tried on the radio. v8 still needs a radio check.
       </p>
       <div class="btn-row">
         <a class="btn primary" href="simulator.html">Try Lookout in Your Browser</a>
-        <a class="btn amber" href="#downloads">Download v7 (.ffw)</a>
+        <a class="btn amber" href="#downloads">Download v8 (.ffw)</a>
         <a class="btn" href="manual.html">Read the Manual</a>
         <a class="btn" href="https://github.com/sagejw-svg/lookout" target="_blank" rel="noopener">Source on GitHub</a>
       </div>
     </div>
     <div class="hero-screen">
       <div class="bezel">
-        <img src="img/v7_boot.png" alt="Lookout v7 boot screen on the virtual radio">
-        <div class="bezel-cap">BOOT · v7 · Ferrite 0.9.20</div>
+        <img src="img/v7_boot.png" alt="Lookout boot screen on the virtual radio">
+        <div class="bezel-cap">BOOT · v8 · Ferrite 0.9.20</div>
       </div>
     </div>
   </div>
@@ -59,9 +59,13 @@
 
 <section id="features">
   <div class="wrap">
-    <h2>What's in Lookout v7</h2>
+    <h2>What's in Lookout v8</h2>
     <p class="sub">Scanner and survey tools are receive-only. Transmit in the TX image stays locked to US amateur bands. Unattended mode never transmits.</p>
     <div class="grid-3">
+      <div class="card">
+        <h3>Launcher and spectrum <span class="tag rx">RX ONLY</span></h3>
+        <p>Short BACK on Home opens the launcher. Key 9 opens Spectrum on the TX image. The bring-up image keeps the launcher and the earlier tools.</p>
+      </div>
       <div class="card">
         <h3>Activity scan <span class="tag rx">RX ONLY</span></h3>
         <p>15&nbsp;ms fast pass, Scan WX off by default, Listen on hit, continue, skip, and session skip. Band view jumps to the strongest peak. Label packs: San Diego, Phoenix, Bradley, CA, Morgan Hill.</p>
@@ -105,7 +109,7 @@
 <section id="screenshots">
   <div class="wrap">
     <h2>Screenshots</h2>
-    <p class="sub">Captured from the Lookout v7 live page and simulator. Click any screenshot to enlarge.</p>
+    <p class="sub">Captured from the Lookout v7 live page and simulator. v8 screens still need a radio and simulator pass. Click any screenshot to enlarge.</p>
     <div class="gallery">
       <div class="shot" data-src="img/v7_boot.png" data-title="Boot screen" data-cap="LOOKOUT v7, Ferrite 0.9.20, unofficial">
         <img src="img/v7_boot.png" alt="Boot screen" loading="lazy">
@@ -133,12 +137,12 @@
     <div class="steps">
       <div class="step">
         <div class="step-num">STEP 1</div>
-        <h3>Flash <code>lookout-bringup-v7.ffw</code></h3>
+        <h3>Flash <code>lookout-bringup-v8.ffw</code></h3>
         <p>Allow an unsigned file. Bring-up writes no SPI flash and has no transmit code.</p>
       </div>
       <div class="step">
         <div class="step-num">STEP 2</div>
-        <h3>Flash <code>lookout-tx-v7.ffw</code></h3>
+        <h3>Flash <code>lookout-tx-v8.ffw</code></h3>
         <p>After bring-up checks pass. Public images start at <code>NOCALL</code>. Set your callsign at MENU 0 8 6 1.</p>
       </div>
     </div>
@@ -151,26 +155,26 @@
 
 <section id="downloads">
   <div class="wrap">
-    <h2>Downloads (Lookout v7)</h2>
-    <p class="sub">Unofficial prerelease from the scrubbed public <code>lookout</code> branch. Default callsign <code>NOCALL</code>. Local place name: Bradley, CA. Untested on a radio.</p>
+    <h2>Downloads (Lookout v8)</h2>
+    <p class="sub">Unofficial prerelease from the scrubbed public <code>lookout</code> branch. Default callsign <code>NOCALL</code>. Local place name: Bradley, CA. v8 still needs a radio check.</p>
     <table>
       <thead><tr><th>Image</th><th>Purpose</th><th>SHA-256</th><th>Download</th></tr></thead>
       <tbody>
         <tr>
-          <td><code>lookout-bringup-v7.ffw</code></td>
-          <td>Safe first flash. No SPI writes, no TX. 968,224 bytes.</td>
-          <td class="sha">c21c5d5b0193bf3b75029bc3c989db3445623968e21beb694f1eec5166a2bb88</td>
-          <td><a class="btn" href="https://github.com/sagejw-svg/lookout/releases/download/lookout-v7/lookout-bringup-v7.ffw">Download (946 KB)</a></td>
+          <td><code>lookout-bringup-v8.ffw</code></td>
+          <td>Safe first flash. No SPI writes, no TX.</td>
+          <td class="sha">Listed with the release files</td>
+          <td>Ships with this public commit. No GitHub release is published from this build.</td>
         </tr>
         <tr>
-          <td><code>lookout-tx-v7.ffw</code></td>
-          <td>Full image. US amateur TX only. 985,070 bytes.</td>
-          <td class="sha">6ecd664c2ffa8d2340fc8f0f6c5a3c9c6e5f780170e63c074eab73a27c280229</td>
-          <td><a class="btn" href="https://github.com/sagejw-svg/lookout/releases/download/lookout-v7/lookout-tx-v7.ffw">Download (962 KB)</a></td>
+          <td><code>lookout-tx-v8.ffw</code></td>
+          <td>Full image. US amateur TX only.</td>
+          <td class="sha">Listed with the release files</td>
+          <td>Ships with this public commit. No GitHub release is published from this build.</td>
         </tr>
       </tbody>
     </table>
-    <p style="margin-top:1rem;"><a href="https://github.com/sagejw-svg/lookout/releases/tag/lookout-v7">Lookout v7 prerelease</a></p>
+    <p style="margin-top:1rem;">Source: <a href="https://github.com/sagejw-svg/lookout">sagejw-svg/lookout</a>. The previous published images remain on the <a href="https://github.com/sagejw-svg/lookout/releases/tag/lookout-v7">Lookout v7 prerelease</a>.</p>
   </div>
 </section>
 

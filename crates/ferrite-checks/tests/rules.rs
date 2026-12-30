@@ -86,7 +86,7 @@ fn transmit_is_a_feature() {
         m.split("[features]").nth(1).and_then(|s| s.split("\n[").next()).unwrap_or("").to_string()
     };
     let fw = section("firmware/Cargo.toml");
-    assert!(fw.contains("tx = [\"bk4829/tx\", \"ferrite-radio/tx\"]"), "the firmware's tx feature enables bk4829/tx");
+    assert!(fw.contains("tx = [\"bk4829/tx\", \"ferrite-radio/tx\", \"ferrite-app/tx\"]"), "the firmware's tx feature enables bk4829/tx");
     let radio = section("crates/ferrite-radio/Cargo.toml");
     assert!(radio.contains("tx = [\"bk4829/tx\"]"), "ferrite-radio's tx only forwards the driver's");
     for f in [&fw, &radio] {

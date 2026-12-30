@@ -111,7 +111,8 @@ impl Phone {
             r.wait(20);
             self.pump(r);
         }
-        false
+        // The last pump can finish the snapshot. Check once more before giving up.
+        self.in_step(r)
     }
 
     /// Whether the phone has what the radio's readback says now (the compact form).

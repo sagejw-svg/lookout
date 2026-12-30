@@ -336,7 +336,7 @@ impl App {
 
     /// Home layout (MENU 0 7 2): 0 watch, 1 single + scope, 2 watch + activity (HOME-3).
     pub fn set_layout(&mut self, l: u8) {
-        self.set.layout = l % 3;
+        self.set.layout = l % 4;
         self.reconcile_mode(); // MODE-1: the strip comes or goes with the layout
         self.redraw_all();
     }
@@ -361,6 +361,10 @@ impl App {
     /// MODE-1: the nearest mode screen's mode, up or under the screen up, keyed or not (PWR-24.4: none of
     /// Low Power Mode's).
     fn screen_mode(&self) -> Option<Mode> {
+        // Close Call's counter belongs to the page on screen. A menu opened over it stops the counter.
+        if matches!(self.screen, Screen::ScanSig(s) if s.page == 21 && !s.close_look && self.sigint_tuned) && !self.low_power() {
+            return Some(Mode::Counter);
+        }
         let under = self.back.iter().rev().flatten().copied();
         for s in core::iter::once(self.screen).chain(under) {
             return Some(match s {
@@ -437,7 +441,7 @@ impl App {
             return Mode::Off; // TX-24: the broadcast stops before the key-up and starts again after; PWR-24.4
         }
         let rested = self.radio.seen_freq.is_some() && self.now.wrapping_sub(self.radio.freq_at) >= STRIP_REST_MS;
-        if matches!(self.screen, Screen::Home) && self.set.layout == 1 && rested && !self.strip_blocked() && !self.strip_paused {
+        if matches!(self.screen, Screen::Home) && matches!(self.set.layout, 1 | 3) && rested && !self.strip_blocked() && !self.strip_paused {
             Mode::Strip
         } else if self.bcast_plays() {
             Mode::Fm

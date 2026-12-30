@@ -58,7 +58,7 @@ case "$v" in
         name="$name-extra"
         case "$build" in *--features*) build="$build,bench-extra" ;; *) build="$build --features bench-extra" ;; esac ;;
     public)
-        # Lookout public image: default callsign NOCALL. The output name keeps it beside the other build.
+        # Lookout public image: generic label presets only. The output name keeps it beside the personal build.
         name="$name-public"
         case "$build" in *--features*) build="$build,public" ;; *) build="$build --features public" ;; esac ;;
     *) echo "unknown clock or variant: $v" >&2; exit 2 ;;

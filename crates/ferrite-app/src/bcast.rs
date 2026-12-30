@@ -200,7 +200,7 @@ impl App {
     /// A or B active the strip sweeps and APRS waits; # pauses the strip ([`App::strip_paused`]) to give it back.
     /// MODE-5.1: # on home pauses and resumes the strip: single + scope, where the strip can run here.
     pub(crate) fn strip_pausable(&self) -> bool {
-        self.set.layout == 1 && !self.strip_blocked() && !self.low_power()
+        matches!(self.set.layout, 1 | 3) && !self.strip_blocked() && !self.low_power()
     }
 
     /// MODE-5.1: Pager mode's C (DEC-20) the same as APRS's: active, the strip would leave the pager decoder nothing.

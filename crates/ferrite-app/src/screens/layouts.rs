@@ -21,6 +21,8 @@ use ferrite_ui::panel::{Panel, W};
 use ferrite_ui::text::Buf;
 use ferrite_ui::widgets as w;
 use crate::screens::geometry::layouts::*;
+#[cfg(not(feature = "bench"))]
+use ufmt::uwrite;
 
 /// The strip's step: 4 kHz, so 56 bars cover about ±112 kHz.
 pub const STRIP_STEP: u16 = 400;
@@ -256,6 +258,54 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
             w::field(lcd, 28, W - 100, y, y + 18, y + 14, w::fit_name(t.as_bytes(), &BODY, W - 100), const { &w::st(&BODY, TEXT, BG, Align::Left) });
             w::field(lcd, W - 72, 64, y, y + 18, y + 14, st.as_bytes(), &w::st(&BODY, c, BG, Align::Right)); // "scanning" whole
         }
+    }
+}
+
+/// Stack: the active channel, a mini spectrum, and the band-scope strip. Home keys stay the same.
+#[cfg(not(feature = "bench"))]
+pub fn stack(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
+    let live = cx.live;
+    let a = app.active;
+    let lv = live.slots[a as usize];
+    let f = app.shown_freq(a, live);
+    lcd.fill(0, 20, W, 280, BG);
+    lcd.fill(0, 20, W, 4, BLUE);
+    let mut head = Buf::<28>::new();
+    let _ = uwrite!(head, "{}  {}.{}", b"ABC"[a as usize % 3] as char, f / 100_000, (f / 100) % 1000);
+    w::field(lcd, 8, W - 16, 24, 44, 40, head.as_bytes(), &w::st(&BODY_B, TEXT, BG, Align::Left));
+    let mut st = Buf::<24>::new();
+    let _ = uwrite!(st, "S {}  {}", lv.rssi_raw, if lv.squelch_open { "RX" } else { "" });
+    w::field(lcd, 8, W - 16, 48, 66, 62, st.as_bytes(), &w::st(&BODY, SUB, BG, Align::Left));
+    let mut row = 0i32;
+    for o in 0..SLOTS as u8 {
+        if o == a {
+            continue;
+        }
+        let of = app.shown_freq(o, live);
+        let mut line = Buf::<20>::new();
+        let _ = uwrite!(line, "{} {}.{}", b"ABC"[o as usize] as char, of / 100_000, (of / 100) % 1000);
+        let y = 70 + row * 18;
+        w::field(lcd, 8, W - 16, y, y + 18, y + 14, line.as_bytes(), &w::st(&BODY, SUB, BG, Align::Left));
+        row += 1;
+    }
+    w::field(lcd, 8, W - 16, 108, 124, 120, b"SPEC", &w::st(&BODY, SUB, BG, Align::Left));
+    for (i, level) in app.v8.live.iter().enumerate() {
+        let v = (*level).clamp(-120, -40);
+        let h = ((v + 120) * 64 / 80) as i32;
+        lcd.fill(8 + i as i32 * 3, 196 - h, 2, h.max(1), GREEN);
+    }
+    w::field(lcd, 8, W - 16, 200, 216, 212, b"SCOPE", &w::st(&BODY, SUB, BG, Align::Left));
+    // The fill above wiped the strip. Its region must paint again, including after layout 1
+    // drew the same bars at a different height.
+    app.forget(10, 1);
+    let (centre, bars) = match live.mode {
+        ModeLive::Scope { centre, bars, .. } => (centre, bars),
+        _ => (f, [0; SCOPE_BARS]),
+    };
+    if app.strip_paused || app.strip_blocked() {
+        scope::strip_off(app, lcd, 10, 220, 48, if app.strip_paused { b"Paused" } else { b"Scope off" });
+    } else {
+        scope::strip(app, lcd, 10, 220, 48, centre, STRIP_STEP, &bars[..scope::STRIP_BARS]);
     }
 }
 

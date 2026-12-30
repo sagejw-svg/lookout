@@ -126,10 +126,10 @@ pub(super) fn render(this: Setup, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
         Ask::Look => {
             let (layout, theme, row) = (app.set.layout, app.set.theme, this.row);
             if app.dirty(R_ROW, Mix::new().h(&layout).h(&(row == 0)).get()) {
-                for i in 0..3 {
-                    preview(lcd, 10 + 75 * i, 100, i as u8, layout == i as u8, row == 0);
+                for i in 0..4 {
+                    preview(lcd, 4 + 59 * i, 100, i as u8, layout == i as u8, row == 0);
                 }
-                w::field(lcd, 10, 220, 196, 212, 208, LAYOUTS.at(layout as usize % 3).as_bytes(), const { &w::st(&UI_12, TEXT, BG, Align::Center) });
+                w::field(lcd, 10, 220, 196, 212, 208, LAYOUTS.at(layout as usize % LAYOUTS.len()).as_bytes(), const { &w::st(&UI_12, TEXT, BG, Align::Center) });
             }
             if app.dirty(R_ROW + 1, Mix::new().h(&theme).h(&(row == 1)).get()) {
                 choice(lcd, 222, 23, b"Theme", THEMES.at(theme as usize % THEMES.len()).as_bytes(), row == 1);
@@ -215,31 +215,34 @@ fn text_box(lcd: &mut impl Panel, y: i32, h: i32, label: &[u8], text: &[u8], foc
     });
 }
 
-/// A small picture of a home layout (0 watch, 1 single + scope, 2 watch + activity), 68 x 90.
+/// A small picture of a home layout (0 watch, 1 single + scope, 2 watch + activity, 3 stack), 54 x 90.
 fn preview(lcd: &mut impl Panel, x: i32, y: i32, which: u8, chosen: bool, focus: bool) {
     let edge = if chosen { if focus { BLUE } else { SUB } } else { LINE };
-    ferrite_ui::canvas::banded(lcd, x, y, 68, 90, BG, move |lcd| {
-        lcd.frame_r(x, y, 68, 90, 2, edge);
+    ferrite_ui::canvas::banded(lcd, x, y, 54, 90, BG, move |lcd| {
+        lcd.frame_r(x, y, 54, 90, 2, edge);
         let cards: &[(i32, i32)] = match which {
             0 => &[(6, 36), (45, 18), (66, 18)],
             1 => &[(6, 36)],
+            3 => &[(6, 22)],
             _ => &[(6, 36), (45, 18)],
         };
         for &(dy, h) in cards {
-            lcd.fill(x + 5, y + dy, 58, h, SURFACE);
+            lcd.fill(x + 5, y + dy, 44, h, SURFACE);
         }
         if which == 1 {
-            // the scope's bars
-            for (i, h) in [6, 10, 4, 18, 30, 12, 5, 8, 22, 6, 4, 9].into_iter().enumerate() {
-                lcd.fill(x + 7 + 5 * i as i32, y + 84 - h, 3, h, BLUE);
+            for (i, h) in [6, 10, 4, 18, 30, 12, 5, 8].into_iter().enumerate() {
+                lcd.fill(x + 6 + 5 * i as i32, y + 84 - h, 3, h, BLUE);
             }
         } else if which == 2 {
-            // the activity lines
             for i in 0..3 {
-                lcd.fill(x + 7, y + 70 + 6 * i, 40 - 8 * i, 2, SUB);
+                lcd.fill(x + 7, y + 70 + 6 * i, 32 - 6 * i, 2, SUB);
             }
+        } else if which == 3 {
+            for (i, h) in [4, 8, 6, 12, 9, 5].into_iter().enumerate() {
+                lcd.fill(x + 6 + 7 * i as i32, y + 58 - h, 4, h, BLUE);
+            }
+            lcd.fill(x + 6, y + 72, 42, 10, SURFACE);
         }
-        // the active card's frequency bar
         lcd.fill(x + 9, y + 14, 34, 6, if chosen { TEXT } else { SUB });
     });
 }

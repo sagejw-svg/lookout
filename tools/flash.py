@@ -55,6 +55,12 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# SPI parts import ferrite_link, which imports linkz. Keep these beside flash.py.
+_FLASH_NEED = ("btf.py", "ffw.py", "ferrite_link.py", "linkz.py")
+_flash_here = os.path.dirname(os.path.abspath(__file__))
+_flash_missing = [n for n in _FLASH_NEED if not os.path.isfile(os.path.join(_flash_here, n))]
+if _flash_missing:
+    sys.exit("flash.py needs these files beside it: " + ", ".join(_flash_missing))
 import btf  # noqa: E402
 
 CMD_HELLO, CMD_MODEL, CMD_COUNT, CMD_DATA, CMD_END, CMD_PROBE = 0x0A, 0x02, 0x04, 0x03, 0x45, 0x42

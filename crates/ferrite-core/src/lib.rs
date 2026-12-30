@@ -83,6 +83,7 @@ pub mod same_rx;
 pub mod sat;
 pub mod scan;
 pub mod lookout5;
+pub mod lookout8;
 pub mod sigint;
 pub mod settle;
 pub mod softsq;

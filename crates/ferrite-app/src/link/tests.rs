@@ -1564,7 +1564,8 @@ fn ui_readback_screens() {
     assert!(lines[0].starts_with("screen Home") && lines[1].starts_with("state frame=") && lines[2].starts_with("si4732 "));
     assert!(lines[3].starts_with("bar lock=0"), "{ui}");
     assert!(lines.last().unwrap().starts_with(&crate::tests::shown_hints("hints \"Hold ABC\"")), "{ui}");
-    assert!(lines[4].starts_with("card A active=1 head=\"VFO") && lines[4].contains(" freq=146.52000 "), "{ui}");
+    assert!(lines[4].starts_with("boot ") && lines[5].starts_with("sess "), "{ui}");
+    assert!(lines[6].starts_with("card A active=1 head=\"VFO") && lines[6].contains(" freq=146.52000 "), "{ui}");
     assert!(ui.len() > MAX_PAYLOAD, "home is longer than one answer, so it pages");
     let mut term = std::string::String::new();
     let mut l = crate::term::cmd::Line::new();

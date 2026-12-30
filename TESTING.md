@@ -2,7 +2,7 @@
 
 Do these in order on the first day with a real RT-950 Pro. Stop at the first failure. Keep the whole-chip backup and the stock firmware file until every step passes.
 
-Lookout has not been run on a radio yet. These steps are the hardware check.
+v7 was flashed on the radio and mostly passed. These steps are the hardware check for this build. v8 still needs the radio checks at the end of this file.
 
 ## 1. Flash the bring-up image
 
@@ -208,15 +208,15 @@ Pass: `lookout-log.csv`, `lookout-log.json`, `lookout-log.kml` and `lookout-log.
 
 ### v5 tools
 
-From the activity scan, key 8. Walk each tool. PTT must still say receive only.
+From home, wait one second, then short BACK. The Lookout launcher opens. Key 8 on the activity scan opens the same launcher. Walk each tool. PTT must still say receive only. BACK from a tool returns to the launcher. MENU 0 4 9 still opens the old Activity submenu.
 
-- RDS survey: OK or key 1 starts it. Start it with the active slot on 146.520, not only with a slot already on broadcast FM. The survey keeps the SI4732 on by itself. A local FM station should show a name when the SI4732 has RDS. The HD flag is a hint only. The link `ui` line `si4732` shows whether the chip is on and the frequency it is tuned to.
+- RDS survey: launcher key 4, then OK or key 1 starts it. Start it with the active slot on a ham channel such as 147.885, not only with a slot already on broadcast FM. The survey must keep walking through 89.1 and reach 108. The survey keeps the SI4732 on by itself. A local FM station should show a name when the SI4732 has RDS. The HD flag is a hint only. The link `ui` line `si4732` shows whether the chip is on and the frequency it is tuned to.
 - Triangulation: OK starts logging RSSI with the GPS fix. The estimate needs a fix and more than one reading.
 - Yagi bearing: Left/Right sets the heading. OK sweeps for the peak.
 - DSC watch: the screen says activity only and never transmit marine. A carrier on 156.525 should alert.
 - Repeater save: after a repeater hit, OK saves a memory. No tone shows `no tone heard`.
 - Overnight: OK blanks the screen. A key shows the morning summary.
-- Unattended: Tools, key 8, Unattended. The settings show Start, Scan WX, Listen dark, Power-up, Dwell, Stop at, and Duty. OK on Start blanks the screen and starts the rotation. The link `ui` line shows `unattended on=1`. A long BACK ends the watch and shows the summary. PTT must not key. Scan WX off skips the NOAA step. Power-up starts Off. A bring-up summary says the log is not saved.
+- Unattended: launcher, key 8. The settings show Start, Scan WX, Listen dark, Power-up, Dwell, Stop at, and Duty. OK on Start blanks the screen and starts the rotation. The link `ui` line shows `unattended on=1`. A long BACK ends the watch and shows the summary. PTT must not key. Scan WX off skips the NOAA step. On the personal build, Power-up starts On: after boot the screen counts down 3 seconds, and any key cancels. The public build leaves Power-up Off. A bring-up summary says the log is not saved.
 - Band bars: key 5, then `*`. The active slot tunes in receive to the strongest peak that is not a lockout or a birdie. The toast names the frequency and the S-meter. BACK returns to the frequency from before the jump. With no peak above the noise floor the toast says `No signal`.
 - LoRa watch: Left and Right pick a US Meshtastic preset or MeshCore 910.525. The screen says the watch is activity only. If the self-test RSSI at 906.875 fails, do not rely on this watch. The Everything activity scan includes 902-928 MHz, so a burst can also show up as a scan hit.
 
@@ -227,7 +227,20 @@ python3 tools/lookout_sync.py --self-test
 python3 tools/lookout_sync.py --port auto --out /tmp/radtel_events.json
 ```
 
-Pass: the self-test prints `lookout_sync self-test passed`. The live pull writes `/tmp/radtel_events.json` with `"schema": "radtel.v1"` and `source.serial_id` set to the radio callsign, and `/tmp/radtel_status.json` with `"schema": "radtel_status.v1"`. The default callsign is `NOCALL`, and APRS uses SSID 7. The client sends no transmit command and no flash write. A whole-chip dump can be decoded with `--from-dump`. On the bring-up image the flash ring is not mounted, so the pull reads the RAM event list instead of stopping at `not found`. The link `ui` readback includes the Lookout screen lines and the `si4732` power and tune line.
+Pass: the self-test prints `lookout_sync self-test passed`. The live pull writes `/tmp/radtel_events.json` with `"schema": "radtel.v1"` and `source.serial_id` set to the radio callsign, and `/tmp/radtel_status.json` with `"schema": "radtel_status.v1"`. The default callsign is `NOCALL`, and APRS uses SSID 7. The client sends no transmit command and no flash write. A whole-chip dump can be decoded with `--from-dump`. `--kml` and `--gpx` write stamped hits. `--share --places` drops points near the saved places. On the bring-up image the flash ring is not mounted, so the pull reads the RAM event list instead of stopping at `not found`. The link `ui` readback includes the Lookout screen lines, the `si4732` power and tune line, the boot line, and `sess n=` with every session-skip frequency.
+
+### v8 radio checks
+
+Flash the TX image for these. The bring-up image shows `TX image only` on Spectrum and the later tools.
+
+- Activity scan: leave Listen on hit on. When a hit ends, the sweep must move on. If the screen says Sweeping, the frequency must not stay on one channel for more than a few seconds. Pause and Continue must not be required to unstick it.
+- Launcher: BACK, then 9, opens Spectrum. Left and Right move the marker. OK tunes that frequency and returns home. PTT on Spectrum says receive only. UP opens the strip. Change step, threshold, and squelch, then BACK returns to the plot.
+- MENU 0 7 2: choose Stack. The home screen shows the channel, a mini spectrum, and the scope strip. PTT on 146.520 still transmits.
+- Band scope: hold 1. UP and DOWN still change the scale. The scope keys are unchanged.
+- More tools: Geiger clicks, Sat passes lists passes or says none are stored, APRS radar shows heard stations, CW reader shows decoded text, Morse trainer plays a beep. PTT stays refused.
+- Link `ui` shows `boot` and `sess n=`.
+
+Keep `flash.py` beside `btf.py`, `ffw.py`, `ferrite_link.py`, and `linkz.py`.
 
 Fail: check the cable port and that the radio is running Lookout, not the reader. If the serial device cannot be opened, the one-time root command is `sudo usermod -aG dialout "$USER"`, then log out and back in. Do not install a root udev rule for this pull.
 

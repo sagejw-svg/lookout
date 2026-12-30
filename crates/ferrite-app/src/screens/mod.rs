@@ -134,6 +134,7 @@ pub mod smartbeacon;
 pub mod sat;
 pub mod scan;
 pub mod lookout5;
+pub mod lookout_nav;
 pub mod unattended;
 pub mod sigint;
 pub mod spots;

@@ -166,7 +166,7 @@ impl App {
         if live.tx.keyed {
             return Leds { red: true, ..Leds::default() };
         }
-        if crate::screens::unattended::led_blink(self.now) {
+        if crate::screens::unattended::led_blink(self, self.now) {
             return Leds { green: true, ..Leds::default() };
         }
         if live.slots.iter().any(|s| s.carrier) {

@@ -675,6 +675,20 @@ pub struct App {
     pub(crate) scan_skip: [u32; 16],
     /// How many of [`App::scan_skip`] are in use.
     pub(crate) scan_skip_n: u8,
+    /// Frequency the activity sweep last moved on, and when. A sweep that stays put is restarted.
+    pub(crate) scan_watch_freq: u32,
+    pub(crate) scan_watch_at: u32,
+    /// Home is showing, so the one-second BACK guard can run. The timestamp alone cannot say this:
+    /// the millisecond clock is allowed to be zero.
+    pub(crate) lookout_home: bool,
+    /// When home started showing. Short BACK opens Lookout only after one second.
+    pub(crate) lookout_home_at: u32,
+    /// Last Lookout tool opened from the launcher. 0 means Busy bands.
+    pub(crate) lookout_last: u8,
+    /// Where the launcher was opened: 0 home, 1 the activity scan.
+    pub(crate) lookout_from: u8,
+    /// Page the launcher opened. BACK on that page returns to the launcher.
+    pub(crate) lookout_entry: u8,
     /// Birdie candidates for the search now running. The last finished list stays in `prefs.birdie`.
     pub birdie_run: [(u32, i16); ferrite_core::sigint::BIRDIE_CAP],
     pub birdie_run_n: u8,
@@ -686,6 +700,12 @@ pub struct App {
     pub prefs: ferrite_core::sigint::Prefs,
     /// Lookout v5 survey, triangulation and watch state. On the radio the rows live in a static.
     pub v5: ferrite_core::lookout5::Ram,
+    /// Unattended watch. Kept on the App so two host radios do not share one watch.
+    pub unattended: crate::screens::unattended::Run,
+    /// Spectrum, Geiger and the other v8 tool state. On the radio the arrays live in a static.
+    /// Bring-up leaves these tools out, so it does not carry the arrays.
+    #[cfg(not(feature = "bench"))]
+    pub v8: ferrite_core::lookout8::Ram,
     /// EXIT held at power-on: scanner and log writes stay off until the next normal boot.
     pub safe_boot: bool,
     /// Last device snapshot the scanner screens use: chips, SI4732, battery mV and percent.
@@ -869,12 +889,22 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_resume).write(false); }
         unsafe { core::ptr::addr_of_mut!((*dst).scan_skip).write([0; 16]); }
         unsafe { core::ptr::addr_of_mut!((*dst).scan_skip_n).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).scan_watch_freq).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).scan_watch_at).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_home).write(false); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_home_at).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_last).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_from).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_entry).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).birdie_run).write([(0, 0); ferrite_core::sigint::BIRDIE_CAP]); }
         unsafe { core::ptr::addr_of_mut!((*dst).birdie_run_n).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).store_ro).write(false); }
         unsafe { core::ptr::addr_of_mut!((*dst).close_skip).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).prefs).write(ferrite_core::sigint::Prefs::default()); }
         unsafe { core::ptr::addr_of_mut!((*dst).v5).write(ferrite_core::lookout5::Ram::new()); }
+        unsafe { core::ptr::addr_of_mut!((*dst).unattended).write(screens::unattended::Run::new()); }
+        #[cfg(not(feature = "bench"))]
+        unsafe { core::ptr::addr_of_mut!((*dst).v8).write(ferrite_core::lookout8::Ram::new()); }
         unsafe { core::ptr::addr_of_mut!((*dst).safe_boot).write(false); }
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_dev).write((0, false, 0, 0)); }
         unsafe { core::ptr::addr_of_mut!((*dst).gps_lat).write(0); }
@@ -2266,6 +2296,14 @@ impl App {
             screens::sigint::leave(self);
         }
         self.note_gps(store);
+        if matches!(self.screen, Screen::Home) {
+            if !self.lookout_home {
+                self.lookout_home = true;
+                self.lookout_home_at = now;
+            }
+        } else {
+            self.lookout_home = false;
+        }
         self.screen.tick(self, live);
         screens::transmit::left_tick(self, live);
         screens::transmit::timeout(self); // TX-30: on every screen
@@ -2358,7 +2396,7 @@ impl App {
         // One BACK rule (KEY-5): short BACK is the screen's, and goes back one level ([`App::back`]); hold BACK
         // goes home from anywhere but the modal screens. Hold # toggles the lock (KEY-13).
         match (e.key, e.press) {
-            (Key::Exit, Long) if crate::screens::unattended::run().on || crate::screens::unattended::run().count != 0 => {
+            (Key::Exit, Long) if self.unattended.on || self.unattended.count != 0 => {
                 return self.screen.key(self, e, store);
             }
             (Key::Exit, Long) => {

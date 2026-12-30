@@ -602,6 +602,27 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
         l.push(b" call=");
         q(l, b.call.as_bytes());
     }
+    // Always on the link, including a TX user build whose screen lines are left out.
+    if let Some(l) = d.ln() {
+        l.push(b"boot ");
+        match app.set.boot_line() {
+            Some(line) => q(l, line),
+            None => l.push(b"-"),
+        }
+        #[cfg(not(feature = "bench"))]
+        {
+            let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bench"));
+            l.push(b" lookout=");
+            q(l, build.as_bytes());
+        }
+    }
+    if let Some(l) = d.ln() {
+        l.push(b"sess");
+        kns(l, "n", &[app.scan_skip_n as u32]);
+        for &f in app.scan_skip.iter().take(app.scan_skip_n as usize) {
+            let _ = uwrite!(l, " {}", f);
+        }
+    }
     if let Some(t) = app.toast {
         if let Some(l) = d.ln() {
             l.push(if t.center { b"popup ".as_slice() } else { b"toast " });
@@ -699,7 +720,7 @@ fn scansig_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: crate::screens::sigi
         kns(l, "on", &[app.prefs.scan_wx as u32]);
     }
     if let Some(l) = d.ln() {
-        let u = crate::screens::unattended::run();
+        let u = &app.unattended;
         l.push(b"unattended");
         kns(
             l,
@@ -747,13 +768,8 @@ fn scansig_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: crate::screens::sigi
             }
         }
     }
-    if let Some(l) = d.ln() {
-        l.push(b"sess");
-        kns(l, "n", &[app.scan_skip_n as u32]);
-        if app.scan_skip_n > 0 {
-            let _ = uwrite!(l, " freq={}", app.scan_skip[app.scan_skip_n as usize - 1]);
-        }
-    }
+    // Session skips and the boot line are also emitted for every screen, including TX builds
+    // that leave the other scanner lines out. Kept here so a scanner `ui` still shows them once.
     // Listen on hit, and the receive-audio counters even while they are still zero. `spk` on the status
     // bar is the speaker-mic, not the speaker amp. `heard` is the slot squelch while a listen is open.
     if let Some(l) = d.ln() {
