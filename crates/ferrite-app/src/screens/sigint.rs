@@ -820,6 +820,9 @@ impl View for SigScan {
         };
         app.sigint_dev = (cx.live.chips, cx.dev.selftest.si4732, cx.dev.battery_mv, cx.dev.battery_pct);
         if app.unattended.on && app.v5.dark {
+            // The blank frame skips the page clear. Forget it so the summary redraws whole on wake.
+            app.forget(R_PAGE, 1);
+            app.forget(1, 1);
             lcd.fill(0, 0, W, 320, 0);
             return;
         }
@@ -859,6 +862,14 @@ impl View for SigScan {
                 .h(&app.prefs.cc_hold_ms)
                 .h(&app.prefs.gps_log)
                 .all(&app.sigint.hours)
+                .h(&app.unattended.restart_ask)
+                .h(&app.unattended.hits)
+                .h(&app.unattended.fresh)
+                .h(&app.unattended.alerts)
+                .h(&app.unattended.why)
+                .h(&app.unattended.count)
+                .all(&app.unattended.top_f)
+                .all(&app.unattended.top_s)
                 .get(),
         ) {
             match self.page {
@@ -920,7 +931,8 @@ impl View for SigScan {
             33 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
             38 if self.sel == 0 => hints!("OK" "Start", "UP" "Next", "BACK" "Back"),
             38 => hints!("OK" "Set", "UP" "Next", "BACK" "Back"),
-            40 => hints!("OK" "Start", "UP" "Back", "BACK" "Exit"),
+            40 if app.unattended.restart_ask => hints!("OK" "Yes", "UP" "Exit", "BACK" "Exit"),
+            40 => hints!("OK" "Restart", "UP" "Exit", "BACK" "Exit"),
             43 => hints!("OK" "Cancel", "UP" "Cancel", "BACK" "Cancel"),
             24 => hints!("OK" "Go", "UP" "Next", "BACK" "Back"),
             25 if app.v5.survey_on => hints!("OK" "Stop", "UP" "Next", "BACK" "Back"),

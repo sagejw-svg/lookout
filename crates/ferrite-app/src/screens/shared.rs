@@ -668,6 +668,10 @@ impl App {
         if self.lpm_home() {
             return; // PWR-24.7: Low Power Mode's home draws its own band
         }
+        if self.unattended.on && self.v5.dark {
+            self.drawn.hash[R_HINT] = 0; // the blank screen covered the hints; draw them again on wake
+            return;
+        }
         let h = self.screen.hints(self);
         if self.dirty(R_HINT, Mix::new().h(&0u8).all(h.as_slice()).get()) {
             w::hint_bar(lcd, h.as_slice());

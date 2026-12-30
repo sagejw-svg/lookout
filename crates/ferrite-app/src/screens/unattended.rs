@@ -46,6 +46,8 @@ pub struct Run {
     pub open_f: Freq10,
     pub open_at: u32,
     pub wake: bool,
+    /// Summary OK asked to restart. The next OK confirms. BACK still exits.
+    pub restart_ask: bool,
 }
 
 impl Run {
@@ -72,6 +74,7 @@ impl Run {
             open_f: 0,
             open_at: 0,
             wake: false,
+            restart_ask: false,
         }
     }
 }
@@ -331,7 +334,7 @@ pub fn supervise(app: &mut App, live: &LiveAll) {
     if !run(app).on {
         return;
     }
-    // Summary is up. The watch waits until OK starts it again or a long BACK ends it.
+    // Summary is up. The watch waits until OK confirms a restart, or BACK exits.
     if run(app).wake {
         return;
     }
@@ -405,6 +408,7 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
     if run(app).on && !run(app).wake && (app.v5.dark || app.prefs.unattended_screen) {
         app.v5.dark = false;
         run_mut(app).wake = true;
+        run_mut(app).restart_ask = false;
         app.out.push(RadioCmd::Scan { slot: app.active, on: false });
         let mut s = s;
         s.page = 40;
@@ -419,7 +423,8 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
             s.page = 38;
             s.sel = 0;
         }
-        Key::Menu if s.page == 40 => start(app),
+        Key::Menu if s.page == 40 && run(app).restart_ask => start(app),
+        Key::Menu if s.page == 40 => run_mut(app).restart_ask = true,
         _ => {}
     }
     // While the watch is on, enter() may have moved the page. After Exit, keep the page this key chose.
@@ -450,8 +455,15 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, _freq: Freq10, _rssi: i
         return;
     }
     if s.page == 40 {
+        lcd.fill(0, 44, W, w::HINT_Y - 44, BG);
         title(lcd, b"Unattended summary");
         let r = run(app);
+        if r.restart_ask {
+            line(lcd, 80, b"Restart the watch?");
+            line(lcd, 120, b"OK confirms");
+            line(lcd, 160, b"BACK Exit");
+            return;
+        }
         let mut b = Buf::<28>::new();
         let _ = uwrite!(b, "Hits {}  new {}", r.hits, r.fresh);
         line(lcd, 48, b.as_bytes());
@@ -467,15 +479,15 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, _freq: Freq10, _rssi: i
         let mut y = 112;
         let mut shown = 0u8;
         for i in 0..TOP {
-            if r.top_f[i] == 0 || shown >= 4 {
+            if !listed(r.top_f[i], r.top_s[i]) || shown >= 4 {
                 continue;
             }
             let mut row = Buf::<28>::new();
-            let label = places::label(app.prefs.pack, r.top_f[i]).unwrap_or("Signal");
-            let mhz = r.top_f[i] / 100_000;
-            let khz = (r.top_f[i] / 100) % 1000;
-            let _ = uwrite!(row, "{}.{} {}s", mhz, khz, r.top_s[i]);
+            let freq = w::freq3(r.top_f[i]);
+            row.push(freq.as_bytes());
+            let _ = uwrite!(row, " {}s", r.top_s[i]);
             line(lcd, y, row.as_bytes());
+            let label = places::shown(app.prefs.pack, r.top_f[i]);
             let mut name = Buf::<22>::new();
             name.set(label.as_bytes());
             line(lcd, y + 16, name.as_bytes());
@@ -483,8 +495,42 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, _freq: Freq10, _rssi: i
             shown += 1;
         }
         line(lcd, 250, b"BACK Exit");
-        line(lcd, 268, b"OK starts again");
+        line(lcd, 268, b"OK Restart");
     }
+}
+
+/// A summary row: open for at least a second, and not a sweep band edge.
+fn listed(freq: Freq10, secs: u16) -> bool {
+    freq != 0 && secs != 0 && !band_edge(freq)
+}
+
+/// Sweep starts and ends. A hit parked on 50.000 or 108.000 is the scan edge, not a station.
+fn band_edge(f: Freq10) -> bool {
+    const EDGES: [Freq10; 22] = [
+        mhz(50),
+        mhz(54),
+        mhz(108),
+        mhz(137),
+        mhz(144),
+        mhz(148),
+        mhz(150) + 80_000,
+        mhz(174),
+        mhz(222),
+        mhz(225),
+        mhz(420),
+        mhz(450),
+        mhz(470),
+        mhz(769),
+        mhz(775),
+        mhz(799),
+        mhz(806),
+        mhz(824),
+        mhz(851),
+        mhz(869),
+        mhz(902),
+        mhz(928),
+    ];
+    EDGES.iter().any(|&e| f.abs_diff(e) <= 2_500)
 }
 
 /// Lit watch: the rotation, the dwell left, the live level, and the latest hits.
@@ -494,9 +540,8 @@ pub fn draw_live(app: &App, lcd: &mut impl Panel, freq: Freq10, rssi: i16) {
     title(lcd, b"Unattended");
     line(lcd, 48, step_name(r.step));
     let mut f = Buf::<28>::new();
-    let mhz = freq / 100_000;
-    let khz = (freq / 100) % 1000;
-    let _ = uwrite!(f, "{}.{}  {} dBm", mhz, khz, rssi);
+    f.push(w::freq3(freq).as_bytes());
+    let _ = uwrite!(f, "  {} dBm", rssi);
     line(lcd, 68, f.as_bytes());
     let dwell = dwell_ms(app);
     let gone = app.now.wrapping_sub(r.since);
@@ -511,9 +556,7 @@ pub fn draw_live(app: &App, lcd: &mut impl Panel, freq: Freq10, rssi: i16) {
     let show = n.min(4);
     for i in 0..show {
         let hit = r.seen[n - show + i];
-        let mut row = Buf::<20>::new();
-        let _ = uwrite!(row, "{}.{}", hit / 100_000, (hit / 100) % 1000);
-        line(lcd, 132 + i as i32 * 18, row.as_bytes());
+        line(lcd, 132 + i as i32 * 18, w::freq3(hit).as_bytes());
     }
     line(lcd, 250, b"Hold BACK: Exit");
 }

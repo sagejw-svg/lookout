@@ -760,6 +760,8 @@ fn unattended_watch_runs_dark_and_long_back_shows_the_summary() {
     let text = r.sim.screen_text();
     assert!(text.contains("summary") || text.contains("Hits"), "{text}");
     assert!(text.contains("BACK Exit"), "summary BACK is not labeled Exit: {text}");
+    assert!(text.contains("OK Restart"), "summary OK is not labeled Restart: {text}");
+    assert!(!text.contains("OK starts again"), "summary still offers a silent restart: {text}");
     assert!(
         !r.sim.cmds.iter().any(|c| matches!(c, ferrite_core::msg::RadioCmd::Transmit { on: true, .. })),
         "unattended watch keyed the transmitter"
@@ -805,7 +807,23 @@ fn unattended_screen_on_stays_lit_and_hold_back_exits() {
     r.wait(80);
     let text = r.sim.screen_text();
     assert!(text.contains("BACK Exit"), "a tap did not wake the summary: {text}");
+    assert!(text.contains("OK Restart"), "summary OK is not labeled Restart: {text}");
     assert!(r.sim.app().unattended.on, "a tap ended the watch");
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(80);
+    assert!(r.sim.app().unattended.on, "OK restarted the watch without a confirm");
+    assert!(r.sim.app().unattended.restart_ask, "OK did not ask to restart");
+    let text = r.sim.screen_text();
+    assert!(text.contains("Restart the watch?") && text.contains("BACK Exit"), "{text}");
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    assert!(!r.sim.app().unattended.on, "BACK on the restart prompt did not exit: {}", r.sim.screen_text());
+    // Start the lit watch again so the rest of the test can hold BACK.
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(200);
+    assert!(r.sim.app().unattended.on, "Start did not begin the lit watch again");
+    r.press(ferrite_core::keys::Key::Digit(5));
+    r.wait(80);
     r.press(ferrite_core::keys::Key::Exit);
     r.wait(80);
     assert!(!r.sim.app().unattended.on, "summary BACK did not end the watch: {}", r.sim.screen_text());
@@ -850,6 +868,68 @@ fn boot_animation_matches_a_full_paint_without_clearing_the_header() {
             assert_eq!(stepped.at(x, y), full.at(x, y), "boot frame {prev} differs at {x},{y}");
         }
     }
+    let top = ferrite_ui::panel::H - 36;
+    let mut colors = std::collections::BTreeSet::new();
+    for y in top..top + 28 {
+        for x in 0..ferrite_ui::panel::W {
+            assert_ne!(full.writes[(y * ferrite_ui::panel::W + x) as usize], 0, "waterfall pixel {x},{y} was not written");
+            colors.insert(full.at(x, y));
+        }
+    }
+    assert!(colors.len() >= 2, "waterfall strip is a flat fill: {colors:?}");
+}
+
+#[test]
+fn unattended_summary_lists_real_hits_and_confirms_restart() {
+    let mut r = Radio::new();
+    r.sim.jump(76);
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.wait(80);
+    r.sim.app_mut().prefs.unattended_dwell_s = 5;
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(200);
+    assert!(r.sim.app().unattended.on, "Start did not begin the watch");
+    r.press(ferrite_core::keys::Key::Digit(5));
+    r.wait(80);
+    {
+        let run = &mut r.sim.app_mut().unattended;
+        run.top_f = [
+            ferrite_core::freq::mhz(145) + 18_500,
+            ferrite_core::freq::mhz(108),
+            ferrite_core::freq::mhz(156) + 50_000,
+            ferrite_core::freq::mhz(50),
+            ferrite_core::freq::mhz(146) + 52_000,
+            0,
+        ];
+        run.top_s = [21, 11, 133, 0, 0, 0];
+        run.top_r = [-60, -50, -55, -40, -70, -127];
+    }
+    r.wait(40);
+    let text = r.sim.screen_text();
+    assert!(text.contains("145.185") && text.contains("21s"), "{text}");
+    assert!(text.contains("156.500") && text.contains("133s"), "{text}");
+    assert!(text.contains("Marine VHF"), "summary did not use the band label: {text}");
+    assert!(text.contains("2m rpt out") || text.contains("Ham 2m"), "summary did not use the 2 m label: {text}");
+    assert!(!text.contains("108.000") && !text.contains("108.0 "), "band edge 108.0 stayed on the summary: {text}");
+    assert!(!text.contains("50.000") && !text.contains("50.0 "), "band edge 50.0 stayed on the summary: {text}");
+    assert!(!text.contains("146.520"), "a 0 s hit stayed on the summary: {text}");
+    assert!(!text.contains("Signal"), "summary still used the generic Signal label: {text}");
+    assert!(text.contains("OK Restart") && text.contains("BACK Exit"), "{text}");
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(80);
+    assert!(r.sim.app().unattended.on && r.sim.app().unattended.restart_ask, "OK restarted without asking");
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(200);
+    assert!(r.sim.app().unattended.on, "confirmed restart did not start the watch");
+    assert!(!r.sim.app().unattended.restart_ask);
+    assert!(r.sim.app().v5.dark, "restart did not go dark");
+    r.hold(ferrite_core::keys::Key::Exit);
+    r.wait(120);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Unattended summary") && text.contains("BACK Exit"), "restart did not leave a way back to the summary: {text}");
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
 }
 
 #[test]

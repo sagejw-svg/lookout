@@ -601,7 +601,8 @@ impl App {
     /// now (192 B each) aren't held under the screen's drawing, the UI task's deepest path (Dec 21, 2026).
     #[inline(never)]
     fn render_sbar(&mut self, lcd: &mut impl Panel, live: &LiveAll, dev: &Device) {
-        if self.screen.bar() && !self.lpm_home() {
+        // A dark unattended watch blanks the panel. Drawing the status bar first only to cover it leaves the bar's text under the fill.
+        if self.screen.bar() && !self.lpm_home() && !(self.unattended.on && self.v5.dark) {
             let sb = self.status_bar(live, dev);
             if self.drawn.sbar != Some(sb) {
                 sb.draw(lcd, self.drawn.sbar.as_ref());

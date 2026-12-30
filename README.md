@@ -101,7 +101,7 @@ The screen on the face is the simulator UI, drawn by the same firmware screens. 
 
 Launcher, key 8, then Unattended. OK on Start begins a receive-only rotation: an activity scan of every band, including 902-928 MHz, then Close Call, LoRa and Meshtastic presets, DSC on 156.525, NOAA and SAME when Scan WX is on, APRS on 144.390, an RDS survey, and a ham scan for repeaters. Each step stays for the dwell time, 20 s by default. A strong new carrier holds the current step. A SAME or DSC alert jumps the queue. Scan WX off skips the NOAA step.
 
-The screen goes dark unless Screen on is set. Screen on and Dim start Off. With Screen on, the backlight stays lit through the backlight timeout and the screen shows the current step, its frequency, the live RSSI, the dwell countdown, the latest hits, and the hit, new-signal, and alert counts. Dim, with Screen on, uses the low backlight. The speaker stays quiet unless Listen dark is on. A new signal after the first scan pass blinks the green LED. The watch stops at the low-battery percent, 15 by default. Duty cycle, when on, pauses between steps. A long BACK ends the watch from the dark screen and from the lit screen, and shows the summary: hit count, new signals, alerts, and the strongest frequencies with how long they were open. Any key wakes that summary. On the summary, BACK is labeled Exit and ends the watch if it is still running, then returns to the settings. With Screen on, the lit watch shows `Hold BACK: Exit`. The watch never transmits.
+The screen goes dark unless Screen on is set. Screen on and Dim start Off. With Screen on, the backlight stays lit through the backlight timeout and the screen shows the current step, its frequency, the live RSSI, the dwell countdown, the latest hits, and the hit, new-signal, and alert counts. Dim, with Screen on, uses the low backlight. The speaker stays quiet unless Listen dark is on. A new signal after the first scan pass blinks the green LED. The watch stops at the low-battery percent, 15 by default. Duty cycle, when on, pauses between steps. A long BACK ends the watch from the dark screen and from the lit screen, and shows the summary: hit count, new signals, alerts, and the strongest frequencies with how long they were open. Any key wakes that summary. The list shows each frequency to 1 kHz, with its pack or band-plan label, and leaves out sweep band edges and hits that were open for less than a second. On the summary, BACK is labeled Exit and ends the watch if it is still running, then returns to the settings. OK is labeled Restart and asks before it starts the watch again. With Screen on, the lit watch shows `Hold BACK: Exit`. The watch never transmits.
 
 The personal build starts the watch after power-up. The screen counts down 3 seconds, and any key cancels into normal mode. The public build leaves that off. Hold EXIT at power-on for safe boot, and the countdown does not start. On a bring-up image the summary says the log is not saved.
 
@@ -109,7 +109,7 @@ The link `ui` line `unattended on= step= hits= fresh= alerts=` is the watch stat
 
 ### Boot screen
 
-A Lookout image draws its own boot screen: the LOOKOUT wordmark, `v9` and the build (`TX` or `BRINGUP (safe)`), the Ferrite base version, `Unofficial build from Ferrite`, and the callsign from settings, or `NO CALL SET`. A radar sweep and a waterfall run inside the existing 1.5 s logo time. The first frame paints the screen. Later frames move the sweep and the waterfall without clearing the screen, and the backlight stays at the boot level. The owner card and a user boot picture still win when those options are set. Hold EXIT through the boot screen for safe boot.
+A Lookout image draws its own boot screen: the LOOKOUT wordmark, `v9` and the build (`TX` or `BRINGUP (safe)`), the Ferrite base version, `Unofficial build from Ferrite`, and the callsign from settings, or `NO CALL SET`. A radar sweep and a waterfall run inside the existing 1.5 s logo time. The backlight stays off until the first frame is fully painted. Later frames move the sweep and the waterfall without clearing the screen, and the backlight stays at the boot level. The waterfall is written one full row at a time. The owner card and a user boot picture still win when those options are set. Hold EXIT through the boot screen for safe boot.
 
 Hits are appended to an event ring at `0x0D6000`, eight sectors at the top of the free SPI region. Each event is 32 bytes and carries the frequency, RSSI, time, kind, and a GPS stamp when a fix is available. A sector is erased only when the ring wraps onto it. The bottom of the free region, from `0x0C8000` up to the ring, is left for Ferrite. Scanner settings use two copies with a checksum, at `0x0DE000` and `0x0DF000` (magic `LK05`). The config-growth sector at `0x00D000` is not written. An older log (`LK01`, `LK02`, `LK04`) is still read. The cable export writes the RAM log to CSV and JSON. If a flash write is refused, the scan keeps the RAM log and says so. Calibration at `0x00F000` is never written.
 
@@ -207,7 +207,7 @@ Slots, channels, repeater offsets, tones, the existing scan and band scope, APRS
 
 v7 was flashed on the radio and mostly passed. v8 was checked on the radio. v9 still needs the radio checks in `TESTING.md`.
 
-Unattended settings add Screen on, default Off, and Dim under it. Screen on keeps the rotation on the lit screen. A tap opens the summary. BACK on the summary is Exit. Hold BACK ends the watch from the dark screen and from the lit screen.
+Unattended settings add Screen on, default Off, and Dim under it. Screen on keeps the rotation on the lit screen. A tap opens the summary. BACK on the summary is Exit. OK asks before it restarts the watch. Hold BACK ends the watch from the dark screen and from the lit screen.
 
 The Morse trainer shows four different letters. BACK from a MENU 0 4 9 tool returns to the Activity menu. On the RDS survey, OK starts the survey until UP or DOWN selects a station. Link `ui` samples stack free on the first UI pass, so a reading of 0 right after boot was the old 10-second sample, not an empty stack.
 
@@ -252,7 +252,7 @@ The three keys directly under the screen, left to right, are MENU (the top-left 
 | LoRa watch | Next | Next | Back |
 | Unattended | Start or Set | Next | Back |
 | Unattended, Screen on | Wake | Wake | Exit |
-| Unattended summary | Start | Back | Exit |
+| Unattended summary | Restart | Exit | Exit |
 | Locations | Edit, Open, or Use | Next | Back |
 
 On a Lookout list, UP moves to the next row and DOWN moves to the previous row.

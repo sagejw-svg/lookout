@@ -130,7 +130,7 @@ Keep Bluetooth off except while syncing or viewing. The module advertises whenev
 
 Console 0.9.20 installs an unsigned `.ffw` under Advanced when Allow unsigned files is ticked. This tree is based on Ferrite 0.9.20, so the boot line and the image version read 0.9.20. Channel scans that span both bands can use Dual scan at MENU 0 1 6. The activity scanner still uses the range scan.
 
-On boot, a Lookout image shows LOOKOUT, the build line, and the callsign. The radar sweep and waterfall move for 1.5 s. The screen must not blink or go blank between frames, and the backlight must stay steady. The owner card still replaces that screen when 0 7 3 3 selects it. A user boot picture still shows after the logo when 0 7 3 3 selects Picture. Hold EXIT through the boot screen: the scanner stays locked.
+On boot, a Lookout image shows LOOKOUT, the build line, and the callsign. The radar sweep and waterfall move for 1.5 s. The backlight stays off until that first frame is fully painted, then stays steady. The screen must not blink or go blank between frames. The waterfall along the bottom must be a clean strip, not overlapping blocks. The owner card still replaces that screen when 0 7 3 3 selects it. A user boot picture still shows after the logo when 0 7 3 3 selects Picture. Hold EXIT through the boot screen: the scanner stays locked.
 
 For a demo without a radio, run the simulator with `--term-tcp 7341` and `python3 tools/lookout_bridge.py`, then Connect simulator.
 
@@ -216,7 +216,7 @@ From home, wait one second, then short BACK. The Lookout launcher opens. Key 8 o
 - DSC watch: the screen says activity only and never transmit marine. A carrier on 156.525 should alert.
 - Repeater save: after a repeater hit, OK saves a memory. No tone shows `no tone heard`.
 - Overnight: OK blanks the screen. A key shows the morning summary.
-- Unattended: launcher, key 8. The settings show Start, Scan WX, Listen dark, Power-up, Dwell, Stop at, Duty, Screen on, and Dim. Screen on and Dim start Off. OK on Start blanks the screen and starts the rotation. The link `ui` line shows `unattended on=1`. A long BACK ends the watch and shows the summary. A tap on the dark screen also opens the summary, and BACK on that summary is labeled Exit. Turn Screen on: the rotation stays lit, the screen shows the step, frequency, RSSI, dwell, and hit counts, and `Hold BACK: Exit`. The backlight timeout must not blank it. Dim lowers the backlight. A long BACK still ends the lit watch. PTT must not key. Scan WX off skips the NOAA step. On the personal build, Power-up starts On: after boot the screen counts down 3 seconds, and any key cancels. The public build leaves Power-up Off. A bring-up summary says the log is not saved.
+- Unattended: launcher, key 8. The settings show Start, Scan WX, Listen dark, Power-up, Dwell, Stop at, Duty, Screen on, and Dim. Screen on and Dim start Off. OK on Start blanks the screen and starts the rotation. The link `ui` line shows `unattended on=1`. A long BACK ends the watch and shows the summary. A tap on the dark screen also opens the summary. BACK on that summary is labeled Exit. OK is labeled Restart and asks before the watch starts again. The list shows full frequencies and band labels, and it leaves out band edges and 0 s hits. Turn Screen on: the rotation stays lit, the screen shows the step, frequency, RSSI, dwell, and hit counts, and `Hold BACK: Exit`. The backlight timeout must not blank it. Dim lowers the backlight. A long BACK still ends the lit watch. PTT must not key. Scan WX off skips the NOAA step. On the personal build, Power-up starts On: after boot the screen counts down 3 seconds, and any key cancels. The public build leaves Power-up Off. A bring-up summary says the log is not saved.
 - MENU 0 4 9: open scan settings, GPS, birdie search, and Close Call settings. BACK returns to the Activity menu, not the running scan. Key 6 on the scan still opens settings, and BACK from that path returns to the scan.
 - Morse trainer: the four choices are four different letters.
 - Link `ui` shows a non-zero `stack free` soon after boot. A 0 only before the first UI pass is the old sample delay.
@@ -236,12 +236,12 @@ Pass: the self-test prints `lookout_sync self-test passed`. The live pull writes
 
 Flash the TX image for these.
 
-- Unattended, Screen on Off: Start blanks the screen. A tap opens the summary. BACK Exit ends the watch. Hold BACK from the dark screen also ends it.
-- Unattended, Screen on On: the screen stays lit and shows the step, frequency, dwell, RSSI, and hits. The backlight timeout does not blank it. Dim lowers the light. Hold BACK ends the watch. The summary BACK key is labeled Exit.
+- Unattended, Screen on Off: Start blanks the screen. A tap opens the summary. BACK Exit ends the watch. OK Restart asks, and a second OK starts the watch again. Hold BACK from the dark screen also ends it.
+- Unattended, Screen on On: the screen stays lit and shows the step, frequency, dwell, RSSI, and hits. The backlight timeout does not blank it. Dim lowers the light. Hold BACK ends the watch. The summary BACK key is labeled Exit. The summary list uses full frequencies and band labels.
 - Power-up countdown: any key still cancels it.
 - Morse trainer choices are distinct. MENU 0 4 9 submenu BACK returns to the Activity menu. RDS survey OK starts the survey when no station is selected.
 - Link `ui` stack free is not 0 after the radio has been up for a few seconds.
-- Boot: the radar sweep and waterfall move for 1.5 s. The screen must not blink or go blank between frames, and the backlight must stay steady. The owner card still replaces that screen when 0 7 3 3 selects it.
+- Boot: the backlight comes on only after the first frame is painted. The radar sweep and waterfall move for 1.5 s. The screen must not blink or go blank between frames, and the backlight must stay steady. The waterfall must draw as a clean strip. The owner card still replaces that screen when 0 7 3 3 selects it.
 
 ### v8 radio checks
 

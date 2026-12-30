@@ -114,7 +114,7 @@ python3 tools/lookout_bridge.py 8765 7341</code></pre>
 <p>The personal build starts the watch after power-up. The screen counts down 3 seconds, and any key cancels into normal mode. The public build leaves that off. Hold EXIT at power-on for safe boot, and the countdown does not start. On a bring-up image the summary says the log is not saved.</p>
 <p>The link <code>ui</code> line <code>unattended on= step= hits= fresh= alerts=</code> is the watch state.</p>
 <h3 id="readme-boot-screen">Boot screen</h3>
-<p>A Lookout image draws its own boot screen: the LOOKOUT wordmark, <code>v9</code> and the build (<code>TX</code> or <code>BRINGUP (safe)</code>), the Ferrite base version, <code>Unofficial build from Ferrite</code>, and the callsign from settings, or <code>NO CALL SET</code>. A radar sweep and a waterfall run inside the existing 1.5 s logo time. The first frame paints the screen. Later frames move the sweep and the waterfall without clearing the screen, and the backlight stays at the boot level. The owner card and a user boot picture still win when those options are set. Hold EXIT through the boot screen for safe boot.</p>
+<p>A Lookout image draws its own boot screen: the LOOKOUT wordmark, <code>v9</code> and the build (<code>TX</code> or <code>BRINGUP (safe)</code>), the Ferrite base version, <code>Unofficial build from Ferrite</code>, and the callsign from settings, or <code>NO CALL SET</code>. A radar sweep and a waterfall run inside the existing 1.5 s logo time. The backlight stays off until the first frame is fully painted. Later frames move the sweep and the waterfall without clearing the screen, and the backlight stays at the boot level. The waterfall is written one full row at a time. The owner card and a user boot picture still win when those options are set. Hold EXIT through the boot screen for safe boot.</p>
 <p>Hits are appended to an event ring at <code>0x0D6000</code>, eight sectors at the top of the free SPI region. Each event is 32 bytes and carries the frequency, RSSI, time, kind, and a GPS stamp when a fix is available. A sector is erased only when the ring wraps onto it. The bottom of the free region, from <code>0x0C8000</code> up to the ring, is left for Ferrite. Scanner settings use two copies with a checksum, at <code>0x0DE000</code> and <code>0x0DF000</code> (magic <code>LK05</code>). The config-growth sector at <code>0x00D000</code> is not written. An older log (<code>LK01</code>, <code>LK02</code>, <code>LK04</code>) is still read. The cable export writes the RAM log to CSV and JSON. If a flash write is refused, the scan keeps the RAM log and says so. Calibration at <code>0x00F000</code> is never written.</p>
 <p>NOAA SAME, APRS receive, fox hunt, CW ID, and the frequency counter are Ferrite's. A SAME alert, an APRS station, and a CW callsign are also noted in the Lookout log. Fox hunt is MENU 0 4 7, CW receive is MENU 0 4 6, and the counter is MENU 0 3 2.</p>
 <p>The default callsign is <code>NOCALL</code>. APRS sends it as <code>NOCALL-7</code>. CW ID uses the same call. MENU 0 8 6 1 still edits it. A radio that already has a saved callsign keeps that saved value. The console drop uses the callsign as <code>source.serial_id</code>.</p>
@@ -165,7 +165,7 @@ python3 tools/lookout_bridge.py 8765 7341</code></pre>
 <p>Slots, channels, repeater offsets, tones, the existing scan and band scope, APRS, weather alerts, GPS, HF receive, and FM broadcast are Ferrite's and stay in this build. Low Power Mode refuses the activity scan, the same way it refuses Ferrite's other sweeps.</p>
 <h3 id="readme-lookout-v9">Lookout v9</h3>
 <p>v7 was flashed on the radio and mostly passed. v8 was checked on the radio. v9 still needs the radio checks in <code>TESTING.md</code>.</p>
-<p>Unattended settings add Screen on, default Off, and Dim under it. Screen on keeps the rotation on the lit screen. A tap opens the summary. BACK on the summary is Exit. Hold BACK ends the watch from the dark screen and from the lit screen.</p>
+<p>Unattended settings add Screen on, default Off, and Dim under it. Screen on keeps the rotation on the lit screen. A tap opens the summary. BACK on the summary is Exit. OK asks before it restarts the watch. Hold BACK ends the watch from the dark screen and from the lit screen.</p>
 <p>The Morse trainer shows four different letters. BACK from a MENU 0 4 9 tool returns to the Activity menu. On the RDS survey, OK starts the survey until UP or DOWN selects a station. Link <code>ui</code> samples stack free on the first UI pass, so a reading of 0 right after boot was the old 10-second sample, not an empty stack.</p>
 <h3 id="readme-lookout-v8">Lookout v8</h3>
 <p>v8 added the launcher, Spectrum, the Stack home layout, and the TX-image tools.</p>
@@ -197,7 +197,7 @@ python3 tools/lookout_bridge.py 8765 7341</code></pre>
 <tr><td>LoRa watch</td><td>Next</td><td>Next</td><td>Back</td></tr>
 <tr><td>Unattended</td><td>Start or Set</td><td>Next</td><td>Back</td></tr>
 <tr><td>Unattended, Screen on</td><td>Wake</td><td>Wake</td><td>Exit</td></tr>
-<tr><td>Unattended summary</td><td>Start</td><td>Back</td><td>Exit</td></tr>
+<tr><td>Unattended summary</td><td>Restart</td><td>Exit</td><td>Exit</td></tr>
 <tr><td>Locations</td><td>Edit, Open, or Use</td><td>Next</td><td>Back</td></tr>
 </tbody></table>
 <p>On a Lookout list, UP moves to the next row and DOWN moves to the previous row.</p>
@@ -428,7 +428,7 @@ bt AT+VERS?</code></pre>
 <p>Open <code>tools/lookout_live.html</code> in Chrome or Edge. Connect the cable, or pair Bluetooth and enter the PIN. The page shows the scan frequency, hits, and the active location. A keypad press moves the radio menu. There is no PTT button, and a PTT key code is refused.</p>
 <p>Keep Bluetooth off except while syncing or viewing. The module advertises whenever it is powered.</p>
 <p>Console 0.9.20 installs an unsigned <code>.ffw</code> under Advanced when Allow unsigned files is ticked. This tree is based on Ferrite 0.9.20, so the boot line and the image version read 0.9.20. Channel scans that span both bands can use Dual scan at MENU 0 1 6. The activity scanner still uses the range scan.</p>
-<p>On boot, a Lookout image shows LOOKOUT, the build line, and the callsign. The radar sweep and waterfall move for 1.5 s. The screen must not blink or go blank between frames, and the backlight must stay steady. The owner card still replaces that screen when 0 7 3 3 selects it. A user boot picture still shows after the logo when 0 7 3 3 selects Picture. Hold EXIT through the boot screen: the scanner stays locked.</p>
+<p>On boot, a Lookout image shows LOOKOUT, the build line, and the callsign. The backlight stays off until that first frame is fully painted, then stays steady. The radar sweep and waterfall move for 1.5 s. The screen must not blink or go blank between frames. The waterfall along the bottom must be a clean strip. The owner card still replaces that screen when 0 7 3 3 selects it. A user boot picture still shows after the logo when 0 7 3 3 selects Picture. Hold EXIT through the boot screen: the scanner stays locked.</p>
 <p>For a demo without a radio, run the simulator with <code>--term-tcp 7341</code> and <code>python3 tools/lookout_bridge.py</code>, then Connect simulator.</p>
 <h2 id="testing-9-bluetooth-after-the-full-image">9. Bluetooth after the full image</h2>
 <p>Set the radio PIN (MENU 0 9 3) before Bluetooth is left on. Keep Bluetooth off except while syncing (MENU 0 9 2). The module advertises whenever it is powered. The full image does not include the bench <code>bt</code> command; that check is step 2.</p>
@@ -493,7 +493,7 @@ python3 tools/lookout_sync.py --port auto --out /tmp/radtel_events.json</code></
 <li>Power-up countdown: any key still cancels it.</li>
 <li>Morse trainer choices are distinct. MENU 0 4 9 submenu BACK returns to the Activity menu. RDS survey OK starts the survey when no station is selected.</li>
 <li>Link <code>ui</code> stack free is not 0 after the radio has been up for a few seconds.</li>
-<li>Boot: the radar sweep and waterfall move for 1.5 s. The screen must not blink or go blank between frames, and the backlight must stay steady. The owner card still replaces that screen when 0 7 3 3 selects it.</li>
+<li>Boot: the backlight comes on only after the first frame is painted. The radar sweep and waterfall move for 1.5 s. The screen must not blink or go blank between frames, and the backlight must stay steady. The waterfall must draw as a clean strip. The owner card still replaces that screen when 0 7 3 3 selects it.</li>
 </ul>
 <h3 id="testing-v8-radio-checks">v8 radio checks</h3>
 <p>Flash the TX image for these. The bring-up image shows <code>TX image only</code> on Spectrum and the later tools.</p>

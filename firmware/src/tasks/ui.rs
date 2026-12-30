@@ -395,10 +395,9 @@ pub async fn task() {
     lcd.0.fill(0, 0, W as u16, H as u16, BG);
     let fill_us = crate::hal::time::cycles().wrapping_sub(c0) / crate::hal::clock::mhz();
     lcd.0.on(true);
-    // The screen and keypad lights by PWM (DISP-22, DISP-23), full until the settings are read.
+    // Lights stay dark until the first boot frame is on the panel. Turning them on here showed a blank screen,
+    // then a partial paint, on the radio.
     backlight::init();
-    backlight::set(1000);
-    backlight::keypad(1000);
     // Bring-up: the panel bus speed, from the whole-screen clear (153,600 bytes).
     bringup::linef(|b| {
         let _ = ufmt::uwrite!(b, "panel: full-screen fill {} us, {} ns a byte", fill_us, fill_us * 1000 / 153_600);
@@ -459,9 +458,7 @@ pub async fn task() {
     let gauge = read_calibration(store, flash.is_some(), cal_ok, mcu_ok, cal_crc);
     let set = store::settings();
     store.load_settings(set);
-    let level = ferrite_app::lights::BRIGHTNESS[set.brightness() as usize - 1]; // 0 7 4 2 from here on
-    backlight::set(level);
-    backlight::keypad(level);
+    let level = ferrite_app::lights::BRIGHTNESS[set.brightness() as usize - 1]; // 0 7 4 2 once the first frame is painted
     // D13: the owner card instead of the logo when 0 7 3 3 picks it and the card has something on it (BOOT-9).
     // The bring-up build never mounts the store, so its settings are the defaults: always the logo there.
     let card = set.boot_owner().is_some();
@@ -487,6 +484,7 @@ pub async fn task() {
     let mut shown: Option<(bool, [u8; 8])> = None;
     // Lookout boot: the first frame paints the screen. Later frames move only the sweep and the waterfall.
     let mut boot_prev: Option<u32> = None;
+    let mut lit = false;
     loop {
         for (c, s) in checks.iter_mut().zip(&CHECK_STATE) {
             c.state = match s.load(Relaxed) {
@@ -536,7 +534,7 @@ pub async fn task() {
             _ => {}
         }
         // Lookout's sweep runs for the logo's 1.5 s. It does not lengthen the boot. The owner card stays Ferrite's.
-        // Later frames do not clear the screen, and the backlight stays at the level set before this loop.
+        // Later frames do not clear the screen, and the backlight stays at the level set after the first paint.
         if animating && !now.0 {
             if let Some(prev) = boot_prev.filter(|&prev| prev != ms) {
                 ferrite_ui::lookout_boot::advance(&mut lcd, &info, prev, ms);
@@ -545,6 +543,12 @@ pub async fn task() {
             animating = ms < boot::LOGO_MS;
         }
         shown = Some(now);
+        // The first frame is complete. Light the panel now, and leave the backlight steady after that.
+        if !lit {
+            backlight::set(level);
+            backlight::keypad(level);
+            lit = true;
+        }
         let done = checks.iter().all(|c| c.state != State::Pending);
         if boot::ends(start.elapsed().as_millis() as u32, now.0, done, skip, animating) {
             break;
