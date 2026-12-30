@@ -143,6 +143,7 @@ def blank_event(event_id, freq_hz):
         "first_seen": None,
         "last_seen": None,
         "count": 1,
+        "open_s": 0,
         "rssi_hist": [],
         "lat": None,
         "lon": None,
@@ -174,6 +175,7 @@ def decode_hit(rec, serial, generated):
     ev["first_seen"] = iso_from_clock(first_clock, generated)
     ev["last_seen"] = iso_from_clock(last_clock, generated)
     ev["count"] = count
+    ev["open_s"] = struct.unpack_from("<I", rec, 52)[0] if len(rec) >= REC else 0
     ev["rssi_hist"] = hist[-8:]
     ev["lat"] = lat
     ev["lon"] = lon

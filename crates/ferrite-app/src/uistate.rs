@@ -742,6 +742,16 @@ fn scansig_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: crate::screens::sigi
         l.push(b" ");
         l.push(crate::screens::unattended::step_name(u.step));
     }
+    if let Some(l) = d.ln() {
+        l.push(b"counts");
+        let n = app.sigint.len().min(6);
+        let _ = uwrite!(l, " n={}", app.sigint.len());
+        for i in 0..n {
+            if let Some(h) = app.sigint.busiest(i) {
+                let _ = uwrite!(l, " {}x{}s{}", h.freq, h.count, h.open_s);
+            }
+        }
+    }
     if matches!(s.page, 21 | 22 | 23 | 42) {
         if let Some(l) = d.ln() {
             let book = ferrite_core::closecall::book();

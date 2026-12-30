@@ -723,8 +723,8 @@ fn weather(units: u8, w: &crate::aprs::Wx, b: &mut Buf<40>) {
     }
 }
 
-const STATION: Table<Station> = Table { rows: &ROWS, go: &[], y: 122 + w::TOP_DY as i16, h: 0, style: w::KV_DETAIL };
-const STATION_MIC: Table<Station> = Table { rows: &ROWS_MIC, go: &[], y: 122 + w::TOP_DY as i16, h: 0, style: w::KV_DETAIL };
+const STATION: Table<Station> = Table { rows: &ROWS, go: &[], y: 111 + w::TOP_DY as i16, h: 0, style: w::KvStyle { tight: true, ..w::KV_DETAIL } };
+const STATION_MIC: Table<Station> = Table { rows: &ROWS_MIC, go: &[], y: 111 + w::TOP_DY as i16, h: 0, style: w::KvStyle { tight: true, ..w::KV_DETAIL } };
 
 #[cfg(test)]
 mod tests {

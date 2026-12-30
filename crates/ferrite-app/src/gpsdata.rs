@@ -470,6 +470,17 @@ impl Data for GpsData {
         if self.fix.get().on { self.sky.get().n } else { 0 }
     }
 
+    fn sats_view(&self) -> u8 {
+        let f = self.fix.get();
+        if !f.on {
+            0
+        } else if f.view > 0 {
+            f.view
+        } else {
+            self.sky.get().n
+        }
+    }
+
     fn sat(&self, i: u8) -> Option<Sat> {
         let sky = self.sky.get();
         if i >= sky.n || !self.fix.get().on {

@@ -458,7 +458,6 @@ pub async fn task() {
     let gauge = read_calibration(store, flash.is_some(), cal_ok, mcu_ok, cal_crc);
     let set = store::settings();
     store.load_settings(set);
-    let level = ferrite_app::lights::BRIGHTNESS[set.brightness() as usize - 1]; // 0 7 4 2 once the first frame is painted
     // D13: the owner card instead of the logo when 0 7 3 3 picks it and the card has something on it (BOOT-9).
     // The bring-up build never mounts the store, so its settings are the defaults: always the logo there.
     let card = set.boot_owner().is_some();
@@ -484,7 +483,6 @@ pub async fn task() {
     let mut shown: Option<(bool, [u8; 8])> = None;
     // Lookout boot: the first frame paints the screen. Later frames move only the sweep and the waterfall.
     let mut boot_prev: Option<u32> = None;
-    let mut lit = false;
     loop {
         for (c, s) in checks.iter_mut().zip(&CHECK_STATE) {
             c.state = match s.load(Relaxed) {
@@ -525,10 +523,18 @@ pub async fn task() {
             // First frame paints the Lookout screen or the owner card. A failed card falls back to the Lookout screen.
             // Later Lookout frames use advance and do not clear the screen.
             _ if shown.is_none() || (!now.0 && boot_prev.is_none()) => {
+                let first = shown.is_none();
                 let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
                 ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
                 if !now.0 {
                     boot_prev = Some(ms);
+                }
+                // Light only after that first paint. A later fallback redraw leaves the backlight alone.
+                // The level is read here, not kept across the boot wait: that local grew the UI task pool.
+                if first {
+                    let level = ferrite_app::lights::BRIGHTNESS[set.brightness() as usize - 1];
+                    backlight::set(level);
+                    backlight::keypad(level);
                 }
             }
             _ => {}
@@ -543,12 +549,6 @@ pub async fn task() {
             animating = ms < boot::LOGO_MS;
         }
         shown = Some(now);
-        // The first frame is complete. Light the panel now, and leave the backlight steady after that.
-        if !lit {
-            backlight::set(level);
-            backlight::keypad(level);
-            lit = true;
-        }
         let done = checks.iter().all(|c| c.state != State::Pending);
         if boot::ends(start.elapsed().as_millis() as u32, now.0, done, skip, animating) {
             break;

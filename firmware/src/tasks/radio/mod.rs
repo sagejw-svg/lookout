@@ -291,6 +291,8 @@ struct Radio {
     si_opts: SiOpts,
     /// BCR-6: the SI4732 is the source being heard (broadcast on, no slot heard); its hard mute follows this.
     si_heard: bool,
+    /// The SI4732 stays hard-muted while tuned, for a silent RDS survey.
+    si_quiet: bool,
     /// BCR-24: the broadcast's turn on the speaker (back 2 s after a slot heard goes quiet).
     bturn: watch::BcastTurn,
     /// BCR-23: the slot playing broadcast FM (no chip listens to it while FM plays).
@@ -1034,6 +1036,7 @@ fn make(slot: &'static mut core::mem::MaybeUninit<Radio>, bus: I2c) -> &'static 
             muted: false,
             si_used: false,
             si_heard: false,
+            si_quiet: false,
             bturn: watch::BcastTurn::new(),
             bcast_slot: None,
             fm: None,

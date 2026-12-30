@@ -69,8 +69,8 @@ pub(super) fn render(this: ChEdit, app: &mut App, lcd: &mut impl Panel, cx: &Cx<
                 let _ = uwrite!(v, "{}", Zero(ch.num as u32 + 1, 3));
             }
         }
-        let (x, y) = (GX + (i as i32 % 3) * 77, GY + (i as i32 / 3) * 34);
-        app.grid_cell(lcd, i, x, y, 72, 29, c.label().as_bytes(), v.as_bytes(), cell == GRID0 + i as u8, grey);
+        let (x, y) = (GX + (i as i32 % 3) * 77, GY + (i as i32 / 3) * 31);
+        app.grid_cell(lcd, i, x, y, 72, 27, c.label().as_bytes(), v.as_bytes(), cell == GRID0 + i as u8, grey);
     }
     // The note: why the focused cell is greyed (EDIT-7), or what the focused field does. One line of 226 px:
     // 32 characters.
@@ -91,7 +91,7 @@ pub(super) fn render(this: ChEdit, app: &mut App, lcd: &mut impl Panel, cx: &Cx<
         _ => {}
     }
     if app.dirty(R_HELP, Mix::new().h(&note).h(&col).get()) {
-        w::field(lcd, 7, 226, 242, 259, 255, note.as_bytes(), &w::st(&UI_12, col, BG, Align::Left));
+        w::field(lcd, 7, 226, 230, 248, 243, note.as_bytes(), &w::st(&UI_12, col, BG, Align::Left));
     }
     if this.num.is_none() {
         other_slots(app, lcd, cx.live);

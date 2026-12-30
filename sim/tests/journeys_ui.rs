@@ -256,11 +256,11 @@ fn hash_on_home() {
     r.expect_screen("Home");
 }
 
-/// Every screen keeps the layout grid: the status bar in rows 0-19, the hint bar in 300-319, content between,
+/// Every screen keeps the layout grid: the status bar in rows 0-19, the hint footer under the content,
 /// text inside the 8 px side margins (DISP-2), and a hint bar that says what keys do (DISP-3).
 #[test]
 fn layout_grid_on_every_screen() {
-    // (the hint bar's top, 300 on the RT-950 Pro's 240 x 320, 220 on the RM-08's 320 x 240)
+    // (the footer's top, the extra hint line, above the three key slots)
     use ferrite_ui::panel::{H, W};
     use ferrite_ui::widgets::HINT_Y;
     each_screen(|r, name| {

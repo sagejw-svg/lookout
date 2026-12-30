@@ -31,7 +31,7 @@
 </head>
 <body>
 <header>
-  <strong>Lookout v8 live</strong>
+  <strong>Lookout live</strong>
   <button id="cable">Connect cable</button>
   <button id="bt">Connect Bluetooth</button>
   <button id="sim">Connect simulator</button>
@@ -204,7 +204,7 @@ function onLookout(p) {
     const n = p[o] || 0;
     S.loc = String.fromCharCode(...p.slice(o + 1, o + 1 + n)).replace(/\0/g, "") || "Labels off";
   } else if (p[0] === 1) {
-    const hit = { freq: u32(p, 1), count: u16(p, 5), rssi: i16(p, 7), tone: u16(p, 9), fresh: (p[20] & 1) !== 0, lat: i32(p, 21), lon: i32(p, 25), tag: String.fromCharCode(...p.slice(33, 41)).replace(/\0/g, ""), loc: S.loc };
+    const hit = { freq: u32(p, 1), count: u16(p, 5), rssi: i16(p, 7), tone: u16(p, 9), fresh: (p[20] & 1) !== 0, lat: i32(p, 21), lon: i32(p, 25), tag: String.fromCharCode(...p.slice(33, 41)).replace(/\0/g, ""), open_s: p.length >= 45 ? u32(p, 41) : 0, loc: S.loc };
     S.hits.unshift(hit);
     S.hits = S.hits.slice(0, 40);
   } else if (p[0] === 2) {
@@ -247,10 +247,10 @@ function draw() {
   document.getElementById("meter").firstElementChild.style.width = Math.max(0, Math.min(100, (S.rssi + 130) * 1.2)) + "%";
   document.getElementById("scan").textContent = S.scanning ? "Scanning" : "Scan idle";
   document.getElementById("loc").textContent = "Location: " + S.loc;
-  document.getElementById("hits").innerHTML = S.hits.map(h => `<div class="${h.fresh ? "new" : ""}">${mhz(h.freq)} ${h.tag} ${h.rssi} dBm ${h.loc}</div>`).join("");
+  document.getElementById("hits").innerHTML = S.hits.map(h => `<div class="${h.fresh ? "new" : ""}">${mhz(h.freq)} ${h.tag} x${h.count} ${h.open_s || 0}s ${h.rssi} dBm ${h.loc}</div>`).join("");
   document.getElementById("bands").innerHTML = (S.bands || []).map((n, i) => BANDS[i] + " " + n).join(" · ");
   const busy = [...S.hits].sort((a, b) => b.count - a.count).slice(0, 5);
-  document.getElementById("busy").innerHTML = busy.map(h => mhz(h.freq) + " x" + h.count).join("<br>");
+  document.getElementById("busy").innerHTML = busy.map(h => mhz(h.freq) + " x" + h.count + " " + (h.open_s || 0) + "s").join("<br>");
   document.getElementById("slots").innerHTML = S.slots.map((s, i) => "ABC"[i] + " " + (s.freq ? mhz(s.freq) : "--") + " " + (s.name || "") + (s.scan ? " Scan" : "")).join("<br>");
   document.getElementById("radio").textContent = "Battery " + S.batt + "%";
   document.getElementById("gps").textContent = S.gps ? (S.gps.lat / 1e7).toFixed(5) + ", " + (S.gps.lon / 1e7).toFixed(5) + " · " + S.gps.sats + " sats" : "No fix";
@@ -642,7 +642,7 @@ function download(name, text, type) {
   a.download = name;
   a.click();
 }
-document.getElementById("csv").onclick = () => download("lookout.csv", "freq,count,rssi,location,lat,lon\n" + S.hits.map(h => [mhz(h.freq), h.count, h.rssi, h.loc, h.lat / 1e7, h.lon / 1e7].join(",")).join("\n"), "text/csv");
+document.getElementById("csv").onclick = () => download("lookout.csv", "freq,count,open_s,rssi,location,lat,lon\n" + S.hits.map(h => [mhz(h.freq), h.count, h.open_s || 0, h.rssi, h.loc, h.lat / 1e7, h.lon / 1e7].join(",")).join("\n"), "text/csv");
 document.getElementById("kml").onclick = () => download("lookout.kml", "<kml><Document>" + S.hits.map(h => `<Placemark><name>${mhz(h.freq)} ${h.loc}</name><Point><coordinates>${h.lon / 1e7},${h.lat / 1e7}</coordinates></Point></Placemark>`).join("") + "</Document></kml>", "application/vnd.google-earth.kml+xml");
 document.getElementById("gpx").onclick = () => download("lookout.gpx", "<gpx>" + S.hits.map(h => `<wpt lat="${h.lat / 1e7}" lon="${h.lon / 1e7}"><name>${mhz(h.freq)} ${h.loc}</name></wpt>`).join("") + "</gpx>", "application/gpx+xml");
 draw();

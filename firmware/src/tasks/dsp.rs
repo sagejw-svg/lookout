@@ -130,8 +130,11 @@ pub static SSTV_EV: Channel<M, ferrite_core::sstv::Event, 8> = Channel::new();
 /// SSTV-5: a picture to send on the transmission the UI task just keyed; stop it (SSTV-5.4); its end (true: all of
 /// it); and the frame being sent.
 pub static SSTV_TX: Signal<M, ferrite_core::sstv::Send> = Signal::new();
+#[cfg(not(feature = "bench"))]
 pub static SSTV_STOP: AtomicBool = AtomicBool::new(false);
+#[cfg(not(feature = "bench"))]
 pub static SSTV_DONE: Signal<M, bool> = Signal::new();
+#[cfg(not(feature = "bench"))]
 pub static SSTV_FRAME: AtomicU32 = AtomicU32::new(0);
 /// Pages heard, to the UI task (DEC-7): two deep, 144 B.
 pub static PAGES: Channel<M, Page, 2> = Channel::new();
@@ -547,7 +550,9 @@ pub async fn task() {
     // What each side asks for, and what runs (DEC-18).
     let (mut aprs, mut running) = (DecoderKind::Off, DecoderKind::Off);
     // SSTV-1, ACARS-11: the SSTV or ACARS screen has the slot while it's open
-    let (mut sstv, mut acars) = (false, false);
+    let (sstv, mut acars) = (false, false);
+    #[cfg(not(feature = "bench"))]
+    let mut sstv = sstv;
     // DEC-25: the slot heard for the CW decoder (CW_NONE: none, or 0 4 6 off), and the one it decodes now
     let (mut cw, mut cw_on) = (ferrite_core::msg::CW_NONE, ferrite_core::msg::CW_NONE);
     // LINK-13.4: receive audio for the PC, coded from the same samples the decoder gets (the `AUDIO` mode: 0 none, 1
@@ -585,10 +590,22 @@ pub async fn task() {
             }
         };
         match select4(DSP.receive(), half, select(AFSK_TX.go.wait(), SSTV_TX.wait()), test).await {
-            Either4::First(DspCmd::SstvForce(vis)) => slot.sstv_force(vis, sstv_found),
+            Either4::First(DspCmd::SstvForce(vis)) => {
+                #[cfg(not(feature = "bench"))]
+                slot.sstv_force(vis, sstv_found);
+                #[cfg(feature = "bench")]
+                let _ = vis;
+            }
             Either4::First(cmd @ (DspCmd::Decoder(_) | DspCmd::Audio(_) | DspCmd::Meter(_) | DspCmd::Squelch(_) | DspCmd::Sstv(_) | DspCmd::Acars(_) | DspCmd::Cw(_))) => {
                 match cmd {
-                    DspCmd::Sstv(on) => sstv = on,
+                    DspCmd::Sstv(on) => {
+                        #[cfg(not(feature = "bench"))]
+                        {
+                            sstv = on;
+                        }
+                        #[cfg(feature = "bench")]
+                        let _ = on;
+                    }
                     DspCmd::Acars(on) => acars = on,
                     DspCmd::Cw(s) => cw = s,
                     DspCmd::Decoder(k) => aprs = k,
@@ -632,7 +649,7 @@ pub async fn task() {
                 // (`running` says Off meanwhile, so the decoder wanted is made again when SSTV lets go)
                 // (`Decoder::set`: never built here, or this poll's frame holds a whole decoder)
                 // ACARS-11: likewise ACARS's (SSTV first: the two screens are never open together)
-                let claim = if sstv { Claim::Sstv } else if acars { Claim::Acars } else { Claim::None };
+                let claim = if sstv && !cfg!(feature = "bench") { Claim::Sstv } else if acars { Claim::Acars } else { Claim::None };
                 if claim != slot.claim() {
                     slot.set(claim, DecoderKind::Off);
                     running = DecoderKind::Off;
@@ -774,18 +791,23 @@ pub async fn task() {
             }
             Either4::Third(Either::Second(send)) => {
                 // SSTV-5: the picture out of DAC1; the capture (SSTV's own, on its screen) back after
-                if capturing {
-                    audio::capture_stop();
+                #[cfg(not(feature = "bench"))]
+                {
+                    if capturing {
+                        audio::capture_stop();
+                    }
+                    let whole = OwnFrame(play_sstv(send)).await; // ferrite#471: its locals off this frame
+                    if capturing {
+                        clock::for_audio().await;
+                        adc::init();
+                        dec = decim(listen);
+                        audio::capture_start();
+                    }
+                    SSTV_DONE.signal(whole);
+                    crate::chan::TERM_WAKE.signal(());
                 }
-                let whole = OwnFrame(play_sstv(send)).await; // ferrite#471: its locals off this frame
-                if capturing {
-                    clock::for_audio().await;
-                    adc::init();
-                    dec = decim(listen);
-                    audio::capture_start();
-                }
-                SSTV_DONE.signal(whole);
-                crate::chan::TERM_WAKE.signal(());
+                #[cfg(feature = "bench")]
+                let _ = send;
             }
             Either4::Third(Either::First(())) => {
                 if capturing {
@@ -868,6 +890,7 @@ async fn play(f: &Burst) {
 
 /// SSTV-5: a picture to send, read from its slot a few rows ahead (the SPI flash, `part_read`: never inside the
 /// sample loop) or drawn (the test card).
+#[cfg(not(feature = "bench"))]
 struct FlashPic {
     src: u8,
     call: [u8; 10],
@@ -881,6 +904,7 @@ struct FlashPic {
     card: (u16, ferrite_core::sstv::CardRow),
 }
 
+#[cfg(not(feature = "bench"))]
 impl FlashPic {
     fn new(s: &ferrite_core::sstv::Send, mode: &usstv::Mode) -> FlashPic {
         use ferrite_core::sstv::{slot_addr, Header, HEADER_LEN, LINES, TEST_CARD};
@@ -927,6 +951,7 @@ impl FlashPic {
     }
 }
 
+#[cfg(not(feature = "bench"))]
 impl usstv::Picture for FlashPic {
     fn rgb(&mut self, x: usize, y: usize) -> (u8, u8, u8) {
         if self.src == ferrite_core::sstv::TEST_CARD {
@@ -946,6 +971,7 @@ impl usstv::Picture for FlashPic {
 
 /// SSTV-5: a picture out of DAC1: a quiet carrier first while the chip's audio comes up (SSTV-5.7), then the VIS and
 /// the picture, until it ends or [`SSTV_STOP`]; true when all of it went.
+#[cfg(not(feature = "bench"))]
 async fn play_sstv(s: ferrite_core::sstv::Send) -> bool {
     let Some(mode) = usstv::Mode::by_vis(s.vis) else { return false };
     let mut pic = FlashPic::new(&s, mode);

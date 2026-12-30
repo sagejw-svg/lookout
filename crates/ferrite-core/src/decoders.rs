@@ -86,8 +86,10 @@ pub enum Found<'a> {
 }
 
 /// The SSTV decoder's lines, to the slot's caller.
+#[cfg(not(feature = "bench"))]
 struct SstvOut<'f, F: FnMut(Found)>(&'f mut F);
 
+#[cfg(not(feature = "bench"))]
 impl<F: FnMut(Found)> usstv::Sink for SstvOut<'_, F> {
     fn start(&mut self, mode: &'static usstv::Mode) {
         (self.0)(Found::SstvStart(mode.vis));
@@ -110,6 +112,7 @@ impl Decoder {
         Decoder::Dsc(Dsc::new(uafsk::fsk::Config::new(RATE_HZ)))
     }
 
+    #[cfg(not(feature = "bench"))]
     pub fn sstv() -> Self {
         Decoder::Sstv(usstv::Decoder::new(RATE_HZ))
     }
@@ -135,7 +138,10 @@ impl Decoder {
         // ferrite#73: each kind built in a frame of its own, as large as that decoder: one frame for all held SSTV's
         // 11 KB for any change, APRS's on or off too, on top of whatever the DSP task's interrupt preempted.
         match (claim, kind) {
-            (Claim::Sstv, _) => set_sstv(self),
+            (Claim::Sstv, _) => {
+                #[cfg(not(feature = "bench"))]
+                set_sstv(self);
+            }
             (Claim::Acars, _) => set_acars(self),
             (Claim::None, DecoderKind::Off) => {}
             (Claim::None, DecoderKind::Afsk) => set_afsk(self),
@@ -154,6 +160,11 @@ impl Decoder {
 
     /// SSTV-2.5: a mode started by hand (its VIS code; 0 stops the picture being received).
     pub fn sstv_force(&mut self, vis: u8, mut found: impl FnMut(Found)) {
+        #[cfg(feature = "bench")]
+        {
+            let _ = (self, vis, &mut found);
+        }
+        #[cfg(not(feature = "bench"))]
         if let Decoder::Sstv(d) = self {
             let mut out = SstvOut(&mut found);
             match usstv::Mode::by_vis(vis) {
@@ -178,13 +189,19 @@ impl Decoder {
             Decoder::Afsk(d) => push_afsk(d, block, &mut found),
             #[cfg(not(target_os = "none"))]
             Decoder::Dsc(d) => push_dsc(d, block, &mut found),
-            Decoder::Sstv(d) => push_sstv(d, block, &mut found),
+            Decoder::Sstv(d) => {
+                #[cfg(not(feature = "bench"))]
+                push_sstv(d, block, &mut found);
+                #[cfg(feature = "bench")]
+                let _ = d;
+            }
             Decoder::Acars(d) => push_acars(d, block, &mut found),
             Decoder::Cw(d) => push_cw(d, block, &mut found),
         }
     }
 }
 
+#[cfg(not(feature = "bench"))]
 #[inline(never)]
 fn set_sstv(d: &mut Decoder) {
     put::<usstv::Decoder>(d, 3, |s| {
@@ -246,6 +263,7 @@ fn push_dsc<F: FnMut(Found)>(d: &mut Dsc, block: &[i16], found: &mut F) {
     block.iter().for_each(|&x| d.push(x, |c| found(Found::Call(c))));
 }
 
+#[cfg(not(feature = "bench"))]
 #[inline(never)]
 fn push_sstv<F: FnMut(Found)>(d: &mut usstv::Decoder, block: &[i16], found: &mut F) {
     d.feed(block, &mut SstvOut(found));

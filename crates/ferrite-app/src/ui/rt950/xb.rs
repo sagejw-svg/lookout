@@ -92,10 +92,10 @@ pub(super) fn render_start(s: Crossband, app: &mut App, lcd: &mut impl Panel, ba
     let fail = checks(app, batt, &mut out);
     // grid_cell uses R_ROW + i: the settings occupy regions 5-10, direction uses 11.
     if app.dirty(12, Mix::new().h(&out).get()) {
-        ferrite_ui::canvas::banded(lcd, 6, 195, 228, 68, BG, move |lcd| {
-            lcd.fill_r(6, 195, 228, 68, 3, SURFACE);
+        ferrite_ui::canvas::banded(lcd, 6, 195, 228, 64, BG, move |lcd| {
+            lcd.fill_r(6, 195, 228, 64, 3, SURFACE);
             for (i, (k, t)) in out.iter().enumerate() {
-                let y = 197 + 16 * i as i32;
+                let y = 197 + 15 * i as i32;
                 match k {
                     Check::Ok => parts::tick(lcd, 13, y + 5, GREEN),
                     Check::Warn => {
@@ -110,9 +110,9 @@ pub(super) fn render_start(s: Crossband, app: &mut App, lcd: &mut impl Panel, ba
             }
         });
         let (bg, fg, t): (u16, u16, &[u8]) = if fail.is_some() { (LINE, SUB, b"Can't start yet") } else { (GREEN, BLUE_FG, b"# Start") };
-        ferrite_ui::canvas::banded(lcd, 6, 266, 228, 24, BG, move |lcd| {
-            lcd.fill_r(6, 266, 228, 24, 2, bg);
-            w::field(lcd, 16, 208, 268, 288, 283, t, &w::st(&UI_12B, fg, bg, Align::Center));
+        ferrite_ui::canvas::banded(lcd, 6, w::HINT_Y - 23, 228, 23, BG, move |lcd| {
+            lcd.fill_r(6, w::HINT_Y - 23, 228, 23, 2, bg);
+            w::field(lcd, 16, 208, w::HINT_Y - 21, w::HINT_Y - 1, w::HINT_Y - 6, t, &w::st(&UI_12B, fg, bg, Align::Center));
         });
     }
 }

@@ -20,7 +20,7 @@ bench = ["ferrite-core/bench", "line-cmds"]
 # TERM-38.1: the bench tests no tool calls (`fsk`, `synthfsk`). Without it a bench build knows them by
 # name only. Off in the tx-bench image (948 KB, ferrite#523); on in the simulator's bench build.
 bench-extra = ["bench", "ferrite-core/bench-extra"]
-# Public Lookout image: default callsign NOCALL.
+# Public Lookout image: default callsign NOCALL. Public images start at NOCALL.
 public = ["ferrite-core/public"]
 # The firmware's transmit build. The link `ui` boot line names TX from this.
 tx = []

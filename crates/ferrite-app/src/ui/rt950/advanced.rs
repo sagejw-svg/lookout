@@ -30,7 +30,7 @@ pub(super) fn render(this: Advanced, app: &mut App, lcd: &mut impl Panel, cx: &C
     for (i, (name, _)) in GROUPS.iter().enumerate() {
         let v = group_value(app, cx.store.count(), dev, i);
         let r = Row { num: Some(i as u8 + 1), name: name.as_bytes(), value: v.as_bytes(), dot: false, selected: i as u8 == row, grey: false };
-        app.menu_row(lcd, i, 41 + 24 * i as i32, 24, &r);
+        app.menu_row(lcd, i, 41 + 22 * i as i32, 22, &r);
     }
     let mut p = Buf::<16>::new();
     match recent[sel.unwrap_or(0)].filter(|_| sel.is_some()) {
@@ -40,11 +40,11 @@ pub(super) fn render(this: Advanced, app: &mut App, lcd: &mut impl Panel, cx: &C
             t.push(item.name().as_bytes());
             t.push(b"; arrows pick another.");
             p.set(b"Recent");
-            app.help_box(lcd, 260, 36, t.as_bytes(), p.as_bytes());
+            app.help_box(lcd, w::HINT_Y - 36, 36, t.as_bytes(), p.as_bytes());
         }
         None => {
             let _ = uwrite!(p, "MENU 0 {}", row.min(8) + 1);
-            app.help_txt(lcd, 260, 36, GROUPS[row.min(8) as usize].1, p.as_bytes());
+            app.help_txt(lcd, w::HINT_Y - 36, 36, GROUPS[row.min(8) as usize].1, p.as_bytes());
         }
     }
 }

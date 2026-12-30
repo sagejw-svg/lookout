@@ -145,15 +145,15 @@ pub(super) fn render(this: Hf, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl
     }
     // Every key, in a grid of eight (HF-15): none hidden.
     if app.dirty(R_HELP, 1) {
-        ferrite_ui::canvas::banded(lcd, 0, 204, 240, 92, BG, |lcd| {
+        ferrite_ui::canvas::banded(lcd, 0, 204, 240, w::HINT_Y - 204, BG, |lcd| {
             let mut keys = ferrite_core::strtab::items(KEY_GRID);
             for i in 0..8i32 {
                 let (k, what) = (keys.next().unwrap_or(""), keys.next().unwrap_or(""));
-                let (x, y) = (5 + (i % 4) * 58, 206 + (i / 4) * 45);
-                lcd.fill_r(x, y, 56, 42, 3, LINE);
-                lcd.fill_r(x + 1, y + 1, 54, 40, 3, SURFACE);
-                lcd.text4(x + 5, y + 15, k.as_bytes(), &UI_12, DIM, SURFACE);
-                lcd.text4(x + 5, y + 33, what.as_bytes(), &UI_12B, TEXT, SURFACE);
+                let (x, y) = (5 + (i % 4) * 58, 206 + (i / 4) * 38);
+                lcd.fill_r(x, y, 56, 36, 3, LINE);
+                lcd.fill_r(x + 1, y + 1, 54, 34, 3, SURFACE);
+                lcd.text4(x + 5, y + 14, k.as_bytes(), &UI_12, DIM, SURFACE);
+                lcd.text4(x + 5, y + 29, what.as_bytes(), &UI_12B, TEXT, SURFACE);
             }
         });
     }

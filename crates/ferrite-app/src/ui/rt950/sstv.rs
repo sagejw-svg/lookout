@@ -1,15 +1,26 @@
 //! The sstv screen's drawing on the RT-950 Pro (`ui-rt950`, the default UI): upstream's, moved here whole.
 
-use crate::screens::sstv::*;
+#[cfg(not(feature = "bench"))]
+use crate::screens::sstv::PIC_W;
+#[cfg(not(feature = "bench"))]
 use ferrite_ui::panel::W;
+#[cfg(not(feature = "bench"))]
+use crate::screens::sstv::*;
+#[cfg(not(feature = "bench"))]
 use crate::screens::Cx;
+#[cfg(not(feature = "bench"))]
 use crate::chan::ChannelStore;
+#[cfg(not(feature = "bench"))]
 use crate::App;
+#[cfg(not(feature = "bench"))]
 use ferrite_ui::panel::Panel;
+#[cfg(not(feature = "bench"))]
 use ferrite_ui::text::Buf;
+#[cfg(not(feature = "bench"))]
 use ferrite_ui::widgets as w;
 
 /// [`Sstv`]'s drawing.
+#[cfg(not(feature = "bench"))]
 pub(super) fn render(this: Sstv, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     let st = cx.store;
     if let Some(t) = app.sstv.tx {
@@ -52,22 +63,25 @@ pub(super) fn render(this: Sstv, app: &mut App, lcd: &mut impl Panel, cx: &Cx<im
         });
     }
     if app.dirty(R_NOTE, Mix::new().h(&l3).get()) {
-        ferrite_ui::canvas::banded(lcd, 0, 266, 240, 22, BG, move |lcd| {
-            w::field(lcd, 8, 224, 268, 286, 281, l3.as_bytes(), const { &w::st(&UI_12, DIM, BG, Align::Left) });
+        ferrite_ui::canvas::banded(lcd, 0, w::HINT_Y - 22, 240, 22, BG, move |lcd| {
+            w::field(lcd, 8, 224, w::HINT_Y - 20, w::HINT_Y - 2, w::HINT_Y - 7, l3.as_bytes(), const { &w::st(&UI_12, DIM, BG, Align::Left) });
         });
     }
 }
 
+#[cfg(not(feature = "bench"))]
 pub(crate) const TX_X: i32 = 40;
 
 /// The picture's scale: three quarters (240 x 192).
 pub(crate) const SCALE: (i32, i32) = (3, 4);
 
 /// (On the short screen the picture at the left, what it is in a column beside it: [`SIDE_X`].)
+#[cfg(not(feature = "bench"))]
 pub(crate) const PIC_X: i32 = (W - PIC_W) / 2;
 
 /// SSTV-5.5: the screen while a picture goes out: the picture small, the mode with the slot and power, the TX
 /// frequency large, a progress bar, the line and the time left (TEXT, not dimmed).
+#[cfg(not(feature = "bench"))]
 pub(crate) fn render_tx(app: &mut App, lcd: &mut impl Panel, st: &impl ChannelStore, t: crate::sstv::Tx) {
     let (_, total) = Sstv::avail(app, st);
     let height = (total as i32 / 2).min(TX_H);

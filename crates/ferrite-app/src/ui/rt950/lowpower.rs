@@ -27,7 +27,7 @@ const BLOCK: (i32, i32, i32) = (23, 32, 27); // width, height, pitch
 pub(crate) const METER_Y: i32 = 228;
 
 /// PWR-24.8: the last-heard line's baseline, between the meter and the bottom band.
-const HEARD_BASE: i32 = 284;
+const HEARD_BASE: i32 = 276;
 
 /// The leaving box: over the frequency and the settings line, inside their boxes (redrawn when it goes), the
 /// whole inside's width so no digit shows past it.
@@ -169,40 +169,34 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
     }
     if app.dirty(R_NOTE, Mix::new().h(&heard).get()) || drew {
         lcd.fill(SIDE_W, SUB.1, 240 - 2 * SIDE_W, BOTTOM_Y - SUB.1, LP_BLACK);
-        w::field(lcd, X, W, SUB.1, BOTTOM_Y - 4, HEARD_BASE, w::cut_ok(heard.as_bytes(), &UI_15B, W), const { &w::st(&UI_15B, LP_SUB, LP_BLACK, Align::Left) });
+        w::field(lcd, X, W, HEARD_BASE - 16, HEARD_BASE + 6, HEARD_BASE, w::cut_ok(heard.as_bytes(), &UI_15B, W), const { &w::st(&UI_15B, LP_SUB, LP_BLACK, Align::Left) });
     }
     // No standing note of what is off or how to leave: both are said on entering and whenever something the mode
     // refuses is tried (PWR-24.6); the room went to bigger text (Alex, Oct 21, 2026).
     // The bottom band: home's own hints in black on amber, PTT Talk in the middle (Alex, Oct 21, 2026: the one VFO
     // is for talking; OK still opens the quick menu), a hint-bar toast covering it while it shows.
     let home = app.screen.hints(app);
-    let hints = match home.as_slice() {
-        [first, _, last] => HintList::new(&[*first, ("PTT", "Talk"), *last]),
-        _ => home,
-    };
+    let mut pairs = [("", ""); 4];
+    let mut n = 0usize;
+    for &p in home.as_slice() {
+        if n < 3 {
+            pairs[n] = p;
+            n += 1;
+        }
+    }
+    pairs[n] = ("PTT", "Talk");
+    n += 1;
+    let hints = &pairs[..n];
     let toast = app.toast_shown();
-    let line = app.dirty(R_LINE, Mix::new().all(hints.as_slice()).h(&toast).get());
+    let line = app.dirty(R_LINE, Mix::new().all(hints).h(&toast).get());
     w::hint_from(BOTTOM_Y);
     let _own = w::hint_own(); // (the band is the hint bar's: host tests' clip check; nothing on the radio)
     if line {
-        // a toast covers the hint bar's rows only: the band's top rows stay amber above it
+        // a toast covers the footer: the band's top rows stay amber above it
         lcd.fill(0, BOTTOM_Y, 240, if toast { w::HINT_Y } else { 320 } - BOTTOM_Y, LP_AMBER);
     }
     if line && !toast {
-        let items = hints.as_slice();
-        let n = items.len();
-        let colours = (LP_BLACK, LP_BLACK, LP_AMBER);
-        let last = items.last().map_or(232, |(k, l)| 232 - w::key_label_in(lcd, 0, 0, k, l, colours, false));
-        let mut end = 8;
-        for (i, (k, l)) in items.iter().enumerate() {
-            let x = match i {
-                0 => 8,
-                _ if i == n - 1 => last,
-                // between its neighbours: centred on the screen, "PTT Talk" began inside "Hold ABC Edit"
-                _ => end + (last - end - w::key_label_in(lcd, 0, 0, k, l, colours, false)) / 2,
-            };
-            end = x + w::key_label_in(lcd, x, 312, k, l, colours, true);
-        }
+        w::hint_bar_in(lcd, hints, LP_AMBER, LP_BLACK, LP_BLACK);
     }
     // Leaving: the box over the frequency, its bar filling over the second; when it goes, what was under it again.
     match app.lpm_leave_progress() {

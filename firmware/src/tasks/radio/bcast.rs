@@ -15,7 +15,7 @@ impl Radio {
         }
         let turn = self.bturn.tick(now, slot_heard);
         let muted = self.bcast_slot.is_some_and(|b| (self.user_mute | self.user_off) & 1 << b != 0); // HOME-15.1: off too
-        let si_heard = broadcast && turn && !muted;
+        let si_heard = broadcast && turn && !muted && !self.si_quiet;
         if self.si_heard != si_heard {
             if broadcast {
                 let _ = self.si.mute(!si_heard, &mut BusyDelay);

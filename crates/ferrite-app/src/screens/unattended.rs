@@ -48,6 +48,8 @@ pub struct Run {
     pub wake: bool,
     /// Summary OK asked to restart. The next OK confirms. BACK still exits.
     pub restart_ask: bool,
+    /// Summary lists the highest hit count first. Off lists the longest open time first.
+    pub sort_count: bool,
 }
 
 impl Run {
@@ -75,6 +77,7 @@ impl Run {
             open_at: 0,
             wake: false,
             restart_ask: false,
+            sort_count: true,
         }
     }
 }
@@ -134,6 +137,7 @@ pub fn stop(app: &mut App, why: u8) {
     app.v5.dark = false;
     app.v5.survey_on = false;
     app.out.push(RadioCmd::Broadcast(BroadcastCmd::Off));
+    app.out.push(RadioCmd::SiQuiet(false));
     app.out.push(RadioCmd::Scan { slot: app.active, on: false });
     app.out.push(RadioCmd::Counter(false));
     let mut s = match app.screen {
@@ -178,7 +182,11 @@ fn enter(app: &mut App, step: u8) {
     }
     app.sigint_tuned = false;
     app.v5.survey_on = false;
+    // Off before the quiet flag drops, so the survey cannot unmute on the way out.
     app.out.push(RadioCmd::Broadcast(BroadcastCmd::Off));
+    app.out.push(RadioCmd::SiQuiet(false));
+    app.out.push(RadioCmd::Scan { slot: app.active, on: false });
+    app.out.push(RadioCmd::Counter(false));
     let page = match step {
         0 | 7 => 0,
         1 => 21,
@@ -204,6 +212,8 @@ fn enter(app: &mut App, step: u8) {
         app.v5.survey_phase = 0;
         app.v5.station_n = 0;
         app.v5.sweep_at = u32::MAX;
+        // RDS still needs the SI4732 tuned. The speaker stays shut, Listen dark or not.
+        app.out.push(RadioCmd::SiQuiet(true));
     }
     if step == 2 {
         app.v5.lora_sel = (app.v5.lora_sel + 1) % lookout5::LORA_PRESETS.len() as u8;
@@ -263,6 +273,7 @@ fn close_open(app: &mut App) {
         r.top_s[i] = r.top_s[i].saturating_add(secs.min(u16::MAX as u32) as u16);
     }
     r.open_f = 0;
+    app.sigint.add_open(freq, secs);
 }
 
 fn note(app: &mut App, freq: Freq10, rssi: i16, alert: bool) {
@@ -423,6 +434,14 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
             s.page = 38;
             s.sel = 0;
         }
+        Key::Left | Key::Right if s.page == 40 && !run(app).restart_ask => {
+            let next = !run(app).sort_count;
+            run_mut(app).sort_count = next;
+        }
+        Key::Digit(3) if s.page == 40 && !long && !run(app).restart_ask => {
+            app.sigint.reset_counts();
+            app.show_toast(b"Counts reset", b"frequencies kept", false);
+        }
         Key::Menu if s.page == 40 && run(app).restart_ask => start(app),
         Key::Menu if s.page == 40 => run_mut(app).restart_ask = true,
         _ => {}
@@ -464,44 +483,96 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, _freq: Freq10, _rssi: i
             line(lcd, 160, b"BACK Exit");
             return;
         }
-        let mut b = Buf::<28>::new();
-        let _ = uwrite!(b, "Hits {}  new {}", r.hits, r.fresh);
+        let mut b = Buf::<32>::new();
+        let _ = uwrite!(b, "Hits {} new {}  {}", r.hits, r.fresh, if r.sort_count { "count" } else { "time" });
         line(lcd, 48, b.as_bytes());
         let mut a = Buf::<28>::new();
         let _ = uwrite!(a, "Alerts {}", r.alerts);
         line(lcd, 68, a.as_bytes());
         if app.store_ro {
             line(lcd, 88, b"Not saved: bringup build");
+        } else if r.why == 1 {
+            line(lcd, 88, b"Stopped: low battery");
+        } else {
+            line(lcd, 88, if r.sort_count { b"By count" } else { b"By time" });
         }
-        if r.why == 1 {
-            line(lcd, 108, b"Stopped: low battery");
+        let mut y = 108;
+        let mut prev = None;
+        for _ in 0..4 {
+            let Some(row) = next_row(app, r.sort_count, prev) else {
+                break;
+            };
+            let mut text = Buf::<40>::new();
+            text.push(w::freq3(row.freq).as_bytes());
+            text.push(b" ");
+            text.push(places::shown(app.prefs.pack, row.freq).as_bytes());
+            let _ = uwrite!(text, " x{} {}s", row.count, row.open_s);
+            line(lcd, y, text.as_bytes());
+            y += 22;
+            prev = Some(row);
         }
-        let mut y = 112;
-        let mut shown = 0u8;
-        for i in 0..TOP {
-            if !listed(r.top_f[i], r.top_s[i]) || shown >= 4 {
-                continue;
-            }
-            let mut row = Buf::<28>::new();
-            let freq = w::freq3(r.top_f[i]);
-            row.push(freq.as_bytes());
-            let _ = uwrite!(row, " {}s", r.top_s[i]);
-            line(lcd, y, row.as_bytes());
-            let label = places::shown(app.prefs.pack, r.top_f[i]);
-            let mut name = Buf::<22>::new();
-            name.set(label.as_bytes());
-            line(lcd, y + 16, name.as_bytes());
-            y += 36;
-            shown += 1;
-        }
-        line(lcd, 250, b"BACK Exit");
-        line(lcd, 268, b"OK Restart");
+        line(lcd, 214, b"Left/Right sort");
+        line(lcd, 232, b"3 resets counts");
+        // The footer already says BACK Exit. This line stays above the extra hint row.
+        line(lcd, 250, b"OK Restart");
     }
 }
 
-/// A summary row: open for at least a second, and not a sweep band edge.
-fn listed(freq: Freq10, secs: u16) -> bool {
-    freq != 0 && secs != 0 && !band_edge(freq)
+#[derive(Clone, Copy)]
+struct Row {
+    freq: Freq10,
+    count: u16,
+    open_s: u32,
+}
+
+fn row_of(app: &App, freq: Freq10) -> Option<Row> {
+    if freq == 0 || band_edge(freq) {
+        return None;
+    }
+    let r = run(app);
+    let session = r
+        .top_f
+        .iter()
+        .position(|&f| f.abs_diff(freq) <= 500)
+        .map(|i| r.top_s[i] as u32)
+        .unwrap_or(0);
+    let logged = app.sigint.find(freq);
+    let open_s = logged.map(|h| h.open_s).unwrap_or(0).max(session);
+    if open_s == 0 {
+        return None;
+    }
+    Some(Row {
+        freq,
+        count: logged.map(|h| h.count).unwrap_or(1),
+        open_s,
+    })
+}
+
+fn ahead(a: Row, b: Row, by_count: bool) -> bool {
+    let ord = if by_count {
+        b.count.cmp(&a.count).then(b.open_s.cmp(&a.open_s))
+    } else {
+        b.open_s.cmp(&a.open_s).then(b.count.cmp(&a.count))
+    };
+    ord.then(a.freq.cmp(&b.freq)) == core::cmp::Ordering::Less
+}
+
+/// The next summary row after `prev`, highest count or longest open time first.
+fn next_row(app: &App, by_count: bool, prev: Option<Row>) -> Option<Row> {
+    let r = run(app);
+    let mut best = None;
+    for &freq in r.seen[..r.seen_n as usize].iter().chain(r.top_f.iter()) {
+        let Some(row) = row_of(app, freq) else {
+            continue;
+        };
+        if prev.is_some_and(|p| !ahead(p, row, by_count)) {
+            continue;
+        }
+        if best.is_none_or(|b| ahead(row, b, by_count)) {
+            best = Some(row);
+        }
+    }
+    best
 }
 
 /// Sweep starts and ends. A hit parked on 50.000 or 108.000 is the scan edge, not a station.
@@ -536,7 +607,7 @@ fn band_edge(f: Freq10) -> bool {
 /// Lit watch: the rotation, the dwell left, the live level, and the latest hits.
 pub fn draw_live(app: &App, lcd: &mut impl Panel, freq: Freq10, rssi: i16) {
     let r = run(app);
-    lcd.fill(0, 20, W, 280, BG);
+    lcd.fill(0, 20, W, w::HINT_Y - 21, BG);
     title(lcd, b"Unattended");
     line(lcd, 48, step_name(r.step));
     let mut f = Buf::<28>::new();

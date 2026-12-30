@@ -15,7 +15,7 @@ pub(crate) fn rows_of(t: &'static str) -> impl Iterator<Item = Row> + Clone {
     ferrite_core::strtab::items(t).map(|r| ferrite_core::strtab::cut(r, "|").unwrap_or(("", r)))
 }
 
-const ROW_H: i32 = 18;
+const ROW_H: i32 = 17;
 
 /// HELP-3: home's keys (Appendix B, the key card), one line each.
 pub(crate) const HOME_KEYS: &str = concat!(
@@ -88,7 +88,7 @@ pub(crate) const LEDS: &str = concat!(
 );
 
 /// HELP-4: the holds page's rows: closer than the others' so its 17 lines fit above the hint bar.
-const HOLD_ROW_H: i32 = 16;
+const HOLD_ROW_H: i32 = 15;
 
 /// HELP-4: the ten hold digits, from the table the shortcut list (MENU 0 9 1 3) runs.
 const DIGITS: &str = "0123456789";

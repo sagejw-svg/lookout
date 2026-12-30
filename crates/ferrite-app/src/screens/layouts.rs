@@ -227,11 +227,11 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
             } else {
                 b""
             };
-            scope::strip_off(app, lcd, 10, 200, 34, note);
+            scope::strip_off(app, lcd, 10, 200, 26, note);
         } else if app.strip_paused {
-            scope::strip_off(app, lcd, 10, 200, 34, b"Scope paused"); // MODE-5.1: # paused it
+            scope::strip_off(app, lcd, 10, 200, 26, b"Scope paused"); // MODE-5.1: # paused it
         } else {
-            scope::strip(app, lcd, 10, 200, 34, centre, STRIP_STEP, &bars[..scope::STRIP_BARS]);
+            scope::strip(app, lcd, 10, 200, 26, centre, STRIP_STEP, &bars[..scope::STRIP_BARS]);
         }
     }
     // The other slots, a line each.
@@ -248,7 +248,7 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
             (None, Some(ch)) => t.push(ch.name()),
             (None, None) => t.push(band_name(sl.freq()).as_bytes()),
         }
-        let y = 256 + 21 * i as i32;
+        let y = 248 + 16 * i as i32;
         let st = if st.len() > 9 { "relay" } else { st }; // "Watch off: relay" (BCR-15) in the line's room
         // MODE-5.1: while the strip sweeps, APRS waits: "paused" in amber (# pauses the strip to give it back)
         let (st, c) = if holder.is_some() && app.radio.mode == super::activity::Mode::Strip { ("paused", AMBER) } else { (st, c) };
@@ -268,7 +268,7 @@ pub fn stack(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     let a = app.active;
     let lv = live.slots[a as usize];
     let f = app.shown_freq(a, live);
-    lcd.fill(0, 20, W, 280, BG);
+    lcd.fill(0, 20, W, w::HINT_Y - 21, BG);
     lcd.fill(0, 20, W, 4, BLUE);
     let mut head = Buf::<28>::new();
     let _ = uwrite!(head, "{}  {}.{}", b"ABC"[a as usize % 3] as char, f / 100_000, (f / 100) % 1000);
@@ -303,9 +303,9 @@ pub fn stack(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         _ => (f, [0; SCOPE_BARS]),
     };
     if app.strip_paused || app.strip_blocked() {
-        scope::strip_off(app, lcd, 10, 220, 48, if app.strip_paused { b"Paused" } else { b"Scope off" });
+        scope::strip_off(app, lcd, 10, 216, 48, if app.strip_paused { b"Paused" } else { b"Scope off" });
     } else {
-        scope::strip(app, lcd, 10, 220, 48, centre, STRIP_STEP, &bars[..scope::STRIP_BARS]);
+        scope::strip(app, lcd, 10, 216, 48, centre, STRIP_STEP, &bars[..scope::STRIP_BARS]);
     }
 }
 

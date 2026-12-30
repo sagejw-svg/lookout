@@ -220,14 +220,14 @@ const BUDGET: &[(&str, u64)] = &[
     ("Home", 797000),
     ("A1 Direct entry", 10000),
     ("A4 Channel editor", 107000),
-    ("A5 Value editor", 146000),
+    ("A5 Value editor", 150000), // Dec 30, 2026: the choice help under the list, 149,728 px measured
     ("A6 Tone picker", 144000),
     ("A7 Text entry", 10000),
     // KEY-24 (Dec 19, 2026): the run's knob turns move the row as ▲▼ do (70,808 px measured)
     ("A8 Position entry", 89000),
     ("A9 Save as channel", 107000),
     ("A10 Add repeater", 117000),
-    ("A11 Range preset", 58000),
+    ("A11 Range preset", 64000), // Dec 30, 2026: the extra hint line, 63,608 px measured
     ("A12 Zone editor", 58000),
     ("A13 Location codes", 65000), // KEY-24: the knob moves the row too (51,608 px measured Dec 19, 2026)
     ("A14 DTMF dialer", 10000),
@@ -248,7 +248,7 @@ const BUDGET: &[(&str, u64)] = &[
     ("B6 Transmit", 14000),
     ("B7 Transmit refused", 10000),
     ("B8 Emergency frequency", 430000),
-    ("B9 Scan", 40000), // Nov 29, 2026 (ferrite#294): the turns after a slot closes (decision 497) move the fake radio's scan on C: four more updates of the same size (3,798 px each) fall in the run: 32,240 px
+    ("B9 Scan", 41000), // Nov 29, 2026 (ferrite#294): the turns after a slot closes (decision 497) move the fake radio's scan on C: four more updates of the same size (3,798 px each) fall in the run: 32,240 px. Dec 30, 2026: the extra hint line, 40,400 px measured
     ("B10 Band scope", 13209000),
     ("B11 FM broadcast", 117000),
     ("B12 HF mode", 603000),

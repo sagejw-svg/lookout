@@ -8,11 +8,23 @@ use crate::slot::{Item, QUICK};
 use crate::App;
 use ferrite_ui::panel::{Panel, W};
 use ferrite_ui::text::Buf;
+use ferrite_ui::gfx::DIM;
 use ferrite_ui::widgets::{self as w, Row};
 use ufmt::uwrite;
 
 const BOX_Y: i32 = 44;
 const BOX_H: i32 = 162;
+
+/// The box grows under the choice list for the help, and again for Battery Save's hold note.
+fn box_h(item: Item, grey: bool) -> i32 {
+    if grey {
+        BOX_H
+    } else if item == Item::BatterySave {
+        236
+    } else {
+        186
+    }
+}
 
 /// [`Value`]'s drawing.
 pub(super) fn render(this: Value, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
@@ -44,9 +56,10 @@ pub(super) fn render(this: Value, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
         _ if app.slots[a as usize].on_channel() => b"channel",
         _ => b"VFO",
     });
-    if app.dirty(R_NOTE, Mix::new().h(&item).h(&def).get()) {
-        ferrite_ui::canvas::banded(lcd, 0, 41, W, BOX_H + 6, BG, move |b| {
-            b.frame_r(6, BOX_Y, W - 12, BOX_H, 3, BLUE);
+    let bh = box_h(item, grey.is_some());
+    if app.dirty(R_NOTE, Mix::new().h(&item).h(&def).h(&bh).get()) {
+        ferrite_ui::canvas::banded(lcd, 0, 41, W, bh + 6, BG, move |b| {
+            b.frame_r(6, BOX_Y, W - 12, bh, 3, BLUE);
             let mut h = Buf::<24>::new();
             if let Some(i) = qi {
                 let _ = uwrite!(h, "{} ", (i + 1) % 10);
@@ -107,12 +120,29 @@ pub(super) fn render(this: Value, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
                     w::field(b, 14, W - 28, y + 4, y + 21, y + 17, why.as_bytes(), const { &w::st(&BODY, AMBER, BG, Align::Center) });
                 });
             }
-            None => picker(lcd, W / 2 - 80, y - by_radio!(0, rm08 = 5), 160, 5, by_radio!(16, rm08 = 18), v, n, &|i, b| text_of(app, item, i, b), BG),
+            None => picker(lcd, W / 2 - 80, y - by_radio!(0, rm08 = 5), 160, 4, by_radio!(16, rm08 = 18), v, n, &|i, b| text_of(app, item, i, b), BG),
         }
     }
-    // The next quick rows, under the box (the mock-up's 2-5).
+    // Under the list: what the highlighted choice does, and Battery Save's hold note.
+    let mut help = Buf::<192>::new();
+    if grey.is_none() && item != Item::Squelch {
+        crate::screens::pickhelp::choice(item, v, &mut help);
+    }
+    let note = item == Item::BatterySave && grey.is_none();
+    if item != Item::Squelch && app.dirty(R_HELP, Mix::new().h(&item).h(&v).h(&help).h(&note).get()) {
+        let y = if note { BOX_Y + 74 + 4 * 16 + 2 } else { BOX_Y + bh + 2 };
+        let _in_box = w::overlap_ok(); // Battery Save's note sits inside its taller frame
+        ferrite_ui::canvas::banded(lcd, 10, y, W - 20, if note { 92 } else { 32 }, BG, |b| {
+            crate::screens::forms::para(b, 12, y, W - 24, 3, 15, help.as_bytes(), &BODY, SUB, BG);
+            if note {
+                crate::screens::forms::para(b, 12, y + 46, W - 24, 3, 15, crate::screens::pickhelp::BSAVE_NOTE.as_bytes(), &BODY, DIM, BG);
+            }
+        });
+    }
+    // The next quick rows, under the box.
+    let next_y = BOX_Y + bh + 4 + if item != Item::Squelch && item != Item::BatterySave && grey.is_none() { 34 } else { 0 };
     let start = qi.map_or(0, |i| i + 1);
-    for k in 0..((w::HINT_Y - 210) / 22).clamp(0, 4) as usize {
+    for k in 0..((w::HINT_Y - next_y) / 22).clamp(0, 3) as usize {
         let i = (start + k) % 9;
         let it = QUICK[i];
         let mut val = Buf::<16>::new();
@@ -125,7 +155,7 @@ pub(super) fn render(this: Value, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
             selected: false,
             grey: app.greyed(it).is_some(),
         };
-        app.list_row(lcd, k, 210 + 22 * k as i32, 22, &r);
+        app.list_row(lcd, k, next_y + 22 * k as i32, 22, &r);
     }
 }
 

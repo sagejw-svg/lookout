@@ -114,7 +114,7 @@ fn the_satellite_key_follows_the_theme() {
     let s = t.texts();
     assert!(s.contains("BeiDou") && !s.contains("blue") && !s.contains("violet"), "{s}");
     let xl = ferrite_ui::fonts::LARGE;
-    let y = if xl { 250 + ferrite_ui::fonts::BODY_ASC } else { 291 } - 5;
+    let y = if xl { 250 + ferrite_ui::fonts::BODY_ASC } else { ferrite_ui::widgets::HINT_Y - 8 } - 5;
     for th in 0..crate::settings::THEMES.len() as u8 {
         let mut fb = FrameBuffer::new();
         t.app.render_in_theme(th, 0, &mut fb, &t.live, &t.dev, &t.s);

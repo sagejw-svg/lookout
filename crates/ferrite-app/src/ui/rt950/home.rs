@@ -19,10 +19,10 @@ use ufmt::uwrite;
 
 /// Watch layout: the slots always stacked A, B, C; the active one is the large card, in its own place.
 /// The three cards fill the content area with 5 px clear above the hint bar, as below the status bar (HOME-11).
-const CARD_TOP: i32 = 25;
-const CARD_BIG: i32 = 124;
-const CARD_SMALL: i32 = 67;
-const CARD_GAP: i32 = 6;
+const CARD_TOP: i32 = 21;
+const CARD_BIG: i32 = 122;
+const CARD_SMALL: i32 = 66;
+const CARD_GAP: i32 = 3;
 /// Top of the big card's chip row, from the card's top.
 pub(crate) const CHIP_Y: i32 = 82;
 
@@ -170,8 +170,8 @@ fn bcast_card(app: &mut App, lcd: &mut impl Panel, live: &LiveAll, s: u8, y: i32
         }
         // One line: as much of the text as fits.
         if app.dirty(R_SUB + p, Mix::new().b(text).n(tc as u32).get()) {
-            canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, move |lcd| {
-                w::field(lcd, 15, 211, y + 51, y + 65, y + 61, w::fit_name(text, &UI_12, 211), &w::st(&UI_12, tc, SURFACE, Align::Left));
+            canvas::banded(lcd, 15, y + 50, 211, 15, SURFACE, move |lcd| {
+                w::field(lcd, 15, 211, y + 50, y + 64, y + 60, w::fit_name(text, &UI_12, 211), &w::st(&UI_12, tc, SURFACE, Align::Left));
             });
         }
     }
@@ -299,15 +299,15 @@ fn aprs_card(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, s: u8, y: i32
             });
         }
         if app.dirty(R_SUB + p, Mix::new().h(&k.line).h(&lc).h(&pw).h(&pc).get()) {
-            ferrite_ui::canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, move |lcd| {
+            ferrite_ui::canvas::banded(lcd, 15, y + 50, 211, 15, SURFACE, move |lcd| {
                 let lw = 211 - pw_w - 8;
                 // "Last " goes before the station's age would be clipped beside a countdown
                 let mut l = k.line.as_bytes();
                 if text4_width(l, &UI_12) > lw {
                     l = l.strip_prefix(b"Last ").unwrap_or(l);
                 }
-                w::field(lcd, 15, lw, y + 51, y + 65, y + 61, w::cut_ok(l, &UI_12, lw), &w::st(&UI_12, lc, SURFACE, Align::Left));
-                w::field(lcd, 226 - pw_w, pw_w, y + 51, y + 65, y + 61, pw, &w::st(&UI_12, pc, SURFACE, Align::Right));
+                w::field(lcd, 15, lw, y + 50, y + 64, y + 60, w::cut_ok(l, &UI_12, lw), &w::st(&UI_12, lc, SURFACE, Align::Left));
+                w::field(lcd, 226 - pw_w, pw_w, y + 50, y + 64, y + 60, pw, &w::st(&UI_12, pc, SURFACE, Align::Right));
             });
         }
     }
@@ -363,9 +363,28 @@ pub(super) fn render(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl Channel
     let order: [u8; SLOTS] = if gaps { [a, (a == 0) as u8, 2 - (a == 2) as u8] } else { [0, 1, 2] };
     // The gap above a card (and its sides) with it: before a small card, after the large one, which goes first
     // (before it, the gap would cut the old large card with a dark line).
+    let night = ferrite_ui::theme::get() == ferrite_ui::theme::NIGHT_RED;
+    // Night red's outline sits one pixel outside the card, in the gap. Clear those margins before any card
+    // draws, so the clear does not paint over an outline that is already on the panel.
+    if gaps && night {
+        // A 1 or 2 px fill counts as a line, and the outline drawn over it is a fault. Clear three rows; the card paints its own back.
+        lcd.fill(0, CARD_TOP - 1, 240, 3, BG);
+        for s in 0..SLOTS as u8 {
+            let (y, h) = card(s, a);
+            lcd.fill(0, y - 1, 6, h + 2, BG);
+            lcd.fill(234, y - 1, 6, h + 2, BG);
+            if s > 0 {
+                let top = card(s - 1, a).0 + card(s - 1, a).1;
+                lcd.fill(0, top, 240, y - top, BG);
+            }
+        }
+        let (y, h) = card(SLOTS as u8 - 1, a);
+        let below = (y + h - 1).max(0);
+        lcd.fill(0, below, 240, (w::HINT_Y - below).max(3), BG);
+    }
     let gap = |lcd: &mut canvas::Band, s: u8| {
         let (y, h) = card(s, a);
-        let top = if s == 0 { 21 } else { card(s - 1, a).0 + card(s - 1, a).1 };
+        let top = if s == 0 { CARD_TOP } else { card(s - 1, a).0 + card(s - 1, a).1 };
         lcd.fill(0, top, 240, y - top, BG);
         lcd.fill(0, y, 6, h, BG);
         lcd.fill(234, y, 6, h, BG);
@@ -375,7 +394,7 @@ pub(super) fn render(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl Channel
         let t0 = ferrite_ui::prof::now();
         let p = s as usize;
         let (y, h) = card(s, app.active);
-        if gaps && s != a {
+        if gaps && !night && s != a {
             gap(lcd, s);
         }
         let geom = Mix::new().h(&s).h(&y).h(&h).h(&card_kind(app, s)).get() | 1;
@@ -398,19 +417,25 @@ pub(super) fn render(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl Channel
             });
             whole = true;
         }
-        if gaps && s == a {
+        if gaps && !night && s == a {
             gap(lcd, s);
         }
         ferrite_ui::prof::add(ferrite_ui::prof::CARD + p, t0);
     }
-    if gaps {
+    if gaps && !night {
         let (y, h) = card(SLOTS as u8 - 1, a);
-        lcd.fill(0, y + h, 240, 300 - y - h, BG);
+        lcd.fill(0, y + h, 240, w::HINT_Y - y - h, BG);
     }
     // DISP-18: night red's active card has a heavier outline, its second line in the gaps: over them, once they are drawn
-    if whole && ferrite_ui::theme::get() == ferrite_ui::theme::NIGHT_RED && card_kind(app, a) != 3 {
-        app.drawn.hash[R_FRAME + a as usize] = 1; // (the card itself is drawn: its border alone)
-        draw_card(app, lcd, cx, a);
+    if whole && ferrite_ui::theme::get() == ferrite_ui::theme::NIGHT_RED {
+        // The banded card draw clips the outline that sits one pixel outside the card. Paint every card's border after the gaps.
+        for s in 0..SLOTS as u8 {
+            if card_kind(app, s) == 3 {
+                continue;
+            }
+            app.drawn.hash[R_FRAME + s as usize] = 1; // (the card itself is drawn: its border alone)
+            draw_card(app, lcd, cx, s);
+        }
     }
 }
 
@@ -753,11 +778,11 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
         }
         if app.dirty(R_SUB + p, Mix::new().h(&lv.scanning).h(&cols).get()) {
             // Off-screen, sent once (DISP-25).
-            canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, move |b| {
+            canvas::banded(lcd, 15, y + 50, 211, 15, SURFACE, move |b| {
                 let xs: [(i32, i32); 3] = if lv.scanning { [(15, 36), (51, 175), (226, 0)] } else { [(15, 36), (51, 56), (107, 119)] };
                 for (c, (x, wd)) in cols.iter().zip(xs) {
                     if wd > 0 && !c.is_empty() {
-                        w::field(b, x, wd, y + 51, y + 65, y + 61, c.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+                        w::field(b, x, wd, y + 50, y + 64, y + 60, c.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
                     }
                 }
             });

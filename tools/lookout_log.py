@@ -35,7 +35,7 @@ PREFS_B = 0x0DE000
 SIGINT_READ = 0x65
 
 FIELDS = [
-    "freq_hz", "mhz", "count", "first_s", "last_s", "first_clock", "last_clock",
+    "freq_hz", "mhz", "count", "open_s", "first_s", "last_s", "first_clock", "last_clock",
     "peak_dbm", "last_dbm", "tone", "dtmf", "fresh", "close_call", "lat", "lon",
 ]
 
@@ -55,10 +55,12 @@ def decode_record(b):
         lon = struct.unpack_from("<i", b, 48)[0] / 1e7
     if len(b) >= REC:
         close = b[42] & 2 != 0
+    open_s = struct.unpack_from("<I", b, 52)[0] if len(b) >= REC else 0
     return {
         "freq_hz": freq * 10,
         "mhz": round(freq / 100000, 5),
         "count": count,
+        "open_s": open_s,
         "first_s": first_s,
         "last_s": last_s,
         "first_clock": None if first_clock == 0xFFFF else first_clock,
@@ -89,6 +91,7 @@ def decode_v1(sector):
             "freq_hz": freq * 10,
             "mhz": round(freq / 100000, 5),
             "count": 1,
+            "open_s": 0,
             "first_s": at_s,
             "last_s": at_s,
             "first_clock": None if clock == 0xFFFF else clock,
@@ -130,6 +133,7 @@ def decode_ring(data):
             "freq_hz": freq * 10,
             "mhz": round(freq / 100000, 5),
             "count": 1,
+            "open_s": 0,
             "first_s": at_s,
             "last_s": at_s,
             "first_clock": None,

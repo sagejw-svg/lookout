@@ -81,10 +81,10 @@ fn region_top(row: u8) -> u8 {
 }
 /// Battery Save levels and their trade-off (chapter 33's table).
 const SAVE: [(&str, &str, crate::text::Txt); 4] = [
-    ("Off", "always on", txt!("Receivers always on: hears everything, shortest battery life.")),
-    ("Level 1", "38 % on", txt!("On 300 ms, off 500 ms: a signal can be heard up to 0.5 s late.")),
-    ("Level 2", "20 % on", txt!("On 180 ms, off 700 ms: a signal can be heard up to 0.7 s late.")),
-    ("Level 3", "18 % on", txt!("On 180 ms, off 800 ms: a signal can be heard up to 0.8 s late.")),
+    ("Off", "always on", txt!("Receiver always on. Best reaction, most drain.")),
+    ("Level 1", "38 % on", txt!("Wakes 0.3 s, sleeps 0.5 s. May miss up to 0.5 s.")),
+    ("Level 2", "20 % on", txt!("Wakes 0.18 s, sleeps 0.7 s.")),
+    ("Level 3", "18 % on", txt!("Wakes 0.18 s, sleeps 0.8 s. About 9 mA vs 49 mA; may miss 0.8 s.")),
 ];
 /// Owner card fields.
 const OWNER: [&str; 3] = ["Name", "Phone", "E-mail"];
@@ -418,7 +418,7 @@ fn summary_note(app: &App) -> Buf<160> {
     if app.set.callsign.is_empty() {
         note.push(crate::text::load(txt!("No callsign: automatic transmissions stay off. ", rm08 = "", xl = "No callsign: no automatic TX. ")).as_bytes());
     }
-    note.push(crate::text::load(txt!("Add channels with hold 9 on a VFO, or load them with Ferrite Console. Run setup again: MENU 0 9 7 1.", rm08 = "Add channels: hold 9 on a VFO, or Ferrite Console.", xl = "Add channels: hold 9 on a VFO, or Ferrite Console. Setup again: MENU 0 9 7 1.")).as_bytes());
+    note.push(crate::text::load(txt!("Hold 9 on a VFO adds a channel. Setup again: MENU 0 9 7 1.", rm08 = "Add channels: hold 9 on a VFO, or Ferrite Console.", xl = "Add channels: hold 9 on a VFO, or Ferrite Console. Setup again: MENU 0 9 7 1.")).as_bytes());
     note
 }
 

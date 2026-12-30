@@ -47,7 +47,8 @@ pub(super) fn render(this: Save, app: &mut App, lcd: &mut impl Panel, cx: &Cx<im
             F::Save => v.set(b">"),
         }
         let row = Row { num: None, name: r.label().as_bytes(), value: v.as_bytes(), dot: false, selected: i as u8 == s.row, grey: false };
-        app.list_row(lcd, i, 96 + 24 * i as i32, 24, &row);
+        let pitch = if s.repeater() { 22 } else { 24 };
+        app.list_row(lcd, i, 96 + pitch * i as i32, pitch, &row);
     }
     let why = s.refuse(app);
     let tip = match s.at() {
@@ -59,12 +60,13 @@ pub(super) fn render(this: Save, app: &mut App, lcd: &mut impl Panel, cx: &Cx<im
         F::Save => txt!("OK saves it.", rm08 = "Push or MENU saves it."),
     };
     if app.dirty(R_NOTE, Mix::new().h(&why).h(&tip.0).get()) {
-        let y = 100 + 24 * s.rows().len() as i32;
+        let pitch = if s.repeater() { 22 } else { 24 };
+        let y = 100 + pitch * s.rows().len() as i32;
         // Add repeater's seven rows leave 28 px: two lines at 14 (at 16 only one, and the notes are two)
         let lh = if s.repeater() { 14 } else { 16 };
         match why {
-            Some(t) => para(lcd, 8, y, 224, (296 - y) / lh, lh, t.as_bytes(), &UI_12, AMBER, BG),
-            None => para(lcd, 8, y, 224, (296 - y) / lh, lh, crate::text::load(tip).as_bytes(), &UI_12, SUB, BG),
+            Some(t) => para(lcd, 8, y, 224, (w::HINT_Y - y) / lh, lh, t.as_bytes(), &UI_12, AMBER, BG),
+            None => para(lcd, 8, y, 224, (w::HINT_Y - y) / lh, lh, crate::text::load(tip).as_bytes(), &UI_12, SUB, BG),
         };
     }
 }

@@ -57,6 +57,14 @@ impl Radio {
                 let a = self.save.activity(now_ms());
                 self.apply(a).await;
             }
+            RadioCmd::SiQuiet(on) => {
+                self.si_quiet = on;
+                if on && self.si.mode().is_some() {
+                    let _ = self.si.mute(true, &mut BusyDelay);
+                    self.si_heard = false;
+                    self.live.bcast_heard = false;
+                }
+            }
             RadioCmd::Broadcast(BroadcastCmd::Seek { up }) => self.bcast_seek(up).await,
             RadioCmd::Broadcast(b) => {
                 self.seek_cancel(); // a station, AM or off ends a seek

@@ -12,10 +12,16 @@ use crate::text::Buf;
 use ferrite_core::freq::{self, Freq10};
 use ferrite_core::msg::GpsState;
 
-/// Status bar rows 0-19 (the line is row 19), content 20-299, hint bar 300-319 (HOME-1): the bottom 20 rows of
-/// the screen, whatever its height.
+/// Status bar rows 0-19 (the line is row 19). The three keys under the screen sit in the bottom [`HINT_H`] rows
+/// ([`HINT_BAR_Y`]). Hints for keys that are not under the screen go on the line above that, [`HINT_EXTRA_H`]
+/// rows tall. Content stops at [`HINT_Y`], the top of that extra line (HOME-1).
 pub use crate::fonts::SBAR_H;
-pub const HINT_Y: i32 = H - crate::fonts::HINT_H;
+/// Top of the three key slots: the bottom [`HINT_H`] rows.
+pub const HINT_BAR_Y: i32 = H - crate::fonts::HINT_H;
+/// The extra hint line above the slots, tall enough for the body font's ink.
+pub const HINT_EXTRA_H: i32 = crate::fonts::INK_UP + crate::fonts::INK_DOWN;
+/// Content stops here: the top of the extra hint line.
+pub const HINT_Y: i32 = HINT_BAR_Y - HINT_EXTRA_H;
 /// The status bar's icons, moved down to stay centred in a taller bar (Ferrite Large's).
 const SBAR_DY: i32 = (SBAR_H - 20) / 2;
 /// How much lower a screen's content starts than under the RT-950's 20 px status bar: 0 there, 3 on the RM-08,
@@ -741,50 +747,127 @@ pub fn clip_note<'a>(note: impl FnOnce() -> (&'static str, &'a [u8], i32, i32)) 
     }
 }
 
-/// The hint bar (KEY-9): up to [`HINT_MAX`] key + label pairs, the first at the left margin, the last at the
-/// right, the one between centred in the gap.
+/// The hint bar (KEY-9): three slots over the keys under the screen, left OK/MENU, centre UP, the D-pad
+/// (▲▼ Move) or the knob, right BACK. Side keys, digits and the other keys go on the smaller line above, or
+/// are left off when that line is full.
 pub fn hint_bar(lcd: &mut impl Panel, items: &[(&str, &str)]) {
     #[cfg(feature = "clipcheck")]
     let _own = crate::clipcheck::HintArea::bar();
     // Off-screen, sent once (DISP-25): the key boxes were drawn over their own blank.
-    crate::canvas::banded(lcd, 0, HINT_Y, W, HINT_H, BG, move |b| hint_bar_now(b, items));
+    crate::canvas::banded(lcd, 0, HINT_Y, W, HINT_EXTRA_H + HINT_H, BG, move |b| hint_footer(b, items, BG, KEYS, SUB, true));
 }
 
-fn hint_bar_now(lcd: &mut impl Panel, items: &[(&str, &str)]) {
-    let _bar = overlap_ok(); // the rule over a tall "/" in 16 px (KEY-9.2, below)
-    let base = HINT_Y + HINT_BASE; // text rows HINT_Y + 2 .. HINT_Y + HINT_H - 1
-    lcd.fill(0, HINT_Y + 1, W, 1, BG);
-    lcd.fill(0, HINT_Y + HINT_H - 1, W, 1, BG);
-    hint_bar_pairs(lcd, base, items);
-    // KEY-9.2: the rule last: Ferrite Large's labels reach up to HINT_Y (their baseline 14 rows down, the bezel's
-    // margin below), and drawn after it they broke it above each label.
-    lcd.fill(0, HINT_Y, W, 1, RULE);
-}
-
-fn hint_bar_pairs(lcd: &mut impl Panel, base: i32, items: &[(&str, &str)]) {
-    let n = items.len().min(HINT_MAX);
-    let mut w = [0i32; HINT_MAX];
-    for i in 0..n {
-        w[i] = key_label(lcd, 0, base, items[i].0, items[i].1, BG, false);
-    }
-    let total: i32 = w[..n].iter().sum();
-    // host tests: the set is made to fit where it is written (the app's `hints!`)
+/// The same footer on another ground (Low Power Mode's amber band).
+pub fn hint_bar_in(lcd: &mut impl Panel, items: &[(&str, &str)], bg: u16, key: u16, label: u16) {
     #[cfg(feature = "clipcheck")]
-    if total + (if crate::fonts::LARGE { HINT_GAP } else { 4 }) * (n as i32 - 1) > W - 16 || items.iter().any(|&(k, l)| l.is_empty() && k != "BACK") {
-        crate::clipcheck::note("hintword", items.iter().map(|(k, l)| std::format!("{k} {l}")).collect::<std::vec::Vec<_>>().join(" | ").as_bytes(), W - 16, total);
+    let _own = crate::clipcheck::HintArea::bar();
+    hint_footer(lcd, items, bg, key, label, false);
+}
+
+/// Which slot a key under the screen belongs in: 0 OK/MENU, 1 UP, 2 BACK. Other keys are extras.
+fn hint_slot(k: &str) -> Option<usize> {
+    match k {
+        "OK" | "MENU" | "Push" | "*/OK" | "*/Push" => Some(0),
+        "UP" => Some(1),
+        "BACK" | "EXIT" | "Hold BACK" | "Hold EXIT" | "Hold mic EXIT" => Some(2),
+        _ => None,
     }
-    let gap = if n > 1 { (W - 16 - total) / (n as i32 - 1) } else { 0 };
-    let (mut x, mut end) = (8, 0);
-    for i in 0..n {
-        if i == n - 1 && n > 1 {
-            x = W - 8 - w[i];
+}
+
+/// The D-pad arrows: the centre slot, over the UP key, when that slot is free.
+fn hint_arrows(k: &str) -> bool {
+    k.as_bytes().iter().any(|&c| (0x18..=0x1b).contains(&c))
+}
+
+fn hint_footer(lcd: &mut impl Panel, items: &[(&str, &str)], bg: u16, key_c: u16, label_c: u16, rule: bool) {
+    let _bar = overlap_ok(); // the rule over a tall "/" in 16 px (KEY-9.2, below)
+    lcd.fill(0, HINT_Y, W, HINT_EXTRA_H + HINT_H, bg);
+    let mut slots: [Option<(&str, &str)>; 3] = [None, None, None];
+    let mut extra: [(&str, &str); 6] = [("", ""); 6];
+    let mut ne = 0usize;
+    let mut any_key = false;
+    for &(k, l) in items.iter().take(6) {
+        if k == "Any key" {
+            any_key = true;
         }
-        lcd.fill(end, HINT_Y + 2, x - end, HINT_H - 3, BG);
-        key_label(lcd, x, base, items[i].0, items[i].1, BG, true);
-        end = x + w[i];
-        x = end + gap;
+        if let Some(i) = hint_slot(k) {
+            if slots[i].is_none() {
+                slots[i] = Some((k, l));
+                continue;
+            }
+        }
+        if ne < extra.len() {
+            extra[ne] = (k, l);
+            ne += 1;
+        }
     }
-    lcd.fill(end, HINT_Y + 2, W - end, HINT_H - 3, BG);
+    // ▲▼ Move sits over the UP key and the D-pad. An explicit UP hint keeps the slot; the arrows then go above.
+    if slots[1].is_none() {
+        if let Some(i) = extra[..ne].iter().position(|&(k, _)| hint_arrows(k)) {
+            slots[1] = Some(extra[i]);
+            extra.copy_within(i + 1..ne, i);
+            ne -= 1;
+        }
+    }
+    // A picker changes with the knob. That hint sits in the centre when the centre key has none of its own.
+    if slots[1].is_none() {
+        if let Some(i) = extra[..ne].iter().position(|&(k, _)| k == "Knob") {
+            slots[1] = Some(extra[i]);
+            extra.copy_within(i + 1..ne, i);
+            ne -= 1;
+        }
+    }
+    // Hold MENU is the left key held: it takes that slot when the screen named no short OK.
+    if slots[0].is_none() {
+        if let Some(i) = extra[..ne].iter().position(|&(k, _)| matches!(k, "Hold MENU" | "Hold OK" | "Hold Push")) {
+            slots[0] = Some(extra[i]);
+            extra.copy_within(i + 1..ne, i);
+            ne -= 1;
+        }
+    }
+    // BACK leaves every screen. A screen that left it out still shows it over the right key.
+    if slots[2].is_none() && !items.is_empty() && !any_key {
+        slots[2] = Some(("BACK", "Back"));
+    }
+    let extra_base = HINT_Y + crate::fonts::INK_UP;
+    let mut x = 8;
+    for &(k, l) in &extra[..ne] {
+        let w = key_label_in(lcd, 0, extra_base, k, l, (label_c, label_c, bg), false);
+        if x + w > W - 8 {
+            break; // the line is full: the rest stay off
+        }
+        key_label_in(lcd, x, extra_base, k, l, (label_c, label_c, bg), true);
+        x += w + HINT_GAP;
+    }
+    let base = HINT_BAR_Y + HINT_BASE;
+    let third = W / 3;
+    let mut placed = [(0i32, 0i32); 3];
+    for (i, slot) in slots.iter().enumerate() {
+        let Some((k, l)) = *slot else { continue };
+        let w = key_label_in(lcd, 0, base, k, l, (key_c, label_c, bg), false);
+        #[cfg(feature = "clipcheck")]
+        if w > W - 16 || (l.is_empty() && k != "BACK" && k != "EXIT") {
+            crate::clipcheck::note("hintword", k.as_bytes(), W - 16, w);
+        }
+        let center = match i {
+            0 => third / 2,
+            1 => W / 2,
+            _ => W - third / 2,
+        };
+        let mut sx = center - w / 2;
+        let lo = 8;
+        let hi = (W - 8 - w).max(lo);
+        sx = sx.clamp(lo, hi);
+        if i > 0 && placed[i - 1].1 > 0 && sx < placed[i - 1].1 + 2 {
+            sx = placed[i - 1].1 + 2;
+        }
+        key_label_in(lcd, sx, base, k, l, (key_c, label_c, bg), true);
+        placed[i] = (sx, sx + w);
+    }
+    // KEY-9.2: the rule last: Ferrite Large's labels reach up to the slot bar, and drawn after it they broke it.
+    if rule {
+        lcd.fill(0, HINT_BAR_Y, W, 1, RULE);
+    }
 }
 
 /// The manual's QR code (HELP-2) at x, y, `scale` px a module, with the 4-module quiet zone: inverted, the code's
@@ -983,9 +1066,9 @@ pub fn toast(lcd: &mut impl Panel, head: &[u8], body: &[u8], icon: bool) {
     #[cfg(feature = "clipcheck")]
     let _own = crate::clipcheck::HintArea::new();
     if toast_tall(head, body, icon) {
-        return crate::canvas::banded(lcd, 0, HINT_Y - TOAST_UP, W, HINT_H + TOAST_UP, TOAST, move |b| toast_two(b, head, body, icon));
+        return crate::canvas::banded(lcd, 0, HINT_Y - TOAST_UP, W, HINT_EXTRA_H + HINT_H + TOAST_UP, TOAST, move |b| toast_two(b, head, body, icon));
     }
-    crate::canvas::banded(lcd, 0, HINT_Y, W, HINT_H, TOAST, move |b| toast_now(b, head, body, icon));
+    crate::canvas::banded(lcd, 0, HINT_Y, W, HINT_EXTRA_H + HINT_H, TOAST, move |b| toast_now(b, head, body, icon));
 }
 
 /// Ferrite XL ([`crate::fonts::TOAST_TALL`]): the rows a toast too long for the hint bar's one line takes above it
@@ -1032,55 +1115,57 @@ fn toast_split<'a>(head: &[u8], body: &'a [u8], icon: bool) -> Option<(&'a [u8],
 fn toast_two(lcd: &mut impl Panel, head: &[u8], body: &[u8], icon: bool) {
     let top = HINT_Y - TOAST_UP;
     lcd.fill(0, top, W, 1, BLUE);
-    lcd.fill(0, top + 1, W, HINT_H + TOAST_UP - 1, TOAST);
+    lcd.fill(0, top + 1, W, HINT_EXTRA_H + HINT_H + TOAST_UP - 1, TOAST);
     let mut x = 8;
     if icon {
         envelope(lcd, x, top + 6, BLUE);
         x += 18;
     }
     let (a, b) = toast_split(head, body, icon).unwrap_or((b"", body));
-    let base = HINT_Y - 4;
-    x += lcd.text4_rows(x, base, fit(head, &BODY_B, W - 8 - x), &BODY_B, TEXT, TOAST, top + 1, HINT_Y);
+    let base = HINT_BAR_Y - 4;
+    x += lcd.text4_rows(x, base, fit(head, &BODY_B, W - 8 - x), &BODY_B, TEXT, TOAST, top + 1, HINT_BAR_Y);
     if !a.is_empty() {
-        lcd.text4_rows(x + 7, base, a, &BODY, TEXT, TOAST, top + 1, HINT_Y);
+        lcd.text4_rows(x + 7, base, a, &BODY, TEXT, TOAST, top + 1, HINT_BAR_Y);
     }
-    lcd.text4_rows(8, HINT_Y + HINT_BASE, fit(b, &BODY, W - 16), &BODY, TEXT, TOAST, HINT_Y, HINT_Y + HINT_H);
+    lcd.text4_rows(8, HINT_BAR_Y + HINT_BASE, fit(b, &BODY, W - 16), &BODY, TEXT, TOAST, HINT_BAR_Y, HINT_BAR_Y + HINT_H);
 }
 
 fn toast_now(lcd: &mut impl Panel, head: &[u8], body: &[u8], icon: bool) {
     if crate::fonts::LARGE {
         return toast_large(lcd, head, body, icon);
     }
-    lcd.fill(0, HINT_Y, W, 1, BLUE);
-    lcd.fill(0, HINT_Y + 1, W, HINT_H - 1, TOAST);
+    lcd.fill(0, HINT_Y, W, HINT_EXTRA_H, TOAST);
+    lcd.fill(0, HINT_BAR_Y, W, 1, BLUE);
+    lcd.fill(0, HINT_BAR_Y + 1, W, HINT_H - 1, TOAST);
     let mut x = 8;
     if icon {
-        envelope(lcd, x, HINT_Y + 6 + (HINT_H - 20) / 2, BLUE);
+        envelope(lcd, x, HINT_BAR_Y + 6 + (HINT_H - 20) / 2, BLUE);
         x += 18;
     }
-    let base = HINT_Y + HINT_BASE;
-    x += lcd.text4_rows(x, base, cut(head, &BODY_B, W - 8 - x), &BODY_B, TEXT, TOAST, HINT_Y + 1, HINT_Y + HINT_H);
+    let base = HINT_BAR_Y + HINT_BASE;
+    x += lcd.text4_rows(x, base, cut(head, &BODY_B, W - 8 - x), &BODY_B, TEXT, TOAST, HINT_BAR_Y + 1, HINT_BAR_Y + HINT_H);
     if !body.is_empty() && x < W - 15 {
         x += if head.is_empty() { 0 } else { 7 }; // a body alone starts where a head would
-        lcd.text4_rows(x, base, cut(body, &BODY, W - 8 - x), &BODY, TEXT, TOAST, HINT_Y + 1, HINT_Y + HINT_H);
+        lcd.text4_rows(x, base, cut(body, &BODY, W - 8 - x), &BODY, TEXT, TOAST, HINT_BAR_Y + 1, HINT_BAR_Y + HINT_H);
     }
 }
 
 /// [`toast`] in Ferrite Large: the head whole where it fits, then as much of the body as fits after it (fitted on
 /// purpose: the bigger text holds about 22 characters across, and a toast stays one line, UI rule 7).
 fn toast_large(lcd: &mut impl Panel, head: &[u8], body: &[u8], icon: bool) {
-    lcd.fill(0, HINT_Y, W, 1, BLUE);
-    lcd.fill(0, HINT_Y + 1, W, HINT_H - 1, TOAST);
+    lcd.fill(0, HINT_Y, W, HINT_EXTRA_H, TOAST);
+    lcd.fill(0, HINT_BAR_Y, W, 1, BLUE);
+    lcd.fill(0, HINT_BAR_Y + 1, W, HINT_H - 1, TOAST);
     let mut x = 8;
     if icon {
-        envelope(lcd, x, HINT_Y + 6, BLUE);
+        envelope(lcd, x, HINT_BAR_Y + 6, BLUE);
         x += 18;
     }
-    let base = HINT_Y + HINT_BASE + 1; // ("V/M": the stroke clear of the rule)
-    x += lcd.text4_rows(x, base, fit(head, &BODY_B, W - 8 - x), &BODY_B, TEXT, TOAST, HINT_Y + 1, HINT_Y + HINT_H);
+    let base = HINT_BAR_Y + HINT_BASE + 1; // ("V/M": the stroke clear of the rule)
+    x += lcd.text4_rows(x, base, fit(head, &BODY_B, W - 8 - x), &BODY_B, TEXT, TOAST, HINT_BAR_Y + 1, HINT_BAR_Y + HINT_H);
     if !body.is_empty() && x < W - 15 {
         x += if head.is_empty() { 0 } else { 7 };
-        lcd.text4_rows(x, base, fit_name(body, &BODY, W - 8 - x), &BODY, TEXT, TOAST, HINT_Y + 1, HINT_Y + HINT_H);
+        lcd.text4_rows(x, base, fit_name(body, &BODY, W - 8 - x), &BODY, TEXT, TOAST, HINT_BAR_Y + 1, HINT_BAR_Y + HINT_H);
     }
 }
 
@@ -1219,15 +1304,17 @@ pub struct KvStyle {
     pub line: bool,
     /// A value too wide for one line goes on to a second (the row is then 36 px tall, else 19).
     pub wrap: bool,
+    /// Station rows under the extra hint line: 17 px, or 32 when the value wraps.
+    pub tight: bool,
 }
 
 /// The Status page: value at the right, a line under each row.
-pub const KV_STATUS: KvStyle = KvStyle { vx: 108, right: true, base: 0, line: true, wrap: false };
+pub const KV_STATUS: KvStyle = KvStyle { vx: 108, right: true, base: 0, line: true, wrap: false, tight: false };
 /// A detail page (the AprsStation mock-up): value from x = 68, on two lines when it needs them.
 /// (The RM-08's 16 px labels: "Category" and "Position" whole, from x = 98.)
-pub const KV_DETAIL: KvStyle = KvStyle { vx: if crate::fonts::LARGE { 98 } else { 68 }, right: false, base: 13, line: true, wrap: true };
+pub const KV_DETAIL: KvStyle = KvStyle { vx: if crate::fonts::LARGE { 98 } else { 68 }, right: false, base: 13, line: true, wrap: true, tight: false };
 /// A pair on a card ("Last alert   14:28"): no line, 17 px.
-pub const KV_PAIR: KvStyle = KvStyle { vx: if crate::fonts::LARGE { 120 } else { 90 }, right: false, base: 13, line: false, wrap: false };
+pub const KV_PAIR: KvStyle = KvStyle { vx: if crate::fonts::LARGE { 120 } else { 90 }, right: false, base: 13, line: false, wrap: false, tight: false };
 
 /// Clear pixels kept after a label before a value drawn against the right edge.
 const LABEL_GAP: i32 = 8;
@@ -1252,7 +1339,9 @@ pub fn kv_h(st: &KvStyle, value: &[u8], h: i32) -> i32 {
     if !st.wrap {
         h
     } else if text4_width(value, &BODY) <= W - 8 - st.vx as i32 {
-        KV_LINE
+        if st.tight { 17 } else { KV_LINE }
+    } else if st.tight {
+        35
     } else {
         KV_LINE2
     }
@@ -2506,7 +2595,7 @@ mod tests {
         let mut fb = FrameBuffer::new();
         hint_bar(&mut fb, &[("Hold ABC", "Edit"), ("OK", "Quick"), (LEFT, "Band")]);
         // RULE is LINE's colour, marked apart for the themes (the frame buffer holds LINE)
-        let gaps = (0..W).filter(|&x| fb.at(x, HINT_Y) != LINE).count();
+        let gaps = (0..W).filter(|&x| fb.at(x, HINT_BAR_Y) != LINE).count();
         assert_eq!(gaps, 0, "the rule broken at {gaps} px");
     }
 
@@ -2526,7 +2615,7 @@ mod tests {
         toast(&mut fb, b"VE3KPW-9", b"On my way", true);
         list_row(&mut fb, 41, 22, &Row { num: Some(1), name: b"Squelch", value: b"4", dot: true, selected: true, grey: false }, Cue::default(), false);
         kv(&mut fb, 20, 18, &KV_STATUS, b"Transmit", b"Ready", GREEN, false, Cue::default());
-        help_box(&mut fb, 265, 33, b"Audio opens above this level. Home: SIDE1 + knob.", b"MENU 1");
+        help_box(&mut fb, HINT_Y - 33, 33, b"Audio opens above this level. Home: SIDE1 + knob.", b"MENU 1");
         edit_cell(&mut fb, 161, 85, 72, 31, b"Tone", b"T 100.0", true, false);
         badge(&mut fb, 14, 33, 2, false, SURFACE);
         tag(&mut fb, 226, 32, b"RX", GREEN, SURFACE);

@@ -87,6 +87,7 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
     if page == 25 {
         app.v5.survey_pick = false;
     }
+    let map_zoom = page == 18;
     let profile = app.sigint.profile;
     let mut page = if app.safe_boot { 16 } else { page };
     // Leaving and coming back shows the last finished birdie list.
@@ -96,7 +97,7 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
     Screen::ScanSig(SigScan {
         at: 0,
         page,
-        sel: 0,
+        sel: if map_zoom { 2 } else { 0 },
         hold: 0,
         since: app.now,
         paused: false,
@@ -183,6 +184,11 @@ impl View for SigScan {
                 }
                 app.screen = Screen::ScanSig(s);
             }
+            return;
+        }
+        if e.press == Press::Long && e.key == Key::Digit(3) && (self.page == 2 || self.page == 7) {
+            app.sigint.reset_counts();
+            app.show_toast(b"Counts reset", b"frequencies kept", false);
             return;
         }
         if !matches!(e.press, Press::Short | Press::Repeat) {
@@ -377,6 +383,9 @@ impl View for SigScan {
                     19 => 20,
                     _ => 17,
                 };
+                if s.page == 18 {
+                    s.sel = 2;
+                }
             }
             Key::Digit(5) if matches!(s.page, 0 | 6 | 7 | 8) => {
                 if s.jump_back != 0 {
@@ -534,6 +543,13 @@ impl View for SigScan {
                     19 => 20,
                     _ => 17,
                 };
+                if s.page == 18 {
+                    s.sel = 2;
+                }
+            }
+            Key::Left | Key::Right if s.page == 18 => {
+                let zoom = s.sel.min(5) as i32 + if e.key == Key::Right { 1 } else { -1 };
+                s.sel = zoom.clamp(0, 5) as u16;
             }
             Key::Left | Key::Right if s.page == 9 => adjust_setting(app, s.sel, e.key == Key::Right),
             Key::Left | Key::Right if s.page == 22 => adjust_close(app, s.sel, e.key == Key::Right),
@@ -715,6 +731,7 @@ impl View for SigScan {
             s.page = 1;
             s.hold = lv.freq;
             s.since = app.now;
+            app.sigint_open_at = app.now;
             s.rssi = lv.rssi_raw;
             s.dtmf = [0; 8];
             s.dtmf_n = 0;
@@ -857,12 +874,16 @@ impl View for SigScan {
                 .h(&app.gps_sats)
                 .h(&app.gps_nmea_n)
                 .h(&app.gps_lat)
+                .h(&app.trail_n)
+                .h(&app.gps_used)
                 .h(&app.prefs.cc_dbm)
                 .h(&ferrite_core::closecall::book().n)
                 .h(&app.prefs.cc_hold_ms)
                 .h(&app.prefs.gps_log)
                 .all(&app.sigint.hours)
                 .h(&app.unattended.restart_ask)
+                .h(&app.unattended.sort_count)
+                .h(&app.sigint.tally())
                 .h(&app.unattended.hits)
                 .h(&app.unattended.fresh)
                 .h(&app.unattended.alerts)
@@ -886,7 +907,7 @@ impl View for SigScan {
                 15 => draw_packs(lcd, self),
                 16 => draw_safe(lcd),
                 17 => draw_gps(app, lcd, cx),
-                18 => draw_map(app, lcd),
+                18 => draw_map(app, lcd, self, cx),
                 19 => draw_sats(lcd, cx),
                 20 => draw_nmea(app, lcd),
                 21 => draw_close(app, lcd, self, lv.freq, lv.rssi_raw),
@@ -923,7 +944,8 @@ impl View for SigScan {
             13 => hints!("OK" "Stop", "UP" "Stop", "BACK" "Stop"),
             16 => hints!("OK" "Back", "UP" "Back", "BACK" "Back"),
             17 => hints!("OK" "Pack", "UP" "Next", "BACK" "Back"),
-            18..=20 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
+            18 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
+            19 | 20 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
             21 => hints!("OK" "List", "UP" "Set", "BACK" "Back"),
             22 => hints!("OK" "Change", "UP" "Next", "BACK" "Back"),
             23 => hints!("OK" "Save", "UP" "Ignore", "BACK" "Cont"),
@@ -1067,9 +1089,16 @@ fn unjump(app: &mut App, s: &mut SigScan) {
     app.sigint_resume = true;
 }
 
-/// Listen on hit is on, the hit is analog, and a dark overnight screen has not been left silent.
+/// Listen on hit is on, the hit is analog, and a dark or unattended screen has not been left silent.
+/// An unattended watch stays quiet unless Listen dark is on. Listen dark plays real hits and never FM broadcast.
 pub fn listen_wanted(app: &App, freq: Freq10) -> bool {
-    app.prefs.listen_hit && !app.prefs.data_hit(freq) && (!app.v5.dark || app.prefs.listen_dark)
+    if !app.prefs.listen_hit || app.prefs.data_hit(freq) {
+        return false;
+    }
+    if app.unattended.on || app.v5.dark {
+        return app.prefs.listen_dark && ferrite_core::bandplan::listen_dark_ok(freq);
+    }
+    true
 }
 
 fn tune(app: &mut App, slot: u8, p: Point) {
@@ -1118,7 +1147,9 @@ fn note_session_skip(app: &mut App, freq: Freq10) {
 }
 
 fn finish_hit(app: &mut App, s: &mut SigScan, tone: u16) {
+    let open_s = app.now.wrapping_sub(app.sigint_open_at) / 1000;
     log_hit(app, s.hold, s.rssi, tone, &s.dtmf, s.dtmf_n);
+    app.sigint.add_open(s.hold, open_s);
     let slot = app.active;
     app.out.push(RadioCmd::Scan { slot, on: false });
     s.page = 0;
@@ -1490,9 +1521,9 @@ fn draw_list(app: &App, lcd: &mut impl Panel, s: SigScan, busy: bool) {
             w::field(lcd, 8, W - 16, y, y + 18, y + 14, b"", const { &w::st(&BODY, TEXT, BG, Align::Left) });
             continue;
         };
-        let mut line = Buf::<28>::new();
+        let mut line = Buf::<32>::new();
         line.push(w::freq3(h.freq).as_bytes());
-        let _ = uwrite!(line, " x{}", h.count);
+        let _ = uwrite!(line, " x{} {}s", h.count, h.open_s);
         let color = if i == s.sel as usize {
             BLUE
         } else if h.fresh {
@@ -1541,9 +1572,9 @@ fn draw_row(app: &App, lcd: &mut impl Panel, s: SigScan) {
     );
     let mut place = [0u8; 16];
     let place_name = ferrite_core::spots::active_bytes(app.sigint.place(s.sel as usize), &mut place);
-    w::field(lcd, 8, W - 16, 278, 298, 294, place_name, const { &w::st(&BODY, SUB, BG, Align::Left) });
-    let mut line = Buf::<32>::new();
-    let _ = uwrite!(line, "x{}  peak {} dBm", h.count, h.rssi);
+    w::field(lcd, 8, W - 16, w::HINT_Y - 20, w::HINT_Y, w::HINT_Y - 4, place_name, const { &w::st(&BODY, SUB, BG, Align::Left) });
+    let mut line = Buf::<40>::new();
+    let _ = uwrite!(line, "x{}  {}s  peak {} dBm", h.count, h.open_s, h.rssi);
     w::field(
         lcd,
         8,
@@ -2173,6 +2204,7 @@ fn draw_gps(app: &App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         pos.push(lon.as_bytes());
         line(lcd, 108, pos.as_bytes());
         let mut mot = Buf::<32>::new();
+        // GGA altitude is already mean sea level. The geoid field is not applied again.
         let _ = uwrite!(mot, "Alt {} m  {} km/h  {}", f.alt_m, f.speed_kmh, f.heading);
         line(lcd, 128, mot.as_bytes());
         let mut utc = Buf::<20>::new();
@@ -2244,90 +2276,147 @@ fn draw_nmea(app: &App, lcd: &mut impl Panel) {
     let mut count = Buf::<20>::new();
     let _ = uwrite!(count, "{} sentences", app.gps_nmea_n);
     line(lcd, 48, count.as_bytes());
+    // Full sentences, wrapped on width. A sentence has no spaces, so the break is by character.
+    let cols = ((W - 16) / ferrite_ui::fonts::BODY_ADV).max(1) as usize;
+    let mut y = 70;
     for row in 0..4u8 {
         let idx = app.nmea_i.wrapping_sub(1).wrapping_sub(row) as usize % 4;
         let n = app.nmea_len[idx] as usize;
         if n == 0 {
             continue;
         }
-        let y = 72 + row as i32 * 36;
         let text = &app.nmea[idx][..n];
-        let cut = text.len().min(28);
-        w::field(lcd, 8, W - 16, y, y + 16, y + 13, &text[..cut], const { &w::st(&BODY, TEXT, BG, Align::Left) });
-        if text.len() > cut {
-            let rest = text.len().min(cut + 28);
-            w::field(lcd, 8, W - 16, y + 16, y + 32, y + 29, &text[cut..rest], const { &w::st(&BODY, SUB, BG, Align::Left) });
+        let lines = n.div_ceil(cols).max(1) as i32;
+        // A sentence is drawn whole. One that would run into the footer stays off this page.
+        if y + lines * 16 > w::HINT_Y {
+            break;
         }
+        let mut at = 0;
+        while at < text.len() {
+            let end = (at + cols).min(text.len());
+            let color = if row == 0 { TEXT } else { SUB };
+            w::field(lcd, 8, W - 16, y, y + 16, y + 13, &text[at..end], &w::st(&BODY, color, BG, Align::Left));
+            at = end;
+            y += 16;
+        }
+        y += 4;
     }
 }
 
-fn draw_map(app: &App, lcd: &mut impl Panel) {
+/// Half-width of the map, metres, for each zoom step. Right zooms in.
+const MAP_ZOOM_M: [i32; 6] = [4_000, 2_000, 1_000, 500, 250, 120];
+
+fn draw_map(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelStore>) {
     title(lcd, b"Map");
+    let _plot = w::overlap_ok(); // the marker, track, scale and labels sit on the grid
     let top = 48;
-    let bot = 250;
+    let bot = w::HINT_Y - 36;
     lcd.fill(8, top, W - 16, bot - top, BG);
-    // North-up grid.
-    for i in 0..5 {
+    for i in 1..4 {
         let x = 8 + i * ((W - 16) / 4);
         lcd.fill(x, top, 1, bot - top, LINE);
         let y = top + i * ((bot - top) / 4);
         lcd.fill(8, y, W - 16, 1, LINE);
     }
-    w::field(lcd, W - 28, 24, 40, 40, 36, b"N", const { &w::st(&BODY_B, TEXT, BG, Align::Right) });
+    // North indicator, clear of the title.
+    lcd.fill(W - 22, top + 6, 2, 12, TEXT);
+    lcd.fill(W - 26, top + 6, 10, 2, TEXT);
+    w::field(lcd, W - 28, 16, top + 16, top + 32, top + 28, b"N", const { &w::st(&BODY_B, TEXT, BG, Align::Center) });
     if !app.gps_ok {
         line(lcd, 140, b"No fix");
         return;
     }
-    let mut span = 20_000i32; // 0.002 deg, about 200 m, minimum
-    let consider = |lat: i32, lon: i32, span: &mut i32| {
-        *span = (*span).max((lat - app.gps_lat).abs()).max((lon - app.gps_lon).abs());
-    };
-    let shown = app.trail_n.min(8);
-    for i in 0..shown {
-        let (lat, lon) = app.trail[i as usize];
-        consider(lat, lon, &mut span);
-    }
-    let (pack, metres, _) = ferrite_core::places::nearest_pack(app.gps_lat, app.gps_lon);
-    if metres < 40_000 {
-        for &(olat, olon) in ferrite_core::places::outline(pack) {
-            consider(olat as i32 * 100_000, olon as i32 * 100_000, &mut span);
-        }
-    }
-    span = span.saturating_mul(12) / 10;
+    let zoom = s.sel.min(5) as usize;
+    let half_m = MAP_ZOOM_M[zoom];
     let map_w = W - 24;
     let map_h = bot - top - 8;
-    let plot = |lat: i32, lon: i32| -> (i32, i32) {
-        let x = 12 + map_w / 2 + ((lon - app.gps_lon) as i64 * (map_w / 2) as i64 / span as i64) as i32;
-        let y = top + 4 + map_h / 2 - ((lat - app.gps_lat) as i64 * (map_h / 2) as i64 / span as i64) as i32;
-        (x, y)
+    // 1e-7 degree is about 0.0111 m of latitude. Longitude shrinks with the cosine; 0.8 is close enough
+    // across the latitudes this radio is used at, and keeps the plot in integers.
+    let plot_m = |east_m: i32, north_m: i32| -> (i32, i32) {
+        let x = 12 + map_w / 2 + east_m * (map_w / 2) / half_m;
+        let y = top + 4 + map_h / 2 - north_m * (map_h / 2) / half_m;
+        (x.clamp(10, W - 12), y.clamp(top + 2, bot - 2))
     };
-    if metres < 40_000 {
-        let pts = ferrite_core::places::outline(pack);
+    let plot = |lat: i32, lon: i32| -> (i32, i32) {
+        let north_m = (lat as i64 - app.gps_lat as i64) * 111_195 / 10_000_000;
+        let east_m = (lon as i64 - app.gps_lon as i64) * 111_195 / 10_000_000 * 4 / 5;
+        plot_m(east_m as i32, north_m as i32)
+    };
+    // The coarse pack outline stays on the map when the fix is inside about 40 km of that pack.
+    let (near_pack, near_m, _) = ferrite_core::places::nearest_pack(app.gps_lat, app.gps_lon);
+    if near_m < 40_000 {
+        let pts = ferrite_core::places::outline(near_pack);
+        let raw = |lat: i32, lon: i32| -> (i32, i32) {
+            let north_m = (lat as i64 - app.gps_lat as i64) * 111_195 / 10_000_000;
+            let east_m = (lon as i64 - app.gps_lon as i64) * 111_195 / 10_000_000 * 4 / 5;
+            let x = 12 + map_w / 2 + east_m as i32 * (map_w / 2) / half_m;
+            let y = top + 4 + map_h / 2 - north_m as i32 * (map_h / 2) / half_m;
+            (x, y)
+        };
+        let inside = |x: i32, y: i32| (10..=W - 12).contains(&x) && (top + 2..=bot - 2).contains(&y);
         for wdw in pts.windows(2) {
-            let (x0, y0) = plot(wdw[0].0 as i32 * 100_000, wdw[0].1 as i32 * 100_000);
-            let (x1, y1) = plot(wdw[1].0 as i32 * 100_000, wdw[1].1 as i32 * 100_000);
-            stroke(lcd, x0, y0, x1, y1, SUB);
+            let (x0, y0) = raw(wdw[0].0 as i32 * 100_000, wdw[0].1 as i32 * 100_000);
+            let (x1, y1) = raw(wdw[1].0 as i32 * 100_000, wdw[1].1 as i32 * 100_000);
+            // A segment that leaves the map stays off, so the outline is not dragged along the edge.
+            if inside(x0, y0) && inside(x1, y1) {
+                stroke(lcd, x0, y0, x1, y1, SUB);
+            }
         }
     }
-    for i in 0..shown {
-        let (lat, lon) = app.trail[i as usize];
-        let (x, y) = plot(lat, lon);
-        lcd.fill(x - 1, y - 1, 3, 3, AMBER);
+    let ntrail = app.trail_n.min(8);
+    let start = app.trail_n.saturating_sub(ntrail);
+    let mut prev: Option<(i32, i32)> = None;
+    for k in 0..ntrail {
+        let (east, north) = app.trail[(start as usize + k as usize) % 8];
+        let (x, y) = plot_m(east as i32, north as i32);
+        if let Some((px, py)) = prev {
+            stroke(lcd, px, py, x, y, AMBER);
+        }
+        prev = Some((x, y));
+    }
+    // GPS-stamped scan and Close Call hits from the activity log.
+    for i in 0..app.sigint.len().min(40) {
+        let Some(hit) = app.sigint.get(i) else { break };
+        if !hit.gps {
+            continue;
+        }
+        let (x, y) = plot(hit.lat, hit.lon);
+        lcd.fill(x - 2, y - 2, 4, 4, if hit.close { GREEN } else { SUB });
     }
     let (x, y) = plot(app.gps_lat, app.gps_lon);
-    lcd.fill(x - 3, y - 3, 7, 7, BLUE);
-    // Scale bar: metres across half the map width.
-    let half_m = (span as i64 * 111_195 / 10_000_000 / 2) as u32;
-    let bar_m = if half_m > 5_000 { 5_000 } else if half_m > 1_000 { 1_000 } else { 200 };
-    let bar_px = ((bar_m as i64 * (map_w / 2) as i64 * 10_000_000) / (span as i64 * 111_195).max(1)) as i32;
-    lcd.fill(16, bot - 14, bar_px.clamp(8, 80), 2, TEXT);
-    let mut scale = Buf::<16>::new();
+    let course = cx.store.data().fix().map(|f| f.heading).unwrap_or(0);
+    crate::screens::lists::arrow(lcd, x, y, 8, course as i32, BLUE, BG);
+    // Scale bar: a round distance that fits in about a third of the map.
+    let bar_m = half_m;
+    let bar_px = (bar_m * (map_w / 2) / half_m).clamp(8, 90);
+    lcd.fill(16, bot - 12, bar_px, 3, TEXT);
+    lcd.fill(16, bot - 16, 2, 8, TEXT);
+    lcd.fill(16 + bar_px - 2, bot - 16, 2, 8, TEXT);
+    let mut scale = Buf::<12>::new();
     if bar_m >= 1000 {
         let _ = uwrite!(scale, "{} km", bar_m / 1000);
     } else {
         let _ = uwrite!(scale, "{} m", bar_m);
     }
-    w::field(lcd, 16, 80, bot - 32, bot - 16, bot - 18, scale.as_bytes(), const { &w::st(&BODY, TEXT, BG, Align::Left) });
+    w::field(lcd, 16, 72, bot - 32, bot - 16, bot - 18, scale.as_bytes(), const { &w::st(&BODY_B, TEXT, BG, Align::Left) });
+    w::field(lcd, 100, 124, bot - 32, bot - 16, bot - 18, b"L/R zoom", const { &w::st(&BODY, SUB, BG, Align::Right) });
+    let (pack, metres, brg) = ferrite_core::places::nearest_pack(app.gps_lat, app.gps_lon);
+    let mut near = Buf::<36>::new();
+    if metres >= 1000 {
+        let _ = uwrite!(near, "{}  {} km {} deg", ferrite_core::places::pack_name(pack), metres / 1000, brg);
+    } else {
+        let _ = uwrite!(near, "{}  {} m", ferrite_core::places::pack_name(pack), metres);
+    }
+    w::field(lcd, 8, W - 16, bot + 2, bot + 18, bot + 15, near.as_bytes(), const { &w::st(&BODY, TEXT, BG, Align::Left) });
+    let mut pos = Buf::<36>::new();
+    let mut lat = Buf::<16>::new();
+    let mut lon = Buf::<16>::new();
+    deg_text(app.gps_lat, &mut lat);
+    deg_text(app.gps_lon, &mut lon);
+    pos.push(lat.as_bytes());
+    pos.push(b"  ");
+    pos.push(lon.as_bytes());
+    w::field(lcd, 8, W - 16, bot + 18, w::HINT_Y - 1, bot + 31, pos.as_bytes(), const { &w::st(&BODY, SUB, BG, Align::Left) });
     let _ = H;
 }
 
@@ -2400,7 +2489,9 @@ fn close_tick(mut s: SigScan, app: &mut App, live: &LiveAll) {
             s.rssi = rssi;
             s.since = app.now;
             close_alert(app, freq, rssi, tone);
-            close_listen(app, slot, freq);
+            if !app.unattended.on || listen_wanted(app, freq) {
+                close_listen(app, slot, freq);
+            }
             app.screen = Screen::ScanSig(s);
             return;
         }
@@ -2412,7 +2503,9 @@ fn close_tick(mut s: SigScan, app: &mut App, live: &LiveAll) {
             s.hold = lv.freq;
             s.rssi = lv.rssi_raw;
             close_alert(app, lv.freq, lv.rssi_raw, 0);
-            close_listen(app, slot, lv.freq);
+            if !app.unattended.on || listen_wanted(app, lv.freq) {
+                close_listen(app, slot, lv.freq);
+            }
             app.screen = Screen::ScanSig(s);
             return;
         }

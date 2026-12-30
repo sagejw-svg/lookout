@@ -245,7 +245,7 @@ fn title(lcd: &mut impl Panel, t: &[u8]) {
 
 fn row(lcd: &mut impl Panel, sel: u16, i: u16, text: &[u8]) {
     let y = 54 + (i as i32) * 22;
-    if y > 280 {
+    if y + 20 > w::HINT_Y {
         return;
     }
     let color = if i == sel { BLUE } else { TEXT };
@@ -269,7 +269,7 @@ fn draw_list(lcd: &mut impl Panel, s: SigScan) {
         i += 1;
     }
     row(lcd, s.sel, i, b"Add location");
-    w::field(lcd, 8, W - 16, 276, 296, 292, b"* preset  OK copy/edit  3 del", const { &w::st(&BODY, SUB, BG, Align::Left) });
+    w::field(lcd, 8, W - 16, w::HINT_Y - 20, w::HINT_Y, w::HINT_Y - 4, b"* preset  OK copy/edit  3 del", const { &w::st(&BODY, SUB, BG, Align::Left) });
 }
 
 fn draw_edit(app: &App, lcd: &mut impl Panel, s: SigScan) {
@@ -340,7 +340,7 @@ pub fn typed(app: &mut App, to: TextFor, text: &[u8]) -> bool {
         }
         TextFor::SpotLat(i) | TextFor::SpotLon(i) => {
             let Some(v) = parse_deg(text) else {
-                app.show_toast(b"Location", b"like 32.72000", false);
+                app.show_toast(b"Location", b"like 35.86000", false);
                 return false;
             };
             if let Some(sp) = b.spots.get_mut(i as usize) {

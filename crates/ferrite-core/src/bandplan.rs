@@ -105,6 +105,11 @@ fn marine(f: Freq10) -> bool {
     in_range(f, 156, 0, 157, 450) || in_range(f, 161, 975, 162, 26)
 }
 
+/// Listen dark plays a real hit. FM broadcast, 88.0 up to the 108.0 MHz air edge, stays quiet.
+pub fn listen_dark_ok(f: Freq10) -> bool {
+    !(f >= mhz(88) && f < mhz(108))
+}
+
 fn murs(f: Freq10) -> bool {
     const M: [Freq10; 5] = [mhz(151) + 82_000, mhz(151) + 88_000, mhz(151) + 94_000, mhz(154) + 57_000, mhz(154) + 60_000];
     M.iter().any(|&m| close(f, m))
@@ -171,5 +176,18 @@ mod tests {
         assert!(!us_amateur_tx(mhz(462) + 56_250));
         assert!(!us_amateur_tx(mhz(121) + 50_000));
         assert!(!us_amateur_tx(mhz(155)));
+    }
+
+    #[test]
+    fn listen_dark_plays_real_hits_and_not_fm_broadcast() {
+        assert!(listen_dark_ok(mhz(146) + 52_000));
+        assert!(listen_dark_ok(mhz(156) + 80_000));
+        assert!(listen_dark_ok(mhz(121) + 50_000));
+        assert!(listen_dark_ok(mhz(108)));
+        assert!(listen_dark_ok(mhz(162) + 40_000));
+        assert!(listen_dark_ok(mhz(462) + 56_250));
+        assert!(!listen_dark_ok(mhz(88)));
+        assert!(!listen_dark_ok(mhz(98) + 10_000));
+        assert!(!listen_dark_ok(mhz(107) + 90_000));
     }
 }

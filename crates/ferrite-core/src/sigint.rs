@@ -41,8 +41,9 @@ pub const RING_SPI: u32 = PREFS_B - RING_SECTORS * 4096;
 /// One event record.
 pub const EV: usize = 32;
 /// Events kept in RAM after the flash queue takes them. Bring-up never writes the ring, so this is the
-/// list the cable can still read.
-pub const RAM_EV: usize = 32;
+/// list the cable can still read. v9 keeps 21: each hit row gained a 4-byte open time, and these
+/// 11 fewer events return that RAM and the nested stack margin.
+pub const RAM_EV: usize = 21;
 /// Events that fit in one ring sector.
 pub const EV_PER_SECTOR: u32 = 4096 / EV as u32;
 /// Bottom of the Lookout writes. The Close Call copies sit above the old log and prefs.
@@ -81,8 +82,12 @@ pub const KIND_BEAR: u8 = 10;
 pub const KIND_DSC: u8 = 11;
 /// v5: 900 MHz burst. Activity only.
 pub const KIND_LORA: u8 = 12;
+/// Seconds one open stayed on a frequency. `extra[1..5]` is the duration. Does not add a hit.
+pub const KIND_DWELL: u8 = 13;
+/// Zero every row's hit count and open time. Later hits count again.
+pub const KIND_RESET: u8 = 14;
 /// Last event kind the ring accepts.
-pub const KIND_LAST: u8 = KIND_LORA;
+pub const KIND_LAST: u8 = KIND_RESET;
 /// Quiet steps between priority looks.
 pub const PRIORITY_EVERY: u8 = 8;
 /// Packed log: header plus records.
@@ -273,6 +278,8 @@ pub struct Hit {
     pub gps: bool,
     /// Heard by Close Call.
     pub close: bool,
+    /// Seconds this frequency has been open, summed across sessions.
+    pub open_s: u32,
 }
 
 impl Hit {
@@ -294,6 +301,7 @@ impl Hit {
         lon: 0,
         gps: false,
         close: false,
+        open_s: 0,
     };
 
     pub fn label(&self) -> &'static str {
@@ -328,6 +336,7 @@ impl Hit {
             lon: 0,
             gps: false,
             close: false,
+            open_s: 0,
         };
         h.push_spark(rssi);
         h
@@ -343,7 +352,7 @@ impl Hit {
 /// array on the UI task's stack, over the stack's room. The host keeps the rows in the `Log` itself.
 ///
 /// `Hit::EMPTY` is not all zeros (`first_clock` is `0xFFFF`, spark samples are `-128`), so a plain
-/// static would sit in `.data` and cost [`LOG_CAP`] × 52 bytes of the flash image. The rows start
+/// static would sit in `.data` and cost [`LOG_CAP`] × 56 bytes of the flash image. The rows start
 /// uninitialised in `.bss` and are filled with [`Hit::EMPTY`] on the first access.
 #[cfg(target_os = "none")]
 static mut RADIO_HITS: [core::mem::MaybeUninit<Hit>; LOG_CAP] = [const { core::mem::MaybeUninit::uninit() }; LOG_CAP];
@@ -364,11 +373,11 @@ fn radio_hits_ready() {
         RADIO_HITS_READY = true;
     }
 }
-/// Location id for each radio hit row. Kept apart so [`Hit`] stays 52 bytes.
+/// Location id for each radio hit row. Kept apart so [`Hit`] stays 56 bytes.
 #[cfg(target_os = "none")]
 static mut RADIO_PLACE: [u8; LOG_CAP] = [0; LOG_CAP];
 #[cfg(target_os = "none")]
-const _: () = assert!(core::mem::size_of::<Hit>() == 52);
+const _: () = assert!(core::mem::size_of::<Hit>() == 56);
 /// Recent events, oldest first once the ring has wrapped. On the radio this lives in a static.
 #[cfg(target_os = "none")]
 static mut RADIO_EV: [Event; RAM_EV] = [Event::EMPTY; RAM_EV];
@@ -477,6 +486,81 @@ impl Log {
     /// Newest last-seen first.
     pub fn get(&self, i: usize) -> Option<Hit> {
         (i < self.len()).then(|| self.rows()[i])
+    }
+
+    /// The row for `freq`, within 5 kHz.
+    pub fn find(&self, freq: Freq10) -> Option<Hit> {
+        let n = self.len();
+        self.rows()[..n].iter().copied().find(|h| h.freq.abs_diff(freq) <= 500)
+    }
+
+    /// Mix of every row's count and open time, so a screen redraws when either changes.
+    pub fn tally(&self) -> u32 {
+        let mut n = 0u32;
+        for h in self.rows()[..self.len()].iter() {
+            n = n.wrapping_add(h.count as u32).wrapping_add(h.open_s).wrapping_add(h.freq);
+        }
+        n
+    }
+
+    /// Add seconds this frequency stayed open, and remember the duration in the ring.
+    pub fn add_open(&mut self, freq: Freq10, secs: u32) {
+        if !self.add_open_ram(freq, secs) {
+            return;
+        }
+        let mut extra = [0u8; 6];
+        extra[1..5].copy_from_slice(&secs.to_le_bytes());
+        self.queue_mark(KIND_DWELL, freq, extra);
+    }
+
+    fn add_open_ram(&mut self, freq: Freq10, secs: u32) -> bool {
+        let n = self.len();
+        let Some(i) = self.rows()[..n].iter().position(|h| h.freq.abs_diff(freq) <= 500) else {
+            return false;
+        };
+        let rows = self.rows_mut();
+        rows[i].open_s = rows[i].open_s.saturating_add(secs);
+        self.dirty = true;
+        true
+    }
+
+    /// Zero every row's hit count and open time. The frequencies stay.
+    pub fn reset_counts(&mut self) {
+        self.reset_counts_ram();
+        self.queue_mark(KIND_RESET, 0, [0; 6]);
+    }
+
+    fn reset_counts_ram(&mut self) {
+        let n = self.len();
+        for h in self.rows_mut()[..n].iter_mut() {
+            h.count = 0;
+            h.open_s = 0;
+        }
+        self.dirty = true;
+    }
+
+    fn queue_mark(&mut self, kind: u8, freq: Freq10, extra: [u8; 6]) {
+        if self.pending_n as usize == self.pending.len() {
+            self.pending.copy_within(1.., 0);
+            self.pending_n -= 1;
+        }
+        let seq = self.seq;
+        self.seq = self.seq.wrapping_add(1).max(1);
+        let ev = Event {
+            kind,
+            gps: false,
+            freq,
+            rssi: 0,
+            tone: 0,
+            at_s: 0,
+            lat: 0,
+            lon: 0,
+            seq,
+            extra,
+        };
+        self.pending[self.pending_n as usize] = ev;
+        self.pending_n += 1;
+        self.remember(ev);
     }
 
     /// Location id stored with row `i`.
@@ -757,6 +841,21 @@ impl Log {
 
     /// Replay a stored event into the RAM log without queueing it again.
     pub fn replay(&mut self, ev: Event) {
+        if ev.kind == KIND_RESET {
+            let pending = self.pending_n;
+            self.reset_counts_ram();
+            self.pending_n = pending;
+            self.dirty = false;
+            return;
+        }
+        if ev.kind == KIND_DWELL {
+            let secs = u32::from_le_bytes(ev.extra[1..5].try_into().unwrap_or([0; 4]));
+            let pending = self.pending_n;
+            self.add_open_ram(ev.freq, secs);
+            self.pending_n = pending;
+            self.dirty = false;
+            return;
+        }
         if ev.kind > KIND_COUNTER {
             return;
         }
@@ -957,6 +1056,7 @@ fn pack_hit(h: &Hit, place: u8, out: &mut [u8]) {
         out[44..48].copy_from_slice(&h.lat.to_le_bytes());
         out[48..52].copy_from_slice(&h.lon.to_le_bytes());
         out[43] = place;
+        out[52..56].copy_from_slice(&h.open_s.to_le_bytes());
     }
 }
 
@@ -983,12 +1083,14 @@ fn unpack_hit(b: &[u8]) -> Hit {
         lon: 0,
         gps: false,
         close: false,
+        open_s: 0,
     };
     if b.len() >= REC {
         h.gps = b[42] & 1 != 0;
         h.close = b[42] & 2 != 0;
         h.lat = i32::from_le_bytes(b[44..48].try_into().unwrap());
         h.lon = i32::from_le_bytes(b[48..52].try_into().unwrap());
+        h.open_s = u32::from_le_bytes(b[52..56].try_into().unwrap());
     }
     h
 }
@@ -1361,7 +1463,8 @@ pub struct Prefs {
     pub listen_hit: bool,
     /// How long Listen on hit stays after the carrier drops, ms.
     pub listen_hang_ms: u16,
-    /// Listen on hit while the overnight screen is dark. Off until the user turns it on.
+    /// Listen on hit while the unattended screen is dark. Personal default on, public default off.
+    /// A saved prefs copy keeps the value already stored in byte 150.
     pub listen_dark: bool,
     /// Close Call listen hold after a hit, ms. 2–30 s, default 5 s.
     pub cc_hold_ms: u16,
@@ -1421,7 +1524,7 @@ impl Default for Prefs {
             scan_wx: false,
             listen_hit: true,
             listen_hang_ms: LISTEN_HANG_DEFAULT,
-            listen_dark: false,
+            listen_dark: !cfg!(feature = "public"),
             cc_hold_ms: crate::closecall::HOLD_DEFAULT,
             unattended_boot: !cfg!(feature = "public"),
             unattended_dwell_s: 20,
@@ -1565,6 +1668,8 @@ impl Prefs {
         // 0 is the default On, including a prefs copy written before Listen on hit existed. 2 is Off.
         out[147] = if self.listen_hit { 1 } else { 2 };
         out[148..150].copy_from_slice(&self.listen_hang_ms.to_le_bytes());
+        // 0 is Off and 1 is On. A copy written before this field existed reads as Off, so an upgrade
+        // keeps the saved value. Only a fresh Prefs uses the build default.
         out[150] = self.listen_dark as u8;
         out[151..153].copy_from_slice(&self.cc_hold_ms.to_le_bytes());
         // 0 is the build default, including a prefs copy written before unattended existed.
@@ -1638,6 +1743,7 @@ impl Prefs {
         self.listen_hit = buf[147] != 2;
         let hang = u16::from_le_bytes([buf[148], buf[149]]);
         self.listen_hang_ms = if (1_000..=10_000).contains(&hang) { hang } else { LISTEN_HANG_DEFAULT };
+        // Keep the saved bit. Do not replace 0 with the personal default.
         self.listen_dark = buf[150] == 1;
         let hold = u16::from_le_bytes([buf[151], buf[152]]);
         self.cc_hold_ms = if (crate::closecall::HOLD_MIN..=crate::closecall::HOLD_MAX).contains(&hold) {
@@ -2123,6 +2229,44 @@ mod tests {
     }
 
     #[test]
+    fn open_time_and_a_count_reset_survive_the_ring() {
+        let mut log = Log::default();
+        let freq = mhz(156) + 50_000;
+        assert!(log.note(Hit::heard(freq, 4, 0xFFFF, -60, 0, [0; 8], 0)));
+        log.add_open(freq, 12);
+        assert!(!log.note(Hit::heard(freq, 20, 0xFFFF, -55, 0, [0; 8], 0)));
+        log.add_open(freq, 21);
+        let row = log.find(freq).unwrap();
+        assert_eq!((row.count, row.open_s), (2, 33));
+        let mut raw = [0u8; REC];
+        pack_record(&row, 0, &mut raw);
+        let mut loaded = Log::default();
+        loaded.load_record(0, &raw);
+        loaded.finish_load(1);
+        assert_eq!(loaded.get(0).unwrap().open_s, 33);
+
+        let pending = log.take_pending();
+        let mut replayed = Log::default();
+        for ev in pending.0.iter().take(pending.1 as usize) {
+            replayed.replay(*ev);
+        }
+        let row = replayed.find(freq).unwrap();
+        assert_eq!((row.count, row.open_s), (2, 33));
+
+        log.reset_counts();
+        let row = log.find(freq).unwrap();
+        assert_eq!((row.count, row.open_s), (0, 0));
+        let pending = log.take_pending();
+        for ev in pending.0.iter().take(pending.1 as usize) {
+            replayed.replay(*ev);
+        }
+        let row = replayed.find(freq).unwrap();
+        assert_eq!((row.count, row.open_s), (0, 0));
+        assert!(!replayed.note(Hit::heard(freq, 40, 0xFFFF, -50, 0, [0; 8], 0)));
+        assert_eq!(replayed.find(freq).unwrap().count, 1);
+    }
+
+    #[test]
     fn a_v1_log_still_loads() {
         let mut buf = [0u8; 8 + 24];
         buf[..4].copy_from_slice(&MAGIC_V1);
@@ -2155,7 +2299,22 @@ mod tests {
         q.unpack_prefs(&buf);
         assert_eq!((q.dwell_ms, q.squelch, q.pack, q.ignore_n, q.gen), (120, 12, 3, 2, 4));
         assert!(!q.scan_wx, "Scan WX defaults off");
-        assert!(q.listen_hit && q.listen_hang_ms == LISTEN_HANG_DEFAULT && !q.listen_dark);
+        assert!(q.listen_hit && q.listen_hang_ms == LISTEN_HANG_DEFAULT);
+        assert_eq!(
+            Prefs::default().listen_dark,
+            !cfg!(feature = "public"),
+            "fresh Listen dark follows the build default"
+        );
+        assert_eq!(q.listen_dark, p.listen_dark, "a saved Listen dark value did not round-trip");
+        // A saved Off stays Off after the personal default became On.
+        p.listen_dark = false;
+        p.pack_prefs(&mut buf);
+        q.unpack_prefs(&buf);
+        assert!(!q.listen_dark, "upgrade replaced a saved Listen dark Off");
+        p.listen_dark = true;
+        p.pack_prefs(&mut buf);
+        q.unpack_prefs(&buf);
+        assert!(q.listen_dark, "upgrade dropped a saved Listen dark On");
         assert!(!q.unattended_screen && !q.unattended_dim, "Screen on and Dim default off");
         assert!(q.data_hit(mhz(156) + 52_500) && q.data_hit(APRS_FREQ) && q.data_hit(mhz(906) + 87_500));
         assert!(!q.data_hit(mhz(146) + 52_000));

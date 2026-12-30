@@ -304,6 +304,7 @@ fn listen_on_hit_opens_the_slot_and_hangs() {
     );
 
     // A dark overnight screen stays quiet unless Listen dark is on.
+    r.sim.app_mut().prefs.listen_dark = false;
     r.sim.app_mut().v5.dark = true;
     r.sim.radio_mut().quiet = false;
     r.sim.radio_mut().carrier_on = 1;
@@ -781,6 +782,106 @@ fn unattended_watch_runs_dark_and_long_back_shows_the_summary() {
     assert!(!text.contains("Starting in"), "countdown stayed up after a key: {text}");
 }
 
+fn start_dark_watch(r: &mut Radio, listen_dark: bool) {
+    r.sim.app_mut().prefs.listen_dark = listen_dark;
+    r.sim.app_mut().prefs.unattended_dwell_s = 5;
+    // The simulator's 6 m look does not finish, so Close Call goes straight to the counter.
+    r.sim.app_mut().prefs.cc_bands = 0b1110;
+    r.sim.jump(76);
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.wait(80);
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(200);
+    assert!(r.sim.app().unattended.on && r.sim.app().v5.dark, "watch did not start dark");
+}
+
+fn wait_step(r: &mut Radio, step: u8) -> bool {
+    for _ in 0..200 {
+        if r.sim.app().unattended.step == step {
+            return true;
+        }
+        r.wait(200);
+    }
+    false
+}
+
+fn ham_tune_since(r: &Radio, from: usize) -> bool {
+    r.sim.cmds[from..].iter().any(|c| {
+        matches!(c, ferrite_core::msg::RadioCmd::TuneSlot { freq, .. } if *freq >= ferrite_core::freq::mhz(144) && *freq < ferrite_core::freq::mhz(148))
+    })
+}
+
+#[test]
+fn dark_watch_keeps_broadcast_and_close_call_quiet() {
+    assert!(ferrite_core::sigint::Prefs::default().listen_dark, "personal fresh settings turn Listen dark on");
+
+    // Listen dark off: Close Call may lock a ham carrier, and it must not retune the speaker path.
+    let mut r = Radio::new();
+    assert!(r.sim.app().prefs.unattended_boot, "personal build starts the watch on power-up");
+    start_dark_watch(&mut r, false);
+    assert!(wait_step(&mut r, 1), "Close Call step did not start");
+    let close_from = r.sim.cmds.len();
+    let mut locked = false;
+    for _ in 0..200 {
+        if matches!(r.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 23) {
+            locked = true;
+            break;
+        }
+        r.wait(200);
+    }
+    assert!(locked, "Close Call did not lock a carrier");
+    r.wait(400);
+    assert!(!ham_tune_since(&r, close_from), "dark Close Call retuned a ham hit with Listen dark off: {:?}", &r.sim.cmds[close_from..]);
+
+    // Listen dark on: the same ham Close Call hit may open the speaker. FM broadcast still may not.
+    let mut r = Radio::new();
+    start_dark_watch(&mut r, true);
+    assert!(wait_step(&mut r, 1), "Close Call step did not start with Listen dark on");
+    let close_from = r.sim.cmds.len();
+    let mut locked = false;
+    for _ in 0..200 {
+        if matches!(r.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 23) {
+            locked = true;
+            break;
+        }
+        r.wait(200);
+    }
+    assert!(locked, "Close Call did not lock a carrier with Listen dark on");
+    r.wait(400);
+    assert!(ham_tune_since(&r, close_from), "Listen dark on did not listen to a ham Close Call hit: {:?}", &r.sim.cmds[close_from..]);
+    assert!(!ferrite_app::screens::sigint::listen_wanted(r.sim.app(), ferrite_core::freq::mhz(98) + 10_000));
+    assert!(ferrite_app::screens::sigint::listen_wanted(r.sim.app(), ferrite_core::freq::mhz(146) + 52_000));
+    assert!(ferrite_app::screens::sigint::listen_wanted(r.sim.app(), ferrite_core::freq::mhz(156) + 80_000));
+    assert!(ferrite_app::screens::sigint::listen_wanted(r.sim.app(), ferrite_core::freq::mhz(121) + 50_000));
+
+    // A quiet band lets the rotation reach the RDS survey. The SI4732 tunes and stays muted.
+    let mut r = Radio::new();
+    r.sim.radio_mut().quiet = true;
+    start_dark_watch(&mut r, true);
+    assert!(wait_step(&mut r, 6), "RDS survey step did not start");
+    r.wait(800);
+    assert!(
+        r.sim.cmds.iter().any(|c| matches!(c, ferrite_core::msg::RadioCmd::SiQuiet(true))),
+        "survey did not hold the SI4732 muted: {:?}",
+        r.sim.cmds
+    );
+    assert!(
+        r.sim.cmds.iter().any(|c| matches!(c, ferrite_core::msg::RadioCmd::Broadcast(ferrite_core::msg::BroadcastCmd::Fm(_)))),
+        "survey did not tune FM: {:?}",
+        r.sim.cmds
+    );
+    assert!(!r.sim.radio().live.bcast_heard, "RDS survey opened broadcast audio during the dark watch");
+    // The next step powers the SI4732 down. The speaker stays shut across the handoff.
+    assert!(wait_step(&mut r, 7), "survey handoff did not reach the ham step");
+    r.wait(400);
+    assert!(
+        r.sim.cmds.iter().any(|c| matches!(c, ferrite_core::msg::RadioCmd::Broadcast(ferrite_core::msg::BroadcastCmd::Off))),
+        "handoff did not turn the SI4732 off"
+    );
+    assert!(!r.sim.radio().live.bcast_heard, "step handoff opened broadcast audio");
+}
+
 #[test]
 fn unattended_screen_on_stays_lit_and_hold_back_exits() {
     let mut r = Radio::new();
@@ -899,23 +1000,31 @@ fn unattended_summary_lists_real_hits_and_confirms_restart() {
             ferrite_core::freq::mhz(108),
             ferrite_core::freq::mhz(156) + 50_000,
             ferrite_core::freq::mhz(50),
-            ferrite_core::freq::mhz(146) + 52_000,
-            0,
+            ferrite_core::freq::mhz(162) + 40_000,
+            ferrite_core::freq::mhz(462) + 56_250,
         ];
-        run.top_s = [21, 11, 133, 0, 0, 0];
-        run.top_r = [-60, -50, -55, -40, -70, -127];
+        run.top_s = [21, 11, 133, 0, 8, 5];
+        run.top_r = [-60, -50, -55, -40, -70, -65];
     }
     r.wait(40);
     let text = r.sim.screen_text();
     assert!(text.contains("145.185") && text.contains("21s"), "{text}");
     assert!(text.contains("156.500") && text.contains("133s"), "{text}");
+    assert!(text.contains("x1"), "summary did not show the hit count: {text}");
+    assert!(text.contains("By count") || text.contains("count"), "summary did not show the count sort: {text}");
+    assert!(text.contains("162.400") && text.contains("462.562"), "four real hits did not fit: {text}");
     assert!(text.contains("Marine VHF"), "summary did not use the band label: {text}");
     assert!(text.contains("2m rpt out") || text.contains("Ham 2m"), "summary did not use the 2 m label: {text}");
     assert!(!text.contains("108.000") && !text.contains("108.0 "), "band edge 108.0 stayed on the summary: {text}");
     assert!(!text.contains("50.000") && !text.contains("50.0 "), "band edge 50.0 stayed on the summary: {text}");
     assert!(!text.contains("146.520"), "a 0 s hit stayed on the summary: {text}");
+    assert!(text.contains("BACK Exit"), "the hit list covered Exit: {text}");
     assert!(!text.contains("Signal"), "summary still used the generic Signal label: {text}");
     assert!(text.contains("OK Restart") && text.contains("BACK Exit"), "{text}");
+    r.press(ferrite_core::keys::Key::Right);
+    r.wait(40);
+    let text = r.sim.screen_text();
+    assert!(text.contains("By time") || text.contains("time"), "Right did not sort the summary by time: {text}");
     r.press(ferrite_core::keys::Key::Menu);
     r.wait(80);
     assert!(r.sim.app().unattended.on && r.sim.app().unattended.restart_ask, "OK restarted without asking");

@@ -501,8 +501,8 @@ pub mod lookout {
     pub const BANDS: usize = 12;
     /// Status payload after the kind and record bytes. The last 17 bytes are the active location name.
     pub const STATUS_LEN: usize = 1 + 2 + 2 + 4 + 2 + 4 + 2 + 1 + 2 + 1 + 4 + 4 + 4 + 2 + 2 + 1 + BANDS * 2 + 1 + 16;
-    /// Hit payload after the kind and record bytes. The last 8 bytes are the frequency label, zero padded.
-    pub const HIT_LEN: usize = 4 + 2 + 2 + 2 + 1 + 8 + 1 + 4 + 4 + 4 + 8;
+    /// Hit payload after the kind and record bytes. Bytes 31..39 are the frequency label. The last 4 are open seconds.
+    pub const HIT_LEN: usize = 4 + 2 + 2 + 2 + 1 + 8 + 1 + 4 + 4 + 4 + 8 + 4;
     /// RDS payload after the kind and record bytes.
     pub const RDS_LEN: usize = 2 + 2 + 1 + 1 + 1 + 8 + 18 + 4 + 4;
     /// Triangulation payload after the kind and record bytes.

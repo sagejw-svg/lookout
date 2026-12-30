@@ -4,6 +4,7 @@ use crate::screens::smartbeacon::*;
 use crate::aprs::SB_NAMES;
 use crate::App;
 use ferrite_ui::panel::Panel;
+use ferrite_ui::widgets as w;
 use ferrite_ui::text::Buf;
 
 /// [`SmartBeacon`]'s drawing.
@@ -23,5 +24,5 @@ pub(super) fn render(this: SmartBeacon, app: &mut App, lcd: &mut impl Panel) {
     } else {
         txt!("Used when the beacon mode is Smart.")
     };
-    app.help_txt(lcd, 300 - 52, 48, help, b"MENU 0 5 6 6");
+    app.help_txt(lcd, w::HINT_Y - 48, 48, help, b"MENU 0 5 6 6");
 }

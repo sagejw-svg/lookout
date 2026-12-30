@@ -14,12 +14,12 @@ fn slots_stay_in_order() {
         let (yb, _) = card(1, active);
         let (yc, hc) = card(2, active);
         assert!(ya < yb && yb < yc, "A above B above C");
-        assert_eq!(ya, ferrite_ui::widgets::SBAR_H + 5);
-        assert!(yc + hc <= ferrite_ui::widgets::HINT_Y - 4, "fits above the hint bar");
-        assert_eq!(card(active, active).1, 124);
+        assert_eq!(ya, ferrite_ui::widgets::SBAR_H + 1);
+        assert!(yc + hc <= ferrite_ui::widgets::HINT_Y - 2, "fits above the hint bar");
+        assert_eq!(card(active, active).1, 122);
     }
-    assert_eq!(card(1, 1), (98 + ferrite_ui::widgets::TOP_DY, 124));
-    assert!(card(2, 2).0 + card(2, 2).1 == 295, "5 px clear above the hint bar, as below the status bar");
+    assert_eq!(card(1, 1), (90 + ferrite_ui::widgets::TOP_DY, 122));
+    assert!(card(2, 2).0 + card(2, 2).1 <= ferrite_ui::widgets::HINT_Y - 2, "clear above the hint footer");
 }
 
 

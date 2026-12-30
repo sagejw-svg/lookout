@@ -64,10 +64,10 @@ impl Zones {
 
 // ---- the page's layout (240 x 320) ----
 
-/// The list: one-line rows of 21 px from [`LIST_Y`], as many as fit above the preview: seven on the RT-950 (six
+/// The list: one-line rows of 19 px from [`LIST_Y`], as many as fit above the preview: seven on the RT-950 (six
 /// zones under the Nearby row).
 #[allow(dead_code)] // (Ferrite XL's rows are ZH)
-pub(crate) const ZROW_H: i32 = 21;
+pub(crate) const ZROW_H: i32 = 19;
 pub(crate) const PV_HEAD_H: i32 = 20;
 /// The preview's header band (CHAN-27, decision 178): LINE, the theme's strongest neutral fill, between the list's
 /// BG and the channels' SURFACE, so the three parts read apart in every theme.
@@ -366,7 +366,7 @@ pub(crate) fn zone_row(lcd: &mut impl Panel, y: i32, h: i32, r: &ZoneRow, select
 /// The Nearby row (CHAN-29): the GPS mark in green, "Nearby", and only the nearest channel's place at the right.
 /// Never beside the scroll cue, which starts at the zones under it: `_cue` may still be the one of before the fix came.
 fn nearby_row(lcd: &mut impl Panel, y: i32, place: &[u8], selected: bool, _cue: w::Cue) {
-    // the list's column and row height (the whole width, 21 px, on the RT-950)
+    // the list's column and row height (the whole width, 19 px, on the RT-950)
     const W: i32 = ZW;
     const ZROW_H: i32 = ZH;
     ferrite_ui::canvas::banded(lcd, 0, y, W, ZROW_H, BG, move |b| {

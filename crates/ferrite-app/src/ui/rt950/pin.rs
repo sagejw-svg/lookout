@@ -64,14 +64,14 @@ fn owner_lines(app: &App, lcd: &mut impl Panel) {
     let email = s.owner_line(2);
     let (e1, e2) = w::two_lines(email.as_bytes(), &UI_12B, 220);
     let up = if e2.is_empty() { 0 } else { 4 };
-    lcd.text4_aligned(120, 206 - up / 2, Align::Center, b"IF FOUND, PLEASE CONTACT", &UI_12, SUB, BG);
+    lcd.text4_aligned(120, 202 - up / 2, Align::Center, b"IF FOUND, PLEASE CONTACT", &UI_12, SUB, BG);
     // PIN-2.1: the name first and larger (what a finder reads), then the callsign, phone and e-mail.
-    let mut y = 228 - up;
+    let mut y = 222 - up;
     for (k, line) in [s.owner[0].as_bytes(), s.callsign.as_bytes(), s.owner[1].as_bytes(), e1, e2].into_iter().enumerate() {
         if line.is_empty() {
             continue;
         }
-        let (f, step) = if k == 0 { (&UI_15B, 21) } else { (&UI_12B, 17) };
+        let (f, step) = if k == 0 { (&UI_15B, 17) } else { (&UI_12B, 14) };
         lcd.text4_aligned(120, y, Align::Center, w::fit(line, f, 220), f, TEXT, BG);
         y += step;
     }

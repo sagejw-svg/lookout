@@ -194,7 +194,7 @@ fn detail(app: &mut App, lcd: &mut impl Panel, e: &Event, i: u16, cx: &Cx<impl C
         add("Freq", f.as_bytes());
     }
     add("Heard", if e.ago_s == crate::data::AGO_UNKNOWN { &b"Before restart"[..] } else { ferrite_ui::v!(b, "{} ago", Txt(age.as_bytes())) }); // the clock time is in the header
-    let mut y = 58;
+    let mut y = 54;
     for (i, (label, v)) in rows.iter().enumerate().take(n) {
         let c = if i == 0 && is_distress(e) { RED } else { TEXT };
         y = app.kv(lcd, i, y, 0, &w::KV_DETAIL, label.as_bytes(), v.as_bytes(), c, false);
@@ -212,7 +212,7 @@ fn detail(app: &mut App, lcd: &mut impl Panel, e: &Event, i: u16, cx: &Cx<impl C
 }
 
 /// [`wrap`]'s line step and baseline (the RM-08's 16 px: 19 and 17).
-pub(crate) const LS: (i32, i32) = (17, 13);
+pub(crate) const LS: (i32, i32) = (16, 13);
 
 /// DEC-4.5: a long page's whole text, from its first record (`i`, `e`) and its later parts, under the rows: the
 /// 240-byte text is held only in this frame.
@@ -227,7 +227,7 @@ fn long_page(app: &mut App, lcd: &mut impl Panel, d: &dyn crate::data::Data, i: 
 fn note(app: &mut App, lcd: &mut impl Panel, body: &[u8], y: i32) {
     if app.dirty(R_NOTE, Mix::new().h(&body).h(&y).get()) {
         ferrite_ui::canvas::banded(lcd, 0, y - 6, 240, w::HINT_Y - y + 6, BG, move |lcd| {
-            wrap(lcd, 8, y, 224, w::HINT_Y - 2, body, TEXT);
+            wrap(lcd, 8, y, 224, w::HINT_Y, body, TEXT);
         });
     }
 }

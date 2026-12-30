@@ -51,6 +51,8 @@ pub struct Nmea {
     pub sats_used: u8,
     pub sats_view: u8,
     gsv_view: [u8; 6],
+    /// GNGSV's in-view total, used only when no constellation GSV has reported its own total.
+    gsv_gn: u8,
     pub sat: [Sat; SATS],
     pub nsat: u8,
     pub hdop10: u16,
@@ -178,6 +180,7 @@ impl Nmea {
             sats_used: 0,
             sats_view: 0,
             gsv_view: [0; 6],
+            gsv_gn: 0,
             sat: [Sat { prn: 0, snr: 0, elev: 0, azim: 0, talker: 0 }; SATS],
             nsat: 0,
             hdop10: 0,
@@ -274,6 +277,8 @@ impl Nmea {
                 self.quality = num(body, 6, 0).unwrap_or(0) as u8;
                 self.sats_used = num(body, 7, 0).unwrap_or(0) as u8;
                 self.hdop10 = num(body, 8, 1).unwrap_or(0) as u16;
+                // Field 9 is already metres above mean sea level. Field 11 is the geoid separation
+                // (MSL above the ellipsoid); adding it again would turn a coastal fix negative.
                 if let Some(v) = field(body, 9).and_then(|f| fixed_signed(f, 1)) {
                     self.alt_dm = v as i32;
                 }
@@ -329,11 +334,24 @@ impl Nmea {
                 }
             }
             b"GSV" => {
-                let Some(slot) = talker else { return };
+                // GN is the combined talker. Its total is the in-view count only until a constellation
+                // GSV reports its own total; summing both would count the same satellites twice.
+                let gn = addr[..2] == *b"GN";
+                let Some(slot) = talker.or(gn.then_some(0)) else { return };
                 if let Some(v) = num(body, 3, 0) {
-                    self.gsv_view[slot] = v as u8;
+                    if gn {
+                        self.gsv_gn = v as u8;
+                    } else {
+                        self.gsv_view[slot] = v as u8;
+                    }
                     let sum: u32 = self.gsv_view.iter().map(|&n| n as u32).sum();
-                    self.sats_view = sum.min(255) as u8;
+                    self.sats_view = if sum > 0 { sum.min(255) as u8 } else { self.gsv_gn };
+                }
+                if gn && talker.is_none() {
+                    // The sky list is filled from the constellation sentences when those arrive.
+                    if self.gsv_view.iter().any(|&n| n > 0) {
+                        return;
+                    }
                 }
                 // Message 1 of a talker's group starts that talker's list afresh.
                 if num(body, 2, 0) == Some(1) {
@@ -657,6 +675,38 @@ mod tests {
         feed(&mut n, &["GNGSV,1,1,01,08,40,200,30,0", "GPGSV,1,2,,09,40,200,30,0", "GPGSV,1,2,01,256,40,200,30,0", "GPGSV,1"]);
         assert_eq!((n.nsat, n.sats_view), (3, 3), "only GPS 9, added to the group");
         assert_eq!(n.sat[2].prn, 9);
+    }
+
+    /// GGA field 9 is already mean sea level. A geoid separation of -31 m must not be applied again.
+    #[test]
+    fn gga_altitude_is_msl_not_msl_plus_geoid() {
+        let mut n = Nmea::new();
+        feed(&mut n, &["GNGGA,201254.000,4525.2950,N,07541.8600,W,1,17,0.7,11.2,M,-31.0,M,,"]);
+        assert_eq!(n.alt_dm, 112, "11.2 m MSL stays 11.2 m");
+        assert_eq!(n.fix(0).alt_dm / 10, 11);
+        assert_eq!(n.sats_used, 17);
+    }
+
+    /// In view is the GSV total across constellations, not the 16-satellite sky list. GGA's used count
+    /// can be read beside it, and a combined GNGSV is not added on top of the constellation totals.
+    #[test]
+    fn gsv_in_view_sums_constellations() {
+        let mut n = Nmea::new();
+        feed(
+            &mut n,
+            &[
+                "GNGGA,201254.000,4525.2950,N,07541.8600,W,1,17,0.7,11.2,M,-31.0,M,,",
+                "GPGSV,3,1,12,02,45,080,42,05,30,150,40,06,10,300,22,12,70,020,45,0",
+                "BDGSV,2,1,08,06,62,120,38,09,40,200,36,16,25,250,33,22,50,170,37,0",
+                "GNGSV,1,1,20,02,45,080,42,0",
+            ],
+        );
+        assert_eq!(n.sats_view, 20, "12 GPS + 8 BeiDou, not the GNGSV total on top");
+        assert_eq!(n.sats_used, 17);
+        assert!(n.sats_used <= n.sats_view);
+        let mut only_gn = Nmea::new();
+        feed(&mut only_gn, &["GNGSV,1,1,18,02,45,080,42,0"]);
+        assert_eq!(only_gn.sats_view, 18);
     }
 
     /// 7 Oct 2026, 14:32:10 UTC near Ottawa, moving at 12.6 kn: what the ATGM336H sends each second.

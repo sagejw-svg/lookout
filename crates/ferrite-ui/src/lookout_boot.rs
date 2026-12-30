@@ -125,20 +125,21 @@ fn blip(lcd: &mut impl Panel, cx: i32, cy: i32, dist: i32, at: u32, t: u32, phas
     lcd.fill(x - 1, y - 1, 3, 3, c);
 }
 
-/// One full-width row per line. The panel takes a window and then that row's pixels, the same path
-/// text uses. A 4×1 window per cell left the bottom strip as overlapping blocks on the radio.
+/// One window for the whole strip, then one full-width row at a time. The panel fills that window
+/// row by row, the same path a text line uses. A 4×1 window per cell left the bottom strip as
+/// overlapping blocks on the radio: the simulator does not care about the window, and the panel does.
 fn waterfall(lcd: &mut impl Panel, t: u32) {
     let top = H - 36;
     let bg = crate::theme::map(BG);
     let dim = crate::theme::map(DIM);
     let phos = crate::theme::map(PHOS);
     let mut row = [0u16; W as usize];
+    lcd.window(0, top, W - 1, top + 27);
     for y in 0..28 {
         for x in 0..W {
             let n = ((x as u32).wrapping_mul(13) ^ (y as u32).wrapping_mul(7) ^ (t / 40)) % 9;
             row[x as usize] = if n > 6 { phos } else if n > 3 { dim } else { bg };
         }
-        lcd.window(0, top + y, W - 1, top + y);
         lcd.push_buf(&row);
     }
 }

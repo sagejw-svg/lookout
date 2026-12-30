@@ -51,7 +51,7 @@ pub(super) fn render(this: KeyTest, app: &mut App, lcd: &mut impl Panel) {
         let mut t = Buf::<40>::new();
         let _ = uwrite!(t, "{} of {} keys seen", count, MAP.len());
         w::field(lcd, 10, 220, 222, 240, 236, t.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
-        w::wrap(lcd, 16, 208, 248, 296, 262, 15, b"PTT is tested here, not transmitted. Codes without a name show as Unmapped.", &UI_12, DIM, BG);
+        w::wrap(lcd, 16, 208, 248, w::HINT_Y, 262, 15, b"PTT is tested here, not transmitted. Codes without a name show as Unmapped.", &UI_12, DIM, BG);
     }
 }
 

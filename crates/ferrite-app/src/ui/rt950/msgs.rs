@@ -6,6 +6,7 @@ use crate::chan::ChannelStore;
 use crate::{App, Screen};
 use ferrite_ui::assets::*;
 use ferrite_ui::panel::Panel;
+use ferrite_ui::widgets as w;
 use ferrite_ui::text::Buf;
 use ufmt::uwrite;
 
@@ -122,8 +123,8 @@ pub(super) fn render_compose(this: Compose, app: &mut App, lcd: &mut impl Panel,
     let strip = Mix::new().h(&pred).h(&this.field).h(&keys).h(&this.pick).h(&this.pcase).h(&this.case).h(&callsign);
     let strip = strip.h(&quick_list).h(&head).h(&(this.list & SVC)).h(&(marks, this.punct, full.is_empty()));
     if app.dirty(R_NOTE, strip.get()) {
-        let y = 236;
-        ferrite_ui::canvas::banded(lcd, 0, y, 240, 60, BG, move |lcd| {
+        let y = 231;
+        ferrite_ui::canvas::banded(lcd, 0, y, 240, w::HINT_Y - y, BG, move |lcd| {
             if pred && this.field == 1 && !keys.is_empty() {
                 candidate_strip(lcd, y + 2, keys.as_bytes(), head.as_bytes(), this);
             } else if marks {
@@ -148,10 +149,10 @@ pub(super) fn render_compose(this: Compose, app: &mut App, lcd: &mut impl Panel,
                 Some(c) if !this.quick_edit_on() => {
                     let mut f = Buf::<40>::new();
                     let _ = uwrite!(f, "From {}", Txt(c.as_bytes()));
-                    lcd.text4(8, y + 37, f.as_bytes(), &UI_12, SUB, BG);
+                    lcd.text4(8, y + 33, f.as_bytes(), &UI_12, SUB, BG);
                 }
                 None if !this.quick_edit_on() => {
-                    lcd.text4(8, y + 37, "No callsign: set one to send".as_bytes(), &UI_12, AMBER, BG);
+                    lcd.text4(8, y + 33, "No callsign: set one to send".as_bytes(), &UI_12, AMBER, BG);
                 }
                 _ => {}
             }
@@ -167,7 +168,7 @@ pub(super) fn render_compose(this: Compose, app: &mut App, lcd: &mut impl Panel,
             } else {
                 b"1 . , ? ! ' / - @ : +   * space"
             };
-            lcd.text4(8, y + 55, help, &UI_12, DIM, BG);
+            lcd.text4(8, (y + 55).min(w::HINT_Y - 4), help, &UI_12, DIM, BG);
         });
     }
 }

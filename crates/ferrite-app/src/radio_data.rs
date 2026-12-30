@@ -187,6 +187,10 @@ impl Data for RadioData {
         self.gps.sats()
     }
 
+    fn sats_view(&self) -> u8 {
+        self.gps.sats_view()
+    }
+
     fn sat(&self, i: u8) -> Option<Sat> {
         self.gps.sat(i)
     }

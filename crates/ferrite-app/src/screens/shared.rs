@@ -45,9 +45,9 @@ pub struct Cx<'a, S: ChannelStore> {
     pub store: &'a S,
 }
 
-/// The hint bar's key + label pairs (KEY-9): at most three ([`w::HINT_MAX`]; four overflow 240 px at 12 px).
-/// One rule: a screen lists its three most important, in the order they show; what it leaves out first is the
-/// universal (BACK Back, which every screen has), then the least used of its own keys.
+/// The hint bar's key + label pairs (KEY-9): at most three ([`w::HINT_MAX`]).
+/// The footer renderer puts OK/MENU on the left, UP or ▲▼ Move in the centre, and BACK on the right.
+/// Side keys and digits go on the line above. A screen that leaves BACK out still gets BACK Back on the right.
 ///
 /// A hint set is fixed text: [`hints!`] packs it into one string ("OK|Open|BACK|Back|" and a [`HINT_END`]), so a screen's
 /// `hints` hands back one pointer (ferrite#470), and choosing between two sets chooses no length (0.5 KB over the

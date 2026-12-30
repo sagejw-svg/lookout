@@ -2,6 +2,7 @@
 //! the SPI flash a few dozen rows a pass, and as a received picture's lines come in; what it is below. ◀▶ step
 //! through the pictures, OK opens Send (the knob picks the mode, OK sends), # picks the receive mode (Auto, or one by hand: SSTV-2.5).
 
+#[cfg(not(feature = "bench"))]
 use super::shared::*;
 use super::{Cx, Hints, View};
 use crate::chan::ChannelStore;
@@ -10,7 +11,10 @@ use crate::keys::{KeyEvent, Press};
 use crate::sstv::{header, headers, mode_secs, views, SEND_MODES, VIEW_CARD};
 use crate::{App, Screen};
 use ferrite_core::keys::Key;
-use ferrite_core::sstv::{self, LINES, ROW_LEN, SLOTS, TEST_CARD, WIDTH};
+use ferrite_core::sstv::{self, LINES, SLOTS, TEST_CARD};
+#[cfg(not(feature = "bench"))]
+use ferrite_core::sstv::{ROW_LEN, WIDTH};
+#[cfg(not(feature = "bench"))]
 use ferrite_ui::assets::*;
 use ferrite_ui::gfx::*;
 use ferrite_ui::panel::Panel;
@@ -24,24 +28,39 @@ pub struct Sstv {
 }
 
 /// The picture area: its top and its height (256 lines at [`SCALE`]: three quarters, 192; the RM-08's two thirds).
+#[cfg(not(feature = "bench"))]
 const TOP: i32 = 22 + w::TOP_DY;
+#[cfg(not(feature = "bench"))]
 const H: i32 = LINES as i32 * SCALE.0 / SCALE.1;
 /// The picture's width (320 columns at [`SCALE`]), centred across the screen.
+#[cfg(not(feature = "bench"))]
 const PIC_W: i32 = ferrite_core::sstv::WIDTH as i32 * SCALE.0 / SCALE.1;
 /// SSTV-5.5: the picture while sending, half size: 160 x 128 at x 40.
+#[cfg(not(feature = "bench"))]
 const TX_W: i32 = 160;
+#[cfg(not(feature = "bench"))]
 const TX_H: i32 = 128;
 /// A picture coming in: the source rows drawn again each time more arrive (more than come between two passes).
+#[cfg(not(feature = "bench"))]
 const RECENT: i32 = 16;
 
 /// SSTV-1: refused while transmitting or repeating, as the satellite screen (SAT-1); a running scan stops.
 pub fn open(app: &mut App) -> Screen {
-    if app.radio.keyed.is_some() || app.radio.mode == super::activity::Mode::Xb {
-        app.show_toast(b"SSTV", if app.radio.keyed.is_some() { b"not keyed" } else { b"stop repeater first" }, false);
-        return app.screen;
+    // Bring-up is the bench build, and SSTV's decoder does not fit beside the bench commands.
+    #[cfg(feature = "bench")]
+    {
+        app.show_toast(b"SSTV", b"TX image only", false);
+        app.screen
     }
-    app.sstv_enter();
-    Screen::Sstv(Sstv { send: None })
+    #[cfg(not(feature = "bench"))]
+    {
+        if app.radio.keyed.is_some() || app.radio.mode == super::activity::Mode::Xb {
+            app.show_toast(b"SSTV", if app.radio.keyed.is_some() { b"not keyed" } else { b"stop repeater first" }, false);
+            return app.screen;
+        }
+        app.sstv_enter();
+        Screen::Sstv(Sstv { send: None })
+    }
 }
 
 impl Sstv {
@@ -61,6 +80,7 @@ impl Sstv {
 
     /// The picture's lines that can be drawn now: a received one's so far (the last a row behind, for the store
     /// to write it), a stored one's, the test card's 256.
+    #[cfg(not(feature = "bench"))]
     fn avail(app: &App, st: &impl ChannelStore) -> (u16, u16) {
         let v = app.sstv.view;
         if v == VIEW_CARD {
@@ -81,6 +101,7 @@ impl Sstv {
     }
 
     /// Rows `from..to` of the picture area: source row `d * 4 / 3`, source column `x * 4 / 3` (at three quarters).
+    #[cfg(not(feature = "bench"))]
     fn draw_rows(app: &App, lcd: &mut impl Panel, st: &impl ChannelStore, from: i32, to: i32) {
         let v = app.sstv.view;
         let call = app.set.callsign.as_bytes();
@@ -112,6 +133,7 @@ impl Sstv {
 
     /// SSTV-5.5: while sending, the picture at half size (160 x 128 for 256 lines), centred: rows `from..to` of it,
     /// source row and column `d * 2` and `x * 2`.
+    #[cfg(not(feature = "bench"))]
     fn draw_small(app: &App, lcd: &mut impl Panel, st: &impl ChannelStore, from: i32, to: i32) {
         let v = app.sstv.view;
         let call = app.set.callsign.as_bytes();
@@ -142,6 +164,7 @@ impl Sstv {
 
     /// SSTV-5.5: the screen while a picture goes out: the picture small, the mode with the slot and power, the TX
     /// frequency large, a progress bar, the line and the time left (TEXT, not dimmed).
+    #[cfg(not(feature = "bench"))]
     fn render_tx(app: &mut App, lcd: &mut impl Panel, st: &impl ChannelStore, t: crate::sstv::Tx) {
         layout::render_tx(app, lcd, st, t)
     }
@@ -236,7 +259,11 @@ impl Sstv {
 
 // The drawing, one file per UI (ui/UI-LAYERS.md). Its contract: `render`.
 super::layout!("sstv");
+#[cfg(not(feature = "bench"))]
 pub(crate) use layout::{PIC_X, SCALE, TX_X};
+// The layout module is included on every build; bring-up does not draw SSTV.
+#[cfg(feature = "bench")]
+const _: (i32, i32) = layout::SCALE;
 
 impl View for Sstv {
     fn name(self) -> &'static str {
@@ -317,6 +344,12 @@ impl View for Sstv {
     }
 
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
+        #[cfg(feature = "bench")]
+        {
+            let _ = (self, app, cx);
+            lcd.fill(0, 0, ferrite_ui::panel::W, ferrite_ui::panel::H, BG);
+        }
+        #[cfg(not(feature = "bench"))]
         layout::render(self, app, lcd, cx);
     }
 

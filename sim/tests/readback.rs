@@ -120,7 +120,7 @@ fn setup_summary_readback() {
     assert!(line(&r, "setup").contains(&format!("page={n}")), "{rb}");
     assert!(rb.contains("row 0 \"Channels\""), "{rb}");
     let help = rb.lines().find(|l| l.starts_with("help \"summary\"")).unwrap_or_else(|| panic!("{rb}"));
-    assert!(help.contains("Add channels"), "{help}");
+    assert!(help.contains("Hold 9"), "{help}");
     drawn(&mut r, "Region");
 }
 

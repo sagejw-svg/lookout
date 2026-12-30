@@ -45,10 +45,10 @@ pub(super) fn render(this: Shortcut, app: &mut App, lcd: &mut impl Panel) {
         let grey = d == 6 && app.greyed(Item::Step).is_some(); // VFO-8: step is VFO only
         let name = if d == 9 { "Copy" } else { name };
         let r = Row { num: Some(d as u8), name: name.as_bytes(), value: v.as_bytes(), dot: false, selected: d == this.sel as usize, grey };
-        app.menu_row(lcd, d, 44 + 22 * d as i32, 22, &r); // ten rows: 22 px, the menus' text
+        app.menu_row(lcd, d, 42 + 20 * d as i32, 20, &r); // ten rows above the help and the hint bar
     }
     let mut path = Buf::<16>::new();
     path.push(b"Hold ");
     path.push(&[b'0' + this.sel % 10]);
-    app.help_box(lcd, 268, 28, b"OK runs it. On home:", path.as_bytes());
+    app.help_box(lcd, w::HINT_Y - 28, 28, b"OK runs it. On home:", path.as_bytes());
 }

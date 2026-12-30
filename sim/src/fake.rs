@@ -185,6 +185,8 @@ pub struct FakeRadio {
     /// The slot playing broadcast (BCR-23: no chip listens to it while FM plays) and the broadcast's turn on the
     /// speaker (BCR-24), as the Radio task keeps them.
     bcast: Option<u8>,
+    /// SI4732 held hard-muted while tuned ([`RadioCmd::SiQuiet`]).
+    si_quiet: bool,
     bturn: BcastTurn,
     now: f32,
     /// A slot on a NOAA / Weatheradio channel since this time (s): the fake decoder hears a SAME warning there.
@@ -265,6 +267,7 @@ impl FakeRadio {
             fm_t0: None,
             fm_lease: 0.0,
             bcast: None,
+            si_quiet: false,
             bturn: BcastTurn::new(),
             now: 0.0,
             wx_since: None,
@@ -469,6 +472,7 @@ impl FakeRadio {
                 self.fm_on(); // a new station: its RDS starts over
             }
             RadioCmd::BcastSlot(s) => self.bcast = s,
+            RadioCmd::SiQuiet(on) => self.si_quiet = on,
             RadioCmd::Broadcast(_) => {
                 self.fm_t0 = None;
                 if matches!(self.mode, Fake::Fm { .. }) {
@@ -813,7 +817,7 @@ impl FakeRadio {
         // BCR-24: the broadcast plays while no slot is heard, and 2 s after one goes quiet; a muted broadcast slot
         // never plays (HOME-15).
         let turn = self.bturn.tick(now, out.audio.is_some() || self.monitor & !(self.mute | self.slot_off) & 1 << self.active != 0);
-        let bmuted = self.bcast.is_some_and(|b| (self.mute | self.slot_off) & 1 << b != 0);
+        let bmuted = self.si_quiet || self.bcast.is_some_and(|b| (self.mute | self.slot_off) & 1 << b != 0);
         if let ModeLive::Fm { heard, .. } = &mut self.live.mode {
             *heard = turn && !bmuted;
         }

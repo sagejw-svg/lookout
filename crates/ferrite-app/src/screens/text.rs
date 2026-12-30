@@ -51,9 +51,9 @@ pub enum TextFor {
     ReplyTo,
     /// A user location's name.
     SpotName(u8),
-    /// Latitude, degrees, typed as `32.72000`.
+    /// Latitude, degrees, typed as `35.86000`.
     SpotLat(u8),
-    /// Longitude, degrees, typed as `-117.16000`.
+    /// Longitude, degrees, typed as `-120.80000`.
     SpotLon(u8),
     /// Radius in metres.
     SpotRadius(u8),

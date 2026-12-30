@@ -55,7 +55,7 @@ pub(super) fn render(this: Confirm, app: &mut App, lcd: &mut impl Panel, cx: &Cx
         Ask::Reset { .. } | Ask::AcceptCal | Ask::ClearSkips | Ask::ClearRecent => {}
     }
     if app.dirty(R_TOP, Mix::new().h(&this.ask).h(&what).h(&title).get()) {
-        lcd.fill(0, 21, 240, 279, BG);
+        lcd.fill(0, 21, 240, w::HINT_Y - 21, BG);
         let col = if matches!(this.ask, Ask::ToneTx(_) | Ask::CopyToVfo) { TEXT } else { AMBER };
         w::field(lcd, 12, 216, 36, 54, 50, title.as_bytes(), &w::st(&UI_12B, col, BG, Align::Left));
         let mut y = 64;

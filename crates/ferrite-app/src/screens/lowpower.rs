@@ -34,7 +34,7 @@ const LP_RED: u16 = rgb565(0xFF, 0x50, 0x50);
 
 /// The bands' heights, and the sides' width.
 const TOP_H: i32 = 26;
-const BOTTOM_Y: i32 = panel::H - 26;
+const BOTTOM_Y: i32 = w::HINT_Y;
 const SIDE_W: i32 = 4;
 /// The text column: 14 to 226 (the screen's width less 14 each side).
 const X: i32 = 14;

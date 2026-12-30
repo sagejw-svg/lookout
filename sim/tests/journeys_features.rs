@@ -32,7 +32,7 @@ fn setup_without_a_callsign() {
     let n = if ferrite_core::model::MODEL.id == 2 { 7 } else { 8 }; // the RM-08: no Battery Save page
     r.press(Key::Menu); // page 2: the default callsign, cleared so it is left empty
     r.expect_text(&format!("2 of {n}")).expect_text("NOCALL");
-    for _ in 0..5 {
+    for _ in 0..6 {
         r.press(Key::Left);
     }
     r.press(Key::Menu);

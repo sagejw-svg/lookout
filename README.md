@@ -56,7 +56,7 @@ Key 4 opens the profile list. The four profiles are:
 | Air | 108–137 MHz, in AM |
 | Everything | Harbor and Ham and Air, plus FRS/GMRS, MURS, other public-safety channels the BK4829 can tune, 700/800 MHz, and 902-928 MHz |
 
-Scan WX is off in both the personal and the public build. While it is off, the activity scan, the band bars, and jump-to-strongest skip the seven NOAA channels from 162.400 to 162.550. Everything then visits 7,499 points and Harbor visits 1,501. Turn Scan WX on in scan settings or in Tools > Unattended, and Everything visits 7,506 points and Harbor visits 1,508. Ham visits 1,816 and Air visits 1,160 either way. WX stays tunable by hand while Scan WX is off. The Radio task's scan engine walks each range with its fast pass: 15 ms a step, and a step counts only when the RSSI is more than the learned noise floor plus the margin (10 dB by default). A quiet Everything pass is about 1 minute 53 seconds of fast steps, plus the confirm dwell on a step that rose over the floor, and a priority look every eight ranges. A hit is held 1.2 s so DTMF can arrive. An FM hit then gets up to 3 s of tone search. Busy channels make a pass longer. Listen on hit is on in both builds. On an analog FM, AM, or NFM hit the scan opens the speaker with the slot's volume and squelch, stays while the signal is there, then waits the hang time (3 s by default) and resumes. LoRa, DSC, APRS, and birdies stay quiet. The overnight dark screen stays silent unless Listen dark is turned on in Tools > Unattended.
+Scan WX is off in both the personal and the public build. While it is off, the activity scan, the band bars, and jump-to-strongest skip the seven NOAA channels from 162.400 to 162.550. Everything then visits 7,499 points and Harbor visits 1,501. Turn Scan WX on in scan settings or in Tools > Unattended, and Everything visits 7,506 points and Harbor visits 1,508. Ham visits 1,816 and Air visits 1,160 either way. WX stays tunable by hand while Scan WX is off. The Radio task's scan engine walks each range with its fast pass: 15 ms a step, and a step counts only when the RSSI is more than the learned noise floor plus the margin (10 dB by default). A quiet Everything pass is about 1 minute 53 seconds of fast steps, plus the confirm dwell on a step that rose over the floor, and a priority look every eight ranges. A hit is held 1.2 s so DTMF can arrive. An FM hit then gets up to 3 s of tone search. Busy channels make a pass longer. Listen on hit is on in both builds. On an analog FM, AM, or NFM hit the scan opens the speaker with the slot's volume and squelch, stays while the signal is there, then waits the hang time (3 s by default) and resumes. LoRa, DSC, APRS, and birdies stay quiet. The overnight dark screen stays silent unless Listen dark is on in Tools > Unattended. Listen dark starts On in the personal build and Off in the public build, and a saved setting keeps its stored value.
 
 Priority looks, between sweep steps:
 
@@ -78,7 +78,7 @@ Key 5 cycles three extra views while the sweep keeps running: band activity bars
 
 ### Log and new-signal alert
 
-The radio keeps up to 80 frequencies. That is as many rows as RAM still allows with Close Call, the event ring and unattended mode: the free SPI region is larger, and the lists on the radio need every row in RAM. A log saved by an older build with more rows loads the first 80. Each row has a hit count, first-seen and last-seen times, the strongest RSSI, the latest RSSI samples, and the last tone and DTMF. Time is the radio clock when the clock is set; otherwise it is seconds since power-on. Hour bins use the clock hour, or hours since boot when the clock is unset.
+The radio keeps up to 80 frequencies. That is as many rows as RAM still allows with Close Call, the event ring and unattended mode: the free SPI region is larger, and the lists on the radio need every row in RAM. A log saved by an older build with more rows loads the first 80. Each row has a hit count, the total open time, first-seen and last-seen times, the strongest RSSI, the latest RSSI samples, and the last tone and DTMF. Time is the radio clock when the clock is set; otherwise it is seconds since power-on. Hour bins use the clock hour, or hours since boot when the clock is unset.
 
 A frequency that is not already in the log (within 5 kHz) beeps, wakes the screen, and shows a `NEW` toast. The same frequency heard again increments the count, updates last-seen and the peak RSSI, and does not alert. A full log drops the quietest, oldest row.
 
@@ -101,11 +101,11 @@ The screen on the face is the simulator UI, drawn by the same firmware screens. 
 
 Launcher, key 8, then Unattended. OK on Start begins a receive-only rotation: an activity scan of every band, including 902-928 MHz, then Close Call, LoRa and Meshtastic presets, DSC on 156.525, NOAA and SAME when Scan WX is on, APRS on 144.390, an RDS survey, and a ham scan for repeaters. Each step stays for the dwell time, 20 s by default. A strong new carrier holds the current step. A SAME or DSC alert jumps the queue. Scan WX off skips the NOAA step.
 
-The screen goes dark unless Screen on is set. Screen on and Dim start Off. With Screen on, the backlight stays lit through the backlight timeout and the screen shows the current step, its frequency, the live RSSI, the dwell countdown, the latest hits, and the hit, new-signal, and alert counts. Dim, with Screen on, uses the low backlight. The speaker stays quiet unless Listen dark is on. A new signal after the first scan pass blinks the green LED. The watch stops at the low-battery percent, 15 by default. Duty cycle, when on, pauses between steps. A long BACK ends the watch from the dark screen and from the lit screen, and shows the summary: hit count, new signals, alerts, and the strongest frequencies with how long they were open. Any key wakes that summary. The list shows each frequency to 1 kHz, with its pack or band-plan label, and leaves out sweep band edges and hits that were open for less than a second. On the summary, BACK is labeled Exit and ends the watch if it is still running, then returns to the settings. OK is labeled Restart and asks before it starts the watch again. With Screen on, the lit watch shows `Hold BACK: Exit`. The watch never transmits.
+The screen goes dark unless Screen on is set. Screen on and Dim start Off. With Screen on, the backlight stays lit through the backlight timeout and the screen shows the current step, its frequency, the live RSSI, the dwell countdown, the latest hits, and the hit, new-signal, and alert counts. Dim, with Screen on, uses the low backlight. The speaker stays quiet unless Listen dark is on. Listen dark starts On in the personal build and Off in the public build. A saved setting keeps the value already stored. With Listen dark on, real hits play: ham, marine, air, and the other bands the watch scans. FM broadcast and the RDS survey stay quiet either way. A new signal after the first scan pass blinks the green LED. The watch stops at the low-battery percent, 15 by default. Duty cycle, when on, pauses between steps. A long BACK ends the watch from the dark screen and from the lit screen, and shows the summary: hit count, new signals, alerts, and the strongest frequencies with how long they were open. Any key wakes that summary. The list shows each frequency to 1 kHz, with its pack or band-plan label, its hit count, and its total open time, and leaves out sweep band edges and hits that were open for less than a second. Left or Right sorts that list by count or by time. Digit 3 on the summary, or a long Digit 3 on the hit list, zeros the running counts and keeps the frequencies. On the summary, BACK is labeled Exit and ends the watch if it is still running, then returns to the settings. OK is labeled Restart and asks before it starts the watch again. With Screen on, the lit watch shows `Hold BACK: Exit`. The watch never transmits.
 
 The personal build starts the watch after power-up. The screen counts down 3 seconds, and any key cancels into normal mode. The public build leaves that off. Hold EXIT at power-on for safe boot, and the countdown does not start. On a bring-up image the summary says the log is not saved.
 
-The link `ui` line `unattended on= step= hits= fresh= alerts=` is the watch state.
+The link `ui` line `unattended on= step= hits= fresh= alerts=` is the watch state. The `counts` line lists each logged frequency with its hit count and open seconds.
 
 ### Boot screen
 
@@ -147,9 +147,9 @@ MENU 0 4 9 6. Labels are off until a pack is chosen. The packs are best-effort p
 
 MENU 0 4 9 7. Key 5 cycles the GPS page, the map, the satellites, and the raw NMEA view.
 
-The GPS page shows no fix, 2D, or 3D, satellites in view and used, HDOP, latitude, longitude, altitude, speed, course, UTC, and time to first fix. With a fix it also shows distance and bearing to the nearest label-pack center and names that pack. OK selects the pack. The map is north-up, with a grid, a scale bar, the current position, and a short trail of recent fixes. If the fix is within about 40 km of a pack center, a coarse outline for that area is drawn. The outline has no street names. The only local place text is Bradley, CA.
+The GPS page shows no fix, 2D, or 3D, satellites in view and used, HDOP, latitude, longitude, altitude, speed, course, UTC, and time to first fix. In view is the GSV total across constellations, and it is never shown below the satellites used in the fix. Altitude is the GGA metres above mean sea level. The geoid separation is not applied again. With a fix it also shows distance and bearing to the nearest label-pack center and names that pack. OK selects the pack. The map is north-up, with a north mark, a heading arrow from the course, Left and Right zoom, a scale label, latitude and longitude, the nearest pack, a trail of about the last 3 km, and squares for GPS-stamped scan and Close Call hits. If the fix is within about 40 km of a pack center, a coarse outline for that area is drawn. The outline has no street names. The only local place text is Bradley, CA.
 
-The satellite page draws an SNR bar for each satellite in view and marks the ones used in the fix. The NMEA page shows the last sentences as the module sent them.
+The satellite page draws an SNR bar for each satellite in view and marks the ones used in the fix. The NMEA page wraps each stored sentence in full.
 
 GPS logging is on by default. Key 6 on the GPS page turns it off or on. Key 4 turns auto-pick of the nearest pack on or off. Auto-pick only changes the pack when the fix is within 80 km of a pack center.
 
@@ -207,7 +207,7 @@ Slots, channels, repeater offsets, tones, the existing scan and band scope, APRS
 
 v7 was flashed on the radio and mostly passed. v8 was checked on the radio. v9 still needs the radio checks in `TESTING.md`.
 
-Unattended settings add Screen on, default Off, and Dim under it. Screen on keeps the rotation on the lit screen. A tap opens the summary. BACK on the summary is Exit. OK asks before it restarts the watch. Hold BACK ends the watch from the dark screen and from the lit screen.
+Unattended settings add Screen on, default Off, and Dim under it. Screen on keeps the rotation on the lit screen. A tap opens the summary. BACK on the summary is Exit. OK asks before it restarts the watch. Hold BACK ends the watch from the dark screen and from the lit screen. The summary and the hit list show each frequency's hit count and open time. Left or Right sorts the summary. Digit 3 resets the running counts.
 
 The Morse trainer shows four different letters. BACK from a MENU 0 4 9 tool returns to the Activity menu. On the RDS survey, OK starts the survey until UP or DOWN selects a station. Link `ui` samples stack free on the first UI pass, so a reading of 0 right after boot was the old 10-second sample, not an empty stack.
 
@@ -215,7 +215,7 @@ The Morse trainer shows four different letters. BACK from a MENU 0 4 9 tool retu
 
 v8 added the launcher, Spectrum, the Stack home layout, and the TX-image tools.
 
-Short BACK on home opens the launcher. Spectrum sweeps the active slot's receiver, 60 bins at a time. Left and Right move the marker. OK tunes the marker and goes home. UP opens the control strip: Left and Right pick band, step, threshold, or squelch, and UP or DOWN changes that field. Span is the step times 60. Key 1 toggles peak hold. Key 5 toggles the waterfall. The sweep time-shares the active slot. It does not use the second BK4829. The bring-up image shows `TX image only` on Spectrum, Stack, Geiger, Sat passes, APRS radar, CW reader, and Morse trainer.
+Short BACK on home opens the launcher. Spectrum sweeps the active slot's receiver, 60 bins at a time. Left and Right move the marker. OK tunes the marker and goes home. UP opens the control strip: Left and Right pick band, step, threshold, or squelch, and UP or DOWN changes that field. Span is the step times 60. Key 1 toggles peak hold. Key 5 toggles the waterfall. The sweep time-shares the active slot. It does not use the second BK4829.
 
 MENU 0 7 2 adds a fourth home layout, Stack: the active channel, a mini spectrum, and the band-scope strip. Home keys stay the same. Band scope itself keeps Ferrite's keys. UP and DOWN still change the scope scale.
 
@@ -229,7 +229,9 @@ Not in this build: shortwave schedule, tropo watch, and same-radio fingerprints.
 
 ## Soft keys on Lookout screens
 
-The three keys directly under the screen, left to right, are MENU (the top-left key, also OK), UP, and BACK. This is the RT-950 Pro map in Ferrite: matrix row with MENU, A/B/C, BACK, and V/M, and UP on the row under the digits. On Lookout screens the bottom row shows the action for those three keys, left, center, and right. Number keys stay as shortcuts and are listed below. Outside Lookout, UP and DOWN still tune the way Ferrite does.
+The three keys directly under the screen, left to right, are MENU (the top-left key, also OK), UP, and BACK. This is the RT-950 Pro map in Ferrite: matrix row with MENU, A/B/C, BACK, and V/M, and UP on the row under the digits. Every screen, including Ferrite scan, the main menu, and the setting pickers, puts OK or MENU over the left key, UP or the move arrows over the center key, and BACK over the right key. Side keys, digits, and other hints sit on the line above those three slots. Number keys stay as shortcuts. Outside Lookout, UP and DOWN still tune the way Ferrite does.
+
+A setting picker shows a short line under the list for the highlighted choice. Battery Save names the wake and sleep times of that level, and a standing note: a key or a signal turns the receiver fully on for 10 s, then 300/300 ms for 30 min. Scans, decoders, and TX stay on.
 
 | Screen | Top-left | UP | BACK |
 | --- | --- | --- | --- |
@@ -340,7 +342,7 @@ Console is Ferrite's tool. Using it to back up and to install an unofficial imag
 
 ### 2. Flash Lookout
 
-Flash the bring-up file first. The public files are `lookout-bringup-v9.ffw` and `lookout-tx-v9.ffw`. SHA-256 values are listed with those files. The bring-up image writes no SPI flash and has no transmit code. The bring-up `.ffw` contains the MCU image only, so Console does not try to write SPI parts that this image cannot accept. Both MCU images stay under the radio's 948 KB limit.
+Flash the bring-up file first. The v9 files are the bring-up image and the TX image. SHA-256 values are listed with those files. The bring-up image writes no SPI flash and has no transmit code. The bring-up `.ffw` contains the MCU image only, so Console does not try to write SPI parts that this image cannot accept. Both MCU images stay under the radio's 948 KB limit.
 
 The TX file is an unsigned local build. Keep `flash.py` beside `btf.py`, `ffw.py`, `ferrite_link.py`, and `linkz.py`.
 

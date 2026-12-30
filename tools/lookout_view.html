@@ -24,7 +24,7 @@
 <canvas id="map" width="640" height="360"></canvas>
 <p id="mapnote">Hits with a GPS stamp are plotted below. The plot is a local sketch, not a street map.</p>
 <table>
-  <thead><tr><th>MHz</th><th>Hits</th><th>Peak dBm</th><th>Tone</th><th>DTMF</th></tr></thead>
+  <thead><tr><th>MHz</th><th>Hits</th><th>Open</th><th>Peak dBm</th><th>Tone</th><th>DTMF</th></tr></thead>
   <tbody id="busy"></tbody>
 </table>
 <script>
@@ -45,7 +45,7 @@ file.addEventListener("change", async () => {
   [...hits].sort((a, b) => b.count - a.count).slice(0, 20).forEach(h => {
     const tr = document.createElement("tr");
     if (h.fresh) tr.className = "new";
-    tr.innerHTML = "<td>" + Number(h.mhz).toFixed(4) + "</td><td>" + h.count + "</td><td>" + h.peak_dbm + "</td><td>" + (h.tone || "") + "</td><td>" + (h.dtmf || "") + "</td>";
+    tr.innerHTML = "<td>" + Number(h.mhz).toFixed(4) + "</td><td>" + h.count + "</td><td>" + (h.open_s || 0) + "s</td><td>" + h.peak_dbm + "</td><td>" + (h.tone || "") + "</td><td>" + (h.dtmf || "") + "</td>";
     body.appendChild(tr);
   });
 });

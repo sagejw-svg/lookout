@@ -48,6 +48,9 @@ pub enum RadioCmd {
     LowPower(bool),
     /// Broadcast receiver: FM in 10 kHz units, AM in kHz.
     Broadcast(BroadcastCmd),
+    /// Keep the SI4732 hard-muted while it stays tuned. The unattended RDS survey uses this so a dark
+    /// watch can read RDS without opening the speaker. False lets broadcast audio play again.
+    SiQuiet(bool),
     /// The slot playing broadcast FM (BCR-21), none = the FM screen's own: while the SI4732 plays FM no chip
     /// listens to it (BCR-23).
     BcastSlot(Option<u8>),

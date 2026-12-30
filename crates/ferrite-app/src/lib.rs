@@ -667,6 +667,8 @@ pub struct App {
     pub(crate) sigint_hold: Option<(u8, Freq10, u8)>,
     /// Last Battery Save hold from the scanner, app ms.
     pub(crate) sigint_awake: u32,
+    /// When the activity scan started holding the current hit, app ms.
+    pub(crate) sigint_open_at: u32,
     /// The scanner has tuned the point in `SigScan::at` and is listening.
     pub(crate) sigint_tuned: bool,
     /// A held scanner page stopped the range scan. The sweep starts that segment again.
@@ -718,19 +720,24 @@ pub struct App {
     pub gps_ok: bool,
     pub gps_sats: u8,
     pub gps_used: u8,
-    /// NMEA sentences seen since power-on, and the last four lines.
+    /// NMEA sentences seen since power-on, and the last four lines. 80 holds a full sentence.
     pub gps_nmea_n: u32,
-    pub nmea: [[u8; 72]; 4],
+    pub nmea: [[u8; 80]; 4],
     pub nmea_len: [u8; 4],
     pub nmea_i: u8,
     /// Milliseconds when the GPS search started, and seconds to the first fix. 0 means not yet.
     pub gps_search_ms: u32,
     pub gps_ttff_s: u16,
-    /// Recent fixes for the map trail.
-    pub trail: [(i32, i32); 8],
+    /// Map trail as east/north metres from the current fix, oldest overwritten. 8 points about 400 m apart.
+    pub trail: [(i16, i16); 8],
     pub trail_n: u8,
     /// Next Close Call point while a normal scan is running.
     pub cc_at: u16,
+}
+
+/// Metres for a difference in 1e-7 degree units. Latitude is about 0.0111 m per unit.
+fn metres_e7(delta: i64) -> i32 {
+    (delta * 111_195 / 10_000_000) as i32
 }
 
 /// Screens remembered for BACK: menu, group, item and one more.
@@ -887,6 +894,7 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).sigint).write(ferrite_core::sigint::Log::default()); }
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_hold).write(None); }
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_awake).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).sigint_open_at).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_tuned).write(false); }
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_resume).write(false); }
         unsafe { core::ptr::addr_of_mut!((*dst).scan_skip).write([0; 16]); }
@@ -916,7 +924,7 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).gps_sats).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).gps_used).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).gps_nmea_n).write(0); }
-        unsafe { core::ptr::addr_of_mut!((*dst).nmea).write([[0; 72]; 4]); }
+        unsafe { core::ptr::addr_of_mut!((*dst).nmea).write([[0; 80]; 4]); }
         unsafe { core::ptr::addr_of_mut!((*dst).nmea_len).write([0; 4]); }
         unsafe { core::ptr::addr_of_mut!((*dst).nmea_i).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).gps_search_ms).write(0); }
@@ -1006,8 +1014,8 @@ impl App {
             return;
         }
         let i = self.nmea_i as usize % 4;
-        let n = line.len().min(72);
-        self.nmea[i] = [0; 72];
+        let n = line.len().min(80);
+        self.nmea[i] = [0; 80];
         self.nmea[i][..n].copy_from_slice(&line[..n]);
         self.nmea_len[i] = n as u8;
         self.nmea_i = self.nmea_i.wrapping_add(1);
@@ -1017,32 +1025,51 @@ impl App {
     /// Copy the store's GPS fix into the scanner snapshot, the trail, and time to first fix.
     pub fn note_gps(&mut self, store: &impl chan::ChannelStore) {
         let data = store.data();
-        self.gps_sats = data.sats();
+        // In view is the GSV total. The sky list stops at 16, which is how "used" could read higher.
         self.gps_used = 0;
-        for i in 0..self.gps_sats {
-            if data.sat(i).is_some_and(|s| s.used) {
-                self.gps_used = self.gps_used.saturating_add(1);
-            }
-        }
         let fix = data.fix().filter(|f| f.age_s != gpsdata::FIXED_AGE && !f.phone);
+        // In view is the GSV total. A constellation whose GSV has not arrived yet can leave that
+        // total below GGA's used count; in view is then at least the satellites in the fix.
+        self.gps_sats = data.sats_view().max(fix.map(|f| f.used).unwrap_or(0));
         if let Some(f) = fix {
             self.gps_ok = true;
+            // Shift the trail so each point stays put while the map stays centred on the new fix.
+            if self.trail_n > 0 {
+                // Coverage walks jump from one pole to the other. Subtract in i64 so that jump cannot overflow.
+                let east = metres_e7(f.pos.lon as i64 - self.gps_lon as i64) * 4 / 5;
+                let north = metres_e7(f.pos.lat as i64 - self.gps_lat as i64);
+                if east.unsigned_abs() > 30_000 || north.unsigned_abs() > 30_000 {
+                    self.trail_n = 0;
+                } else {
+                    let n = self.trail_n.min(8) as usize;
+                    for p in &mut self.trail[..n] {
+                        p.0 = p.0.saturating_sub(east as i16);
+                        p.1 = p.1.saturating_sub(north as i16);
+                    }
+                }
+            }
             self.gps_lat = f.pos.lat;
             self.gps_lon = f.pos.lon;
-            self.gps_used = f.used.max(self.gps_used);
+            self.gps_used = f.used;
             if self.gps_ttff_s == 0 && self.gps_search_ms != 0 {
                 let s = self.now.wrapping_sub(self.gps_search_ms) / 1000;
                 self.gps_ttff_s = s.min(u16::MAX as u32) as u16;
             }
-            let last = if self.trail_n == 0 {
-                None
+            // Keep a point about every 400 m, so 8 points cover about 3 km.
+            let moved = if self.trail_n == 0 {
+                true
             } else {
-                Some(self.trail[(self.trail_n as usize - 1) % 8])
+                let (east, north) = self.trail[(self.trail_n as usize - 1) % 8];
+                let d = (east as i32) * (east as i32) + (north as i32) * (north as i32);
+                d >= 400 * 400
             };
-            if last != Some((f.pos.lat, f.pos.lon)) {
+            if moved {
                 let i = self.trail_n as usize % 8;
-                self.trail[i] = (f.pos.lat, f.pos.lon);
-                self.trail_n = self.trail_n.saturating_add(1);
+                self.trail[i] = (0, 0);
+                self.trail_n = self.trail_n.wrapping_add(1);
+                if self.trail_n == 0 {
+                    self.trail_n = 8;
+                }
             }
             if self.prefs.auto_pack || ferrite_core::spots::book().mode == ferrite_core::spots::MODE_AUTO {
                 let pack = ferrite_core::spots::auto_pack(f.pos.lat, f.pos.lon);

@@ -890,7 +890,7 @@ fn owner_card_clips_and_yields_to_a_failure() {
     // (a column narrower than "IF FOUND, PLEASE CONTACT", Ferrite XL's: that on two lines, the contact lines 19 px
     // apart from 172)
     let two = ferrite_ui::fonts::BODY_ADV * 24 > ferrite_ui::panel::W - 24;
-    let (e1, e2, gap) = if two { ((174, 195), (195, 215), (216, 256)) } else { ((160, 177), (177, 194), (194, 262)) };
+    let (e1, e2, gap) = if two { ((174, 195), (195, 215), (216, ferrite_ui::widgets::HINT_Y - 35)) } else { ((160, 177), (177, 194), (194, ferrite_ui::widgets::HINT_Y - 35)) };
     assert_eq!(count_px(&fb, gap.0, gap.1, |c| c != BG), 0, "nothing between the e-mail and the bottom line");
     // Both e-mail lines carry M's, and together all 40 of them: each M inks the same pixels.
     let m = |y0, y1| count_px(&fb, y0, y1, |c| c != BG);

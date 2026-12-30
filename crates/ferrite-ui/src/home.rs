@@ -6,7 +6,6 @@ use crate::assets::*;
 use crate::fonts::*;
 use crate::gfx::{Align, Gfx, BG, BLUE, GREEN, LINE, SUB, TEXT};
 use crate::panel::{Panel, H, W};
-use crate::widgets::HINT_Y;
 use crate::text::Buf;
 use crate::v;
 use ferrite_core::freq;
@@ -24,9 +23,9 @@ pub fn draw(lcd: &mut impl Panel, live: &Live) {
     lcd.text4(8, 15, b"Ferrite", &BODY_B, SUB, BG);
     lcd.fill(0, 20, W, 1, LINE);
     // Hint bar
-    lcd.fill(0, HINT_Y, W, 1, LINE);
-    let x = lcd.text4(8, HINT_Y + 14, b"Menu", &BODY_B, TEXT, BG);
-    lcd.text4(8 + x + 4, HINT_Y + 14, b"settings", &BODY, SUB, BG);
+    lcd.fill(0, crate::widgets::HINT_BAR_Y, W, 1, LINE);
+    let x = lcd.text4(8, crate::widgets::HINT_BAR_Y + 14, b"Menu", &BODY_B, TEXT, BG);
+    lcd.text4(8 + x + 4, crate::widgets::HINT_BAR_Y + 14, b"settings", &BODY, SUB, BG);
     update(lcd, live);
 }
 

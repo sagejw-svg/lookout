@@ -39,7 +39,7 @@ pub(super) fn render(this: Zones, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
         }
         let mut p = Buf::<16>::new();
         let _ = uwrite!(p, "MENU 0 2 3");
-        app.help_txt(lcd, 300 - 38, 34, ROWS[row as usize].1, p.as_bytes());
+        app.help_txt(lcd, w::HINT_Y - 34, 34, ROWS[row as usize].1, p.as_bytes());
         return;
     }
     let near = nearby(app, store);

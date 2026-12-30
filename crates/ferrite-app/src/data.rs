@@ -841,6 +841,10 @@ pub trait Data {
     fn sats(&self) -> u8 {
         0
     }
+    /// Satellites in view from the GSV totals, summed across constellations. The sky list itself stops at 16.
+    fn sats_view(&self) -> u8 {
+        self.sats()
+    }
     fn sat(&self, _i: u8) -> Option<Sat> {
         None
     }

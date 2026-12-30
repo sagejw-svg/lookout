@@ -35,7 +35,7 @@ const METER_X: i32 = if w::SHORT { X + W - (BLOCKS * BLOCK.2 - 4) } else { X };
 const SUB_TEXT: (i32, i32) = if w::SHORT { (METER_X - 8 - X, SUB.1) } else { (W, METER_Y - 4) };
 
 /// PWR-24.8: the last-heard line's baseline, between the meter and the bottom band.
-const HEARD_BASE: i32 = if w::SHORT { 198 } else { 284 };
+const HEARD_BASE: i32 = w::HINT_Y - 6;
 
 /// The leaving box: over the frequency and the settings line, inside their boxes (redrawn when it goes), the
 /// whole inside's width so no digit shows past it. Its lines' tops (the bar's under them).
@@ -204,31 +204,25 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
     // The bottom band: home's own hints in black on amber, PTT Talk in the middle (Alex, Oct 21, 2026: the one VFO
     // is for talking; OK still opens the quick menu), a hint-bar toast covering it while it shows.
     let home = app.screen.hints(app);
-    let hints = match home.as_slice() {
-        [first, _, last] => HintList::new(&[*first, ("PTT", "Talk"), *last]),
-        _ => home,
-    };
+    let mut pairs = [("", ""); 4];
+    let mut n = 0usize;
+    for &p in home.as_slice() {
+        if n < 3 {
+            pairs[n] = p;
+            n += 1;
+        }
+    }
+    pairs[n] = ("PTT", "Talk");
+    n += 1;
+    let hints = &pairs[..n];
     let toast = app.toast_shown();
-    let line = app.dirty(R_LINE, Mix::new().all(hints.as_slice()).h(&toast).get());
+    let line = app.dirty(R_LINE, Mix::new().all(hints).h(&toast).get());
     if line {
-        // a toast covers the hint bar's rows only: the band's top rows stay amber above it
+        // a toast covers the footer: the band's top rows stay amber above it
         lcd.fill(0, BOTTOM_Y, panel::W, if toast { w::HINT_Y } else { panel::H } - BOTTOM_Y, LP_AMBER);
     }
-    if LARGE && line && !toast {
-        band_large(lcd, hints.as_slice(), (LP_BLACK, LP_BLACK, LP_AMBER));
-    } else if line && !toast {
-        let items = hints.as_slice();
-        let n = items.len();
-        let colours = (LP_BLACK, LP_BLACK, LP_AMBER);
-        for (i, (k, l)) in items.iter().enumerate() {
-            let width = w::key_label_in(lcd, 0, 0, k, l, colours, false);
-            let x = match i {
-                0 => 8,
-                _ if i == n - 1 => panel::W - 8 - width,
-                _ => (panel::W - width) / 2,
-            };
-            w::key_label_in(lcd, x, panel::H - 8, k, l, colours, true);
-        }
+    if line && !toast {
+        w::hint_bar_in(lcd, hints, LP_AMBER, LP_BLACK, LP_BLACK);
     }
     // Leaving: the box over the frequency, its bar filling over the second; when it goes, what was under it again.
     match app.lpm_leave_progress() {
@@ -259,21 +253,3 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
 /// The bottom band's hints in the 16 px text: where the three don't fit, the first pair keeps its key alone, and
 /// where they still don't, the last pair too (its arrows say what they do). A middle pair sits between its neighbours.
 #[inline(never)]
-fn band_large(lcd: &mut impl Panel, items: &[(&str, &str)], colours: (u16, u16, u16)) {
-    let n = items.len();
-    // how many labels go: none, the first pair's, the last pair's too
-    let label = |i: usize, cut: usize| if (cut > 0 && i == 0) || (cut > 1 && i == n - 1) { "" } else { items[i].1 };
-    let total = |lcd: &mut _, cut: usize| (0..n).map(|i| w::key_label_in(lcd, 0, 0, items[i].0, label(i, cut), colours, false) + 16).sum::<i32>();
-    let cut = (0..2).find(|&cut| total(lcd, cut) <= panel::W - 16).unwrap_or(2);
-    let last = panel::W - 8 - if n > 0 { w::key_label_in(lcd, 0, 0, items[n - 1].0, label(n - 1, cut), colours, false) } else { 0 };
-    let mut end = 8;
-    for (i, &(k, _)) in items.iter().enumerate() {
-        let l = label(i, cut);
-        let x = match i {
-            0 => 8,
-            _ if i == n - 1 => last,
-            _ => end + (last - end - w::key_label_in(lcd, 0, 0, k, l, colours, false)) / 2,
-        };
-        end = x + w::key_label_in(lcd, x, panel::H - 8, k, l, colours, true);
-    }
-}

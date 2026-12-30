@@ -374,9 +374,9 @@ fn battery_page_moves_set_the_level() {
     t.tap(Key::Up);
     assert_eq!(t.app.bsave, (b0 + 3) % 4);
     t.reads("\"chosen\" sel");
-    t.shows(if t.app.bsave == 0 { "hears everything" } else { "a signal can be heard up to" });
+    t.shows(if t.app.bsave == 0 { "always on" } else { "Wakes" });
     t.tap(Key::Down);
-    t.shows(if t.app.bsave == 0 { "hears everything" } else { "a signal can be heard up to" });
+    t.shows(if t.app.bsave == 0 { "always on" } else { "Wakes" });
 }
 
 /// SETUP-9, SETUP-10: the summary says no callsign and what that means, the region, the clock from GPS, and

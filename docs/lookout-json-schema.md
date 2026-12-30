@@ -4,7 +4,7 @@
 
 The writer is read-only toward the radio. It reads the activity log and the event ring. It does not write flash or config, and it does not key the transmitter.
 
-Default drop path: `/var/lib/lookout/radtel_events.json`. The write goes to a temp file in that same directory, then a rename.
+Default drop path: `/var/lib/piconsole/cache/radtel_events.json`. The write goes to a temp file in that same directory, then a rename.
 
 A sample with placeholder coordinates is `tools/fixtures/radtel_events.sample.json`. Those coordinates are `0.0`, `0.0`. They are not a real position.
 
@@ -32,11 +32,13 @@ A sample with placeholder coordinates is `tools/fixtures/radtel_events.sample.js
 | `first_seen` | string or null | ISO-8601 with offset when the radio clock minute is known. The date is the sync date. Null when the radio has no clock. |
 | `last_seen` | string or null | Same rule as `first_seen`, for the latest hearing. |
 | `count` | integer | Times this log frequency was heard. Ring events use 1. |
+| `open_s` | integer | Seconds this log frequency has been open, summed across sessions. Ring events use 0. |
 | `rssi_hist` | array of integers | Up to 8 RSSI samples, oldest first. Empty samples are omitted. |
 | `lat` | number or null | Latitude in degrees. Null without a GPS stamp. |
 | `lon` | number or null | Longitude in degrees. Null without a GPS stamp. |
 | `gps_time` | string or null | `last_seen` when the event has a GPS stamp. Null otherwise. The log does not store a separate fix time. |
 | `tags` | array of strings | Zero or more of `CLOSE_CALL`, `SAME`, `APRS`, `CW_ID`, `RDS`, `HD`, `DSC`, `TRI`. A 900 MHz burst is kept with `extra.kind` 12 and no tag. |
+| `location` | string | Active location name when the hit was logged. Omitted when no location was selected. |
 | `extra` | object | Optional. Present when the writer has fields that are not in the table above. |
 
 ## `extra`
@@ -93,7 +95,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now lookout-sync.path
 ```
 
-The drop directory must be writable by the console user. If `/var/lib/lookout` is not, pass `--out` to a path that is.
+The drop directory must be writable by the console user. If `/var/lib/piconsole/cache` is not, pass `--out` to a path that is.
 
 If the user cannot open the serial device, the one-time root command is:
 

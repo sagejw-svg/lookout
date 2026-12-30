@@ -4,6 +4,7 @@ use crate::screens::samecodes::*;
 use crate::settings::SAME_CODES;
 use crate::App;
 use ferrite_ui::panel::Panel;
+use ferrite_ui::widgets as w;
 use ferrite_ui::text::{Buf, Zero};
 use ufmt::uwrite;
 
@@ -44,5 +45,5 @@ pub(super) fn render(this: SameCodes, app: &mut App, lcd: &mut impl Panel) {
     } else {
         txt!("A warning shows when one of its areas is here.")
     };
-    app.help_txt(lcd, 300 - 38, 34, help, b"MENU 0 4 5 2");
+    app.help_txt(lcd, w::HINT_Y - 34, 34, help, b"MENU 0 4 5 2");
 }

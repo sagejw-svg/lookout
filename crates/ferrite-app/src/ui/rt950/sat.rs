@@ -15,7 +15,7 @@ use ferrite_ui::text::Buf;
 use ferrite_ui::widgets as w;
 use ufmt::uwrite;
 
-pub(super) const ROWS: usize = 11;
+pub(super) const ROWS: usize = 10;
 const ROW_Y: i32 = 58;
 const ROW_H: i32 = 22;
 
@@ -141,7 +141,7 @@ pub(super) fn list(app: &mut App, lcd: &mut impl Panel, s: SatScr) {
     if let Some((a, b)) = msg {
         if app.dirty(15, Mix::new().b(a).b(b).get()) {
             app.forget(2, 12);
-            lcd.fill(0, 40, 240, 260, BG);
+            lcd.fill(0, 40, 240, w::HINT_Y - 40, BG);
             app.empty(lcd, a, b);
         }
         return;
@@ -212,7 +212,7 @@ pub(super) fn list(app: &mut App, lcd: &mut impl Panel, s: SatScr) {
             w::field(lcd, mx, rw - 2 - mx, y, y + ROW_H - 1, b, m.as_bytes(), &w::st(&UI_12B, fg, bg, al));
         });
     }
-    app.scroll_cue(lcd, (2, ROWS), ROW_Y, ROWS as i32 * ROW_H, n > ROWS, top as u32, ROWS as u32, n as u32);
+    app.scroll_cue(lcd, (2, ROWS), ROW_Y, (ROWS as i32 * ROW_H).min(w::HINT_Y - ROW_Y), n > ROWS, top as u32, ROWS as u32, n as u32);
 }
 
 // ---- the alarm picker (SAT-12) ----
@@ -403,7 +403,7 @@ pub(super) fn pass_page(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &L
                 lcd.text4(8, 232, info.as_bytes(), &UI_12B, GREEN, BG);
             });
         }
-        return timeline(app, lcd, &p, now, 244);
+        return timeline(app, lcd, &p, now, 236);
     }
     info.set(crate::sat::tp_label(&sat, &pr).as_bytes()); // SAT-14.1: "SSTV" for one carrying SSTV
     if t.arm != 0 && !up {
@@ -435,7 +435,7 @@ pub(super) fn pass_page(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &L
             w::field(lcd, x + 6, 226 - x, 219, 237, 232, a.as_bytes(), &w::st(&UI_12, [DIM, AMBER, RED][lvl as usize % 3], BG, Align::Right));
         });
     }
-    timeline(app, lcd, &p, now, 244);
+    timeline(app, lcd, &p, now, 236);
 }
 
 fn lcd_rule(app: &mut App, lcd: &mut impl Panel, y: i32) {
@@ -471,7 +471,7 @@ fn timeline(app: &mut App, lcd: &mut impl Panel, p: &Pass, now: u32, y: i32) {
         return;
     }
     let c = if up { GREEN } else { AMBER };
-    ferrite_ui::canvas::banded(lcd, 0, y, 240, 54, BG, |lcd| {
+    ferrite_ui::canvas::banded(lcd, 0, y, 240, w::HINT_Y - y, BG, |lcd| {
         let (x0, wd) = (12, 216);
         let _bar = w::overlap_ok(); // the marks on the bar
         lcd.fill_r(x0, y + 7, wd, 3, 1, LINE);
@@ -483,7 +483,7 @@ fn timeline(app: &mut App, lcd: &mut impl Panel, p: &Pass, now: u32, y: i32) {
         lcd.text4(8, y + 30, a.as_bytes(), &UI_12, SUB, BG);
         w::field(lcd, 70, 100, y + 18, y + 34, y + 30, mid.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
         w::field(lcd, 170, 62, y + 18, y + 34, y + 30, z.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Right) });
-        lcd.text4(8, y + 48, nl.as_bytes(), &UI_12, c, BG);
+        lcd.text4(8, (y + 48).min(w::HINT_Y - 5), nl.as_bytes(), &UI_12, c, BG);
     });
 }
 
@@ -571,7 +571,7 @@ fn keyed_page(app: &mut App, lcd: &mut impl Panel, p: &Pass, sat: &ferrite_core:
     b.set("Doppler on \u{b7} timeout ".as_bytes());
     mmss_after(&mut b, to);
     if app.dirty(10, Mix::new().b(b.as_bytes()).get()) {
-        w::field(lcd, 8, 224, 278, 296, 291, b.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+        w::field(lcd, 8, 224, w::HINT_Y - 18, w::HINT_Y, w::HINT_Y - 5, b.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
     }
 }
 
@@ -691,11 +691,11 @@ pub(super) fn point(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveA
         mmss_after(&mut r, p.aos - now);
     }
     if app.dirty(4, Mix::new().b(f.as_bytes()).b(r.as_bytes()).get()) {
-        ferrite_ui::canvas::banded(lcd, 0, 266, 240, 32, BG, |lcd| {
-            lcd.fill(0, 266, 240, 2, LINE);
-            arrow(lcd, 14, 276, false, GREEN);
-            lcd.text4(30, 289, f.as_bytes(), &UI_15B, TEXT, BG);
-            w::field(lcd, 128, 100, 272, 296, 289, r.as_bytes(), &w::st(&UI_15B, if p.up(now) { GREEN } else { AMBER }, BG, Align::Right));
+        ferrite_ui::canvas::banded(lcd, 0, w::HINT_Y - 24, 240, 24, BG, |lcd| {
+            lcd.fill(0, w::HINT_Y - 24, 240, 2, LINE);
+            arrow(lcd, 14, w::HINT_Y - 16, false, GREEN);
+            lcd.text4(30, w::HINT_Y - 6, f.as_bytes(), &UI_15B, TEXT, BG);
+            w::field(lcd, 128, 100, w::HINT_Y - 22, w::HINT_Y, w::HINT_Y - 6, r.as_bytes(), &w::st(&UI_15B, if p.up(now) { GREEN } else { AMBER }, BG, Align::Right));
         });
     }
 }

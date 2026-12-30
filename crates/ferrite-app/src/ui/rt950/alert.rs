@@ -16,11 +16,11 @@ pub(super) fn render(this: Alert, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
     let on = this.silenced || (app.now / FLASH_MS).is_multiple_of(2);
     if app.dirty(R_FRAME, Mix::new().h(&on).get()) {
         let c = if on { RED } else { ALERT_BG };
-        lcd.frame_r(4, 24, 232, 272, 3, c);
-        lcd.frame_r(5, 25, 230, 270, 2, c);
+        lcd.frame_r(4, 24, 232, 256, 3, c);
+        lcd.frame_r(5, 25, 230, 254, 2, c);
     }
     if app.dirty(R_TOP, Mix::new().h(&a.kind).h(&a.event).h(&a.areas).get()) {
-        lcd.fill_r(6, 26, 228, 268, 2, ALERT_BG);
+        lcd.fill_r(6, 26, 228, 252, 2, ALERT_BG);
         w::warn_icon(lcd, 16, 34, RED, ALERT_BG);
         lcd.text4(34, 45, KINDS[a.kind as usize % 3].as_bytes(), &UI_12B, RED, ALERT_BG);
         let ev: &[u8] = if a.event.is_empty() { b"Alert" } else { a.event.as_bytes() };
@@ -54,7 +54,7 @@ pub(super) fn render(this: Alert, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
     }
     if app.dirty(R_HELP, Mix::new().h(&this.silenced).get()) {
         let (c, t): (u16, &[u8]) = if this.silenced { (SUB, "Tone off \u{b7} in the event log".as_bytes()) } else { (ferrite_ui::theme::ALERT_TONE, b"Tone sounding") };
-        w::bell(lcd, 16, 272, c, ALERT_BG, this.silenced);
-        w::field(lcd, 32, 196, 268, 286, 282, t, &w::st(&UI_12, c, ALERT_BG, Align::Left));
+        w::bell(lcd, 16, 256, c, ALERT_BG, this.silenced);
+        w::field(lcd, 32, 196, 252, 270, 266, t, &w::st(&UI_12, c, ALERT_BG, Align::Left));
     }
 }

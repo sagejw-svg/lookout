@@ -8,22 +8,34 @@
 //!   once the Radio task says it's keyed, the picture goes to the DSP task ([`SSTV_TX`]), and when it's out
 //!   ([`SSTV_DONE`]) the slot unkeys. BACK stops it ([`SSTV_STOP`]).
 
-use super::dsp::{SSTV_DONE, SSTV_EV, SSTV_FRAME, SSTV_STOP, SSTV_TX};
+#[cfg(not(feature = "bench"))]
+use super::dsp::{SSTV_DONE, SSTV_FRAME, SSTV_STOP, SSTV_TX};
+#[cfg(not(feature = "bench"))]
+use super::dsp::SSTV_EV;
+#[cfg(not(feature = "bench"))]
 use crate::chan::DSP;
 use crate::store::Store;
+#[cfg(not(feature = "bench"))]
 use core::sync::atomic::Ordering::Relaxed;
+#[cfg(not(feature = "bench"))]
 use ferrite_app::screens::{transmit, Screen};
 use ferrite_app::App;
-use ferrite_core::msg::{DspCmd, LiveAll};
+#[cfg(not(feature = "bench"))]
+use ferrite_core::msg::DspCmd;
+use ferrite_core::msg::LiveAll;
 
 /// How long a key-up may take before it counts as refused.
+#[cfg(not(feature = "bench"))]
 const KEY_WAIT_MS: u32 = 3_000;
 /// The longest picture (Martin M1, 115 s) and some: a DSP task that never answers unkeys anyway.
+#[cfg(not(feature = "bench"))]
 const PLAY_WAIT_MS: u32 = 140_000;
 /// SSTV-5: how long a send waits for the store's queued work (a slot's erase as the screen opens, about 2 s) before
 /// keying, so the picture's rows can be read as it goes; after this it goes anyway.
+#[cfg(not(feature = "bench"))]
 const STORE_WAIT_MS: u32 = 5_000;
 
+#[cfg(not(feature = "bench"))]
 enum Tx {
     Idle,
     Keying { at_ms: u32, send: ferrite_core::sstv::Send, slot: u8, refusals: u8 },
@@ -32,26 +44,52 @@ enum Tx {
 
 pub struct Sstv {
     /// What the DSP task was last told (None: not yet).
+    #[cfg(not(feature = "bench"))]
     on: Option<bool>,
+    #[cfg(not(feature = "bench"))]
     tx: Tx,
     /// When a send started waiting for the store (SSTV-5), if it is.
+    #[cfg(not(feature = "bench"))]
     wait_ms: Option<u32>,
 }
 
 impl Sstv {
     pub const fn new() -> Self {
-        Sstv { on: None, tx: Tx::Idle, wait_ms: None }
+        Sstv {
+            #[cfg(not(feature = "bench"))]
+            on: None,
+            #[cfg(not(feature = "bench"))]
+            tx: Tx::Idle,
+            #[cfg(not(feature = "bench"))]
+            wait_ms: None,
+        }
     }
 
     /// Whether the next turn has anything to do (the screen open, a picture going out, news waiting).
     pub fn due(&self, app: &App) -> bool {
+        // Bring-up leaves the SSTV decoder out, so the task has nothing to poll.
+        #[cfg(feature = "bench")]
+        {
+            let _ = (self, app);
+            false
+        }
+        #[cfg(not(feature = "bench"))]
+        {
         // SAT-14.1: a satellite's SSTV transponder starting or stopping counts too
         app.sstv.open || app.sstv.sat != (app.sat_decoder() == Some(ferrite_core::sat::Decoder::Sstv)) || app.sstv.sat || !matches!(self.tx, Tx::Idle) || app.sstv.send.is_some() || !SSTV_EV.is_empty()
+        }
     }
 
     /// One turn of the UI task's loop.
     #[inline(never)] // its buffers (an SSTV line is 640 B) in its own stack frame, not the UI task's (SAFE-8.3)
     pub fn poll(&mut self, app: &mut App, store: &Store, live: &LiveAll, now_ms: u32) {
+        // Bring-up leaves SSTV out: the bench image is over the flash limit with the decoder in.
+        #[cfg(feature = "bench")]
+        {
+            let _ = (self, app, store, live, now_ms);
+        }
+        #[cfg(not(feature = "bench"))]
+        {
         // SSTV-1: the screen gone (BACK, or something took its place) and nothing going out: the decoders back
         if app.sstv.open && !matches!(app.screen(), Screen::Sstv(_)) && matches!(self.tx, Tx::Idle) && app.sstv.send.is_none() {
             app.sstv_close(store);
@@ -127,6 +165,7 @@ impl Sstv {
                     self.tx = Tx::Idle;
                 }
             }
+        }
         }
     }
 }

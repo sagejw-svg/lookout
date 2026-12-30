@@ -196,17 +196,17 @@ pub(crate) const TOP: i32 = 50;
 
 pub(crate) const BASE_WF: i32 = 122;
 
-pub(crate) const BOX_Y: i32 = 224;
+pub(crate) const BOX_Y: i32 = 222;
 
 /// Where the marker box's level ("-90 dBm") starts: the frequency ends there.
 const BOX_LV: i32 = 160;
 
-pub(super) const INFO_Y: i32 = 272;
+pub(super) const INFO_Y: i32 = 266;
 
 pub(crate) const WF_ROW: i32 = 3;
 
 /// (On the short screen the waterfall's rows are 2 px and the parts under the graph closer, so it keeps 60 px.)
-pub(crate) const BASE: i32 = w::HINT_Y - 138;
+pub(crate) const BASE: i32 = 162;
 
 /// The scale readout says dBm (SCOPE-15).
 #[cfg(test)]

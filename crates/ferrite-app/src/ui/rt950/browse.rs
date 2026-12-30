@@ -6,6 +6,7 @@ use crate::chan::{Channel, ChannelStore};
 use crate::slot::{chan_label, shift_text, tone_text, MODES};
 use crate::App;
 use ferrite_ui::panel::Panel;
+use ferrite_ui::widgets as w;
 use ferrite_ui::text::Buf;
 use ufmt::uwrite;
 
@@ -155,7 +156,7 @@ fn picker(app: &mut App, lcd: &mut impl Panel, store: &impl ChannelStore, cur: C
             _ => txt!("Every channel on this band"),
         }
     };
-    app.help_txt(lcd, 300 - 38, 34, help, b"MENU 0 2 1");
+    app.help_txt(lcd, w::HINT_Y - 34, 34, help, b"MENU 0 2 1");
 }
 
 /// C10: the actions for one channel, or picking a zone or number for it.
@@ -195,7 +196,7 @@ fn actions(app: &mut App, lcd: &mut impl Panel, store: &impl ChannelStore, b: Br
         Mode::Move => txt!("Knob picks the zone; OK moves it", rm08 = "Knob picks the zone; Push or MENU moves it"),
         _ => txt!("Knob steps 1, left and right 10; OK sets it", rm08 = "Knob steps 1, BAND 10 up; Push or MENU sets it"),
     };
-    app.help_txt(lcd, 300 - 38, 34, help, b"");
+    app.help_txt(lcd, w::HINT_Y - 34, 34, help, b"");
 }
 
 /// The picker's rows: as many as fit above its help box; on a landscape screen, with the help beside them, as many

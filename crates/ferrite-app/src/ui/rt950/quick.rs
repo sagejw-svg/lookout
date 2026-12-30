@@ -56,7 +56,7 @@ pub(super) fn render(this: Quick, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
             selected: i as u8 == row,
             grey: app.greyed(item).is_some(),
         };
-        app.menu_row(lcd, i, 41 + 22 * i as i32, 22, &r); // ten rows: 22 px, the menus' text (decision 372)
+        app.menu_row(lcd, i, 41 + 20 * i as i32, 20, &r); // ten rows above the help and the hint bar
     }
     let item = QUICK[row as usize];
     let why = app.greyed(item);
@@ -68,7 +68,7 @@ pub(super) fn render(this: Quick, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
         Some(w) => Help::Why(w),
         None => Help::Note(Some(item.help(!sl.on_channel()))),
     };
-    app.help_note(lcd, 265, 33, help, p.as_bytes());
+    app.help_note(lcd, w::HINT_Y - 33, 33, help, p.as_bytes());
 }
 
 /// BCR-28: FM's rows for a slot in the broadcast band, in quick settings' own style.
@@ -108,13 +108,13 @@ fn render_fm(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>, ro
     };
     let mut p = Buf::<16>::new();
     let _ = uwrite!(p, "MENU {}", if i <= FM_ROWS { i + 1 } else { 0 });
-    app.help_txt(lcd, 265, 33, help, p.as_bytes());
+    app.help_txt(lcd, w::HINT_Y - 33, 33, help, p.as_bytes());
 }
 
 /// DISP-31: the slot moved into or out of the broadcast band with the screen open, so the rows' pitch changed (22 px
 /// for the ten settings, 25 px for FM's six): blank the rows' area and redraw every row, or the old layout's rows
 /// stay where the new one draws none (the monkey's seed 1001: Quick, then an FM station retunes the slot).
 fn body_relayout(app: &mut App, lcd: &mut impl Panel) {
-    lcd.fill(0, 41, 240, 265 - 41, BG);
+    lcd.fill(0, 41, 240, w::HINT_Y - 41, BG);
     app.forget(R_ROW, QUICK.len());
 }

@@ -227,7 +227,7 @@ fn ram_is_small() {
     // Lookout v5 keeps the RDS survey, drive-around readings and bearings on the App on the host: 912 bytes.
     // The radio keeps those rows in a static, so `App::new` does not build them on the UI task's stack.
     // User locations keep a place id on each of the 192 hits. The id pads each hit, 720 bytes in all.
-    // Host event ring, 32 records kept after the flash queue, so bring-up can still dump events: 1024.
+    // Host event ring, 21 records kept after the flash queue, so bring-up can still dump events.
     // The ring sits in padding the earlier limit already allowed, and Scan WX plus the band-bar jump add the rest.
     // Session skips: 16 frequencies, 64 bytes.
     // Birdie search keeps the running candidates and the bring-up save flag: 80 bytes.
@@ -967,7 +967,7 @@ fn toasts_replace_the_hint_bar_for_3_s() {
     let mut fb = FrameBuffer::new();
     t.app.notify(b"VE3KPW-9", b"On my way", false);
     t.render(&mut fb);
-    let top = ferrite_ui::widgets::HINT_Y; // 300 on the RT-950 Pro
+    let top = ferrite_ui::widgets::HINT_BAR_Y; // 300 on the RT-950 Pro
     assert_eq!(fb.at(120, top), BLUE, "toast's top line");
     t.wait(TOAST_MS + 200);
     t.render(&mut fb);

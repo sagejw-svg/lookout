@@ -67,7 +67,7 @@ struct Rows<'a> {
 }
 
 /// Where a scrolling table's rows end (the hint bar starts below).
-const TABLE_END: i32 = w::HINT_Y - 2;
+const TABLE_END: i32 = w::HINT_Y;
 
 impl App {
     /// Label + value row `i` (region R_ROW + i) from y, drawn when what it shows changed. Returns where the next

@@ -167,7 +167,7 @@ pub(crate) mod zones {
     /// (Three on the RM-08: its 16 px rows are taller.)
     pub(crate) const PV_ROWS: usize = 4;
     /// A previewed channel's row: one line, or two on a landscape screen (the name, then the place and frequency).
-    pub(crate) const PV_ROW_H: i32 = 18;
+    pub(crate) const PV_ROW_H: i32 = 17;
 }
 
 /// screens/status.rs
@@ -177,8 +177,8 @@ pub(crate) mod status {
     #[allow(unused_imports)]
     use ferrite_ui::{fonts::*, panel::{H, W}, widgets as w};
 
-    /// The status page's row height (the 16 px rows a little closer, so all of them fit).
-    pub(crate) const ROW_H: i16 = 18;
+    /// The status page's row height (the 12 px rows a little closer, so fifteen stay above the hint line).
+    pub(crate) const ROW_H: i16 = 17;
 
     /// The rows' style: the value against the right, on the label's line.
     pub(crate) const STYLE: w::KvStyle = w::KV_STATUS;
@@ -255,9 +255,9 @@ pub(crate) mod fox {
     /// The bar's row: top, bottom (the bar in its middle).
     pub(crate) const BAR: (i32, i32) = (102, 120);
     /// The history graph: its top and its base line.
-    pub(crate) const GRAPH: (i32, i32) = (128, 270);
+    pub(crate) const GRAPH: (i32, i32) = (128, 258);
     /// The row under the graph (its scale, its length): top, bottom, baseline.
-    pub(crate) const FOOT: (i32, i32, i32) = (276, 294, 289);
+    pub(crate) const FOOT: (i32, i32, i32) = (260, 282, 276);
 }
 
 /// screens/map.rs
@@ -266,26 +266,26 @@ pub(crate) mod map {
     /// The rings' middle and the outer one's radius; the map's top row and right edge (the picked one's name stays in; a
     /// pick on the outer ring, 7 px each way, stays clear of the texts and rules).
     pub(crate) const CX: i32 = 120;
-    pub(crate) const CY: i32 = 149;
-    pub(crate) const R: i32 = 97;
+    pub(crate) const CY: i32 = 140;
+    pub(crate) const R: i32 = 86;
     pub(crate) const MAP_TOP: i32 = 42;
     pub(crate) const MAP_RIGHT: i32 = 232;
     /// Rules: under the counts, over the lines about the one picked.
     pub(crate) const UPPER_RULE: (i32, i32, i32, i32) = (0, 40, 240, 1);
-    pub(crate) const LOWER_RULE: (i32, i32, i32, i32) = (0, 261, 240, 1);
+    pub(crate) const LOWER_RULE: (i32, i32, i32, i32) = (0, 249, 240, 1);
     pub(crate) use ferrite_ui::fonts::TITLE as NAME_FONT;
     /// The texts, in `screens::map`'s order (counts, channels, farther, next, name, its second line, distance,
     /// direction, age or frequency): x, width (0: not drawn), baseline, right-aligned.
     pub(crate) const TEXT_AT: [(i32, i32, i32, bool); crate::screens::map::TEXTS] = [
         (8, 224, 34, false),
         (0, 0, 0, false),
-        (150, 82, 257, true),
-        (8, 110, 257, false),
-        (8, 166, 277, false),
+        (150, 82, 244, true),
+        (8, 110, 244, false),
+        (8, 166, 263, false),
         (0, 0, 0, false),
-        (162, 70, 277, true),
-        (8, 80, 294, false),
-        (92, 140, 294, true),
+        (162, 70, 263, true),
+        (8, 80, 279, false),
+        (92, 140, 279, true),
     ];
     /// "Slot A or B?": the box's left, top and width, over the rings.
     pub(crate) const ASK_AT: (i32, i32, i32) = (8, 109, 224);

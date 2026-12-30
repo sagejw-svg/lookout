@@ -5,6 +5,7 @@ use crate::screens::Cx;
 use crate::slot::{band_of, MODES, STEPS};
 use crate::App;
 use ferrite_ui::panel::Panel;
+use ferrite_ui::widgets as w;
 use ferrite_ui::text::Buf;
 use ufmt::uwrite;
 
@@ -85,7 +86,7 @@ pub(super) fn render(this: ScanLists, app: &mut App, lcd: &mut impl Panel, cx: &
             } else {
                 ROWS[row as usize].1
             };
-            app.help_txt(lcd, 300 - 38, 34, text, b"MENU 0 1 4");
+            app.help_txt(lcd, w::HINT_Y - 34, 34, text, b"MENU 0 1 4");
         }
         Page::Skips => {
             let n = crate::chanscan::skipped_count(app, cx.store);

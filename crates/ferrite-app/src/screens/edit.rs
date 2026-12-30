@@ -118,7 +118,7 @@ pub(crate) fn other_slots(app: &mut App, lcd: &mut impl Panel, live: &ferrite_co
             t.push(st.as_bytes());
         }
         if app.dirty(R_LINE + k, Mix::new().h(&s).h(&t).get()) {
-            let y = 268 + k as i32 * 17;
+            let y = 250 + k as i32 * 16;
             w::badge(lcd, 7, y, s, false, BG);
             // DISP-31: never into the hint bar's line (y 300): the second line's box reached it, and each scan hit
             // erased it

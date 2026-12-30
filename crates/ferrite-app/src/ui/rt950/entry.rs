@@ -44,10 +44,10 @@ pub(super) fn render(this: Entry, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
         app.kv(lcd, i, 116 + 22 * i as i32, 22, &w::KV_STATUS, label, v.as_bytes(), *c, false);
     }
     if app.dirty(R_NOTE, Mix::new().h(&note).get()) {
-        para(lcd, 8, 210, 224, 2, 17, note, &UI_12, AMBER, BG);
+        para(lcd, 8, 206, 224, 2, 17, note, &UI_12, AMBER, BG);
     }
     let tip = this.tip();
     if app.dirty(R_HELP, Mix::new().h(&tip.0).get()) {
-        para(lcd, 8, 250, 224, 3, 15, crate::text::load(tip).as_bytes(), &UI_12, SUB, BG);
+        para(lcd, 8, 240, 224, 3, 14, crate::text::load(tip).as_bytes(), &UI_12, SUB, BG);
     }
 }

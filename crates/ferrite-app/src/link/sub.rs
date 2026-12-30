@@ -199,7 +199,9 @@ fn pack_hit(p: &mut [u8], h: &ferrite_core::sigint::Hit, pack: u8) -> usize {
     let n = tag.len().min(8);
     p[o..o + 8].fill(0);
     p[o..o + n].copy_from_slice(&tag[..n]);
-    o + 8
+    o += 8;
+    put_u32(p, o, h.open_s);
+    o + 4
 }
 
 fn pack_rds(p: &mut [u8], st: &ferrite_core::lookout5::Station) -> usize {
@@ -778,7 +780,7 @@ impl Session {
         let mut p = [0u8; 96];
         let n = app.sigint.len() as u16;
         let newest = app.sigint.get(0);
-        let fp = newest.map_or(0, |h| h.freq ^ (h.count as u32) << 16 ^ h.last_s);
+        let fp = newest.map_or(0, |h| h.freq ^ (h.count as u32) << 16 ^ h.last_s ^ h.open_s);
         if n != self.sub.lookout_n || (newest.is_some() && fp != self.sub.lookout_hit) {
             if let Some(h) = newest {
                 let len = pack_hit(&mut p, &h, app.prefs.pack);

@@ -656,7 +656,7 @@ fn draw_more(lcd: &mut impl Panel, s: SigScan) {
 
 #[cfg(not(feature = "bench"))]
 fn draw_spectrum(app: &App, lcd: &mut impl Panel, s: SigScan) {
-    lcd.fill(0, 20, W, 280, BG);
+    lcd.fill(0, 20, W, w::HINT_Y - 21, BG);
     title(lcd, b"Spectrum");
     let step = app.v8.step_hz10();
     let span = step * BINS as u32;
@@ -708,7 +708,7 @@ fn draw_spectrum(app: &App, lcd: &mut impl Panel, s: SigScan) {
             }
         }
     }
-    line(lcd, 282, b"1 Pk  3 Step  5 WF  OK tune");
+    line(lcd, w::HINT_Y - 18, b"1 Pk  3 Step  5 WF  OK tune");
 }
 
 #[cfg(not(feature = "bench"))]
@@ -757,7 +757,7 @@ fn draw_sats(app: &App, lcd: &mut impl Panel, s: SigScan) {
 
 #[cfg(not(feature = "bench"))]
 fn draw_radar(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelStore>) {
-    lcd.fill(0, 20, W, 280, BG);
+    lcd.fill(0, 20, W, w::HINT_Y - 21, BG);
     title(lcd, b"APRS radar");
     let n = cx.store.data().stations();
     let mut h = Buf::<28>::new();

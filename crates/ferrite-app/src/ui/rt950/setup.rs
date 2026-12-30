@@ -88,7 +88,7 @@ pub(super) fn render(this: Setup, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
                     w::field(lcd, 10, 120, 249, 267, 262, b"Extend TX", &w::st(&UI_12, if sel { BLUE } else { TEXT }, bg, Align::Left));
                     w::field(lcd, 130, 100, 249, 267, 262, ON_OFF[ext as usize].as_bytes(), &w::st(&UI_12, SUB, bg, Align::Right));
                 });
-                w::wrap(lcd, 10, 220, 270, 300, 283, 15, crate::text::load(txt!("On: transmit outside the amateur bands too. Warns first.")).as_bytes(), &UI_12, SUB, BG);
+                w::field(lcd, 10, 220, 270, w::HINT_Y, 280, crate::text::load(txt!("Outside ham bands. Warns first.")).as_bytes(), &w::st(&UI_12, SUB, BG, Align::Left));
             }
         }
         Ask::Owner => {
@@ -143,7 +143,7 @@ pub(super) fn render(this: Setup, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
                 }
             }
             if app.dirty(R_ROW + 4, Mix::new().h(&b).get()) {
-                w::wrap(lcd, 10, 220, 236, 284, 250, 15, crate::text::load(SAVE[b as usize % 4].2).as_bytes(), &UI_12, TEXT, BG);
+                w::wrap(lcd, 10, 220, 236, w::HINT_Y, 250, 15, crate::text::load(SAVE[b as usize % 4].2).as_bytes(), &UI_12, TEXT, BG);
             }
         }
         Ask::Summary => {
@@ -155,7 +155,7 @@ pub(super) fn render(this: Setup, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
             }
             let no_call = app.set.callsign.is_empty();
             if app.dirty(R_HELP, Mix::new().h(&no_call).get()) {
-                w::wrap(lcd, 10, 220, 222, 299, 236, 15, summary_note(app).as_bytes(), &UI_12, SUB, BG);
+                w::wrap(lcd, 10, 220, 222, w::HINT_Y, 236, 15, summary_note(app).as_bytes(), &UI_12, SUB, BG);
             }
         }
     }

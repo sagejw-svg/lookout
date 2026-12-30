@@ -153,6 +153,7 @@ pub mod sstv;
 pub mod fox;
 pub mod tones;
 pub mod transmit;
+pub mod pickhelp;
 pub mod value;
 pub mod xb;
 pub mod zones;

@@ -13,21 +13,21 @@ use ufmt::uwrite;
 pub(crate) const FIX: [&str; 2] = ["2D fix", "3D fix"];
 
 /// The position page's tiles: their height, the first row's top and the rows' pitch.
-const TILE_H: i32 = 41;
+const TILE_H: i32 = 38;
 const TILE_Y: i32 = 108;
-const TILE_DY: i32 = 45;
+const TILE_DY: i32 = 40;
 
 /// Tiles: two columns of three, 112 x 41.
 const TILE_W: i32 = 112;
 
-pub(crate) const NEAR_Y: i32 = 246;
+pub(crate) const NEAR_Y: i32 = 228;
 
 /// A labelled value in a box: the label small, the value in 15 px bold.
 fn tile(lcd: &mut impl Panel, k: i32, label: &[u8], value: &[u8], c: u16) {
     let (x, y) = (if k % 2 == 0 { 6 } else { 122 }, TILE_Y + k / 2 * TILE_DY);
     ferrite_ui::canvas::banded(lcd, x, y, TILE_W, TILE_H, BG, |lcd| {
         lcd.text4_rows(x + 8, y + 15, label, &UI_12, SUB, BG, y + 1, y + 18);
-        lcd.text4_rows(x + 8, y + 35, w::fit(value, &UI_15B, TILE_W - 14), &UI_15B, c, BG, y + 18, y + TILE_H - 1);
+        lcd.text4_rows(x + 8, y + 32, w::fit(value, &UI_15B, TILE_W - 14), &UI_15B, c, BG, y + 18, y + TILE_H - 1);
         lcd.frame_r(x, y, TILE_W, TILE_H, 2, LINE);
     });
 }
@@ -53,7 +53,7 @@ pub(crate) fn position(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix
         app.drawn.hash[R_ROW..R_ROW + 8].fill(0);
         app.drawn.hash[R_NOTE] = 0;
         // in bands, with the message when the fix went: no blank page between (DISP-25)
-        ferrite_ui::canvas::banded(lcd, 0, HEAD_Y + 21, 240, 298 - HEAD_Y - 21, BG, |lcd| {
+        ferrite_ui::canvas::banded(lcd, 0, HEAD_Y + 21, 240, w::HINT_Y - HEAD_Y - 21, BG, |lcd| {
             if fix.is_none() {
                 App::empty_now(lcd, none.0, none.1);
             }
@@ -178,7 +178,7 @@ pub(crate) fn satellites(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, f
         });
     }
     // The signal bars (dB-Hz; 50 fills them).
-    let (top, base) = (204, 254);
+    let (top, base) = (194, 236);
     let bw = 224 / n as i32;
     for i in 0..n {
         let Some(s) = data.sat(i) else { continue };
@@ -201,7 +201,7 @@ pub(crate) fn satellites(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, f
         });
     }
     if app.dirty(R_NOTE, 1) {
-        sat_key(lcd, 278, 296, 291, &UI_12);
+        sat_key(lcd, w::HINT_Y - 20, w::HINT_Y - 2, w::HINT_Y - 8, &UI_12);
     }
 }
 
@@ -241,7 +241,7 @@ pub(crate) fn go(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Opti
         w::field(lcd, 8, 224, 204, 221, 217, t.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
     }
     if app.dirty(R_HELP, Mix::new().h(&where_).h(&course).h(&units).get()) {
-        ferrite_ui::canvas::banded(lcd, 0, 222, 240, 76, BG, |lcd| {
+        ferrite_ui::canvas::banded(lcd, 0, 222, 240, w::HINT_Y - 222, BG, |lcd| {
             match where_ {
                 Some((m, deg)) => {
                     let mut d = Buf::<16>::new();
@@ -249,8 +249,8 @@ pub(crate) fn go(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Opti
                     let (num, unit) = d.as_bytes().split_at(d.as_bytes().iter().position(|&c| c == b' ').unwrap_or(d.len()));
                     let wn = text4_width(num, &DIG_46) + 4 + text4_width(unit.trim_ascii_start(), &UI_12B);
                     let x = 120 - wn / 2;
-                    let x2 = x + lcd.text4(x, 270, num, &DIG_46, TEXT, BG);
-                    lcd.text4(x2 + 4, 270, unit.trim_ascii_start(), &UI_12B, TEXT, BG);
+                    let x2 = x + lcd.text4(x, 264, num, &DIG_46, TEXT, BG);
+                    lcd.text4(x2 + 4, 264, unit.trim_ascii_start(), &UI_12B, TEXT, BG);
                     let mut b = Buf::<40>::new();
                     let _ = uwrite!(b, "{} {}\u{b0}", compass_name(deg), deg);
                     if let Some((_, kmh)) = course {
@@ -258,7 +258,7 @@ pub(crate) fn go(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Opti
                         let s = m as u64 * 36 / (kmh as u64 * 10).max(1);
                         let _ = if s < 3600 { uwrite!(b, " \u{b7} ETA {} min", (s / 60).max(1) as u32) } else { uwrite!(b, " \u{b7} ETA {} h {}", (s / 3600) as u32, (s / 60 % 60) as u32) };
                     }
-                    w::field(lcd, 8, 224, 277, 296, 292, b.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Center) });
+                    w::field(lcd, 8, 224, 266, w::HINT_Y, w::HINT_Y - 4, b.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Center) });
                 }
                 None => {
                     w::field(lcd, 8, 224, 240, 260, 255, b"No GPS fix: no distance", const { &w::st(&UI_12, SUB, BG, Align::Center) });

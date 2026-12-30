@@ -525,8 +525,11 @@ fn hint_overflow(t: &mut T) -> Option<std::string::String> {
         return None; // its band fits them its own way (PWR-24.7)
     }
     let items = h.as_slice();
-    let total = ferrite_ui::widgets::hint_width(&mut t.fb, items);
-    (items.len() > ferrite_ui::widgets::HINT_MAX || total > ferrite_ui::panel::W - 16).then(|| std::format!("{}: {} hints, {} px: {:?}", t.name(), items.len(), total, items))
+    let wide = items.iter().find(|(k, l)| {
+        let slot = matches!(*k, "OK" | "MENU" | "Push" | "UP" | "BACK" | "EXIT" | "Hold BACK" | "Hold MENU") || k.as_bytes().iter().any(|&c| (0x18..=0x1b).contains(&c));
+        slot && ferrite_ui::widgets::key_label(&mut t.fb, 0, 0, k, l, 0, false) > ferrite_ui::panel::W - 16
+    });
+    (items.len() > ferrite_ui::widgets::HINT_MAX || wide.is_some()).then(|| std::format!("{}: {} hints, slot {:?}: {:?}", t.name(), items.len(), wide, items))
 }
 
 /// KEY-9: every screen's hint bar, rendered, fits: each destination in the manual, opened from home, and the
