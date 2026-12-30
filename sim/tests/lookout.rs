@@ -759,6 +759,7 @@ fn unattended_watch_runs_dark_and_long_back_shows_the_summary() {
     );
     let text = r.sim.screen_text();
     assert!(text.contains("summary") || text.contains("Hits"), "{text}");
+    assert!(text.contains("BACK Exit"), "summary BACK is not labeled Exit: {text}");
     assert!(
         !r.sim.cmds.iter().any(|c| matches!(c, ferrite_core::msg::RadioCmd::Transmit { on: true, .. })),
         "unattended watch keyed the transmitter"
@@ -776,6 +777,158 @@ fn unattended_watch_runs_dark_and_long_back_shows_the_summary() {
     assert_eq!(boot.sim.app().unattended.count, 0);
     let text = boot.sim.screen_text();
     assert!(!text.contains("Starting in"), "countdown stayed up after a key: {text}");
+}
+
+#[test]
+fn unattended_screen_on_stays_lit_and_hold_back_exits() {
+    let mut r = Radio::new();
+    r.sim.jump(76);
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.wait(80);
+    r.sim.app_mut().prefs.unattended_screen = true;
+    r.sim.app_mut().prefs.unattended_dim = true;
+    r.sim.app_mut().prefs.unattended_dwell_s = 5;
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(200);
+    assert!(r.sim.app().unattended.on, "Start did not begin the watch");
+    assert!(!r.sim.app().v5.dark, "Screen on still blanked the watch");
+    let text = r.sim.screen_text();
+    assert!(text.contains("Unattended") && text.contains("Hold BACK"), "{text}");
+    assert!(text.contains("Dwell") && text.contains("Hits"), "{text}");
+    r.sim.app_mut().backlight_out();
+    r.wait(40);
+    assert!(!r.sim.app().dark(), "backlight timeout blanked Screen on");
+    assert_eq!(r.sim.app().backlight_duty(), ferrite_app::lights::DIM_DUTY, "Dim did not lower the backlight");
+    // A tap wakes the summary. BACK on that screen is Exit.
+    r.press(ferrite_core::keys::Key::Digit(5));
+    r.wait(80);
+    let text = r.sim.screen_text();
+    assert!(text.contains("BACK Exit"), "a tap did not wake the summary: {text}");
+    assert!(r.sim.app().unattended.on, "a tap ended the watch");
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    assert!(!r.sim.app().unattended.on, "summary BACK did not end the watch: {}", r.sim.screen_text());
+
+    // Start again and hold BACK from the lit screen.
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(200);
+    assert!(r.sim.app().unattended.on, "Start did not begin the lit watch again");
+    assert!(!r.sim.app().v5.dark, "Screen on still blanked the watch");
+    r.hold(ferrite_core::keys::Key::Exit);
+    r.wait(120);
+    assert!(!r.sim.app().unattended.on, "hold BACK did not end the lit watch: {}", r.sim.screen_text());
+    let text = r.sim.screen_text();
+    assert!(text.contains("BACK Exit") || text.contains("Exit"), "{text}");
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(80);
+    assert!(!r.sim.app().unattended.on);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Unattended") && text.contains("Start"), "summary BACK did not leave: {text}");
+}
+
+#[test]
+fn boot_animation_matches_a_full_paint_without_clearing_the_header() {
+    use ferrite_ui::boot::{BootInfo, Check, State};
+    let checks = [Check { label: "MCU", value: "AT32F403A", state: State::Ok }];
+    let info = BootInfo { version: "v0.9.20", callsign: Some(b"NOCALL"), line: None, owner: None, checks: &checks, note: None };
+    let build = ferrite_ui::lookout_boot::build_line(false, false);
+    let mut stepped = ferrite_ui::fb::FrameBuffer::new();
+    ferrite_ui::lookout_boot::draw(&mut stepped, &info, 0, build.as_bytes());
+    let header: Vec<u16> = (0..110).flat_map(|y| (0..ferrite_ui::panel::W).map(move |x| (x, y))).map(|(x, y)| stepped.at(x, y)).collect();
+    let mut prev = 0;
+    for t in (33..=240).step_by(33) {
+        ferrite_ui::lookout_boot::advance(&mut stepped, &info, prev, t);
+        prev = t;
+    }
+    let header_after: Vec<u16> = (0..110).flat_map(|y| (0..ferrite_ui::panel::W).map(move |x| (x, y))).map(|(x, y)| stepped.at(x, y)).collect();
+    assert_eq!(header, header_after, "boot animation redrew the header");
+    let mut full = ferrite_ui::fb::FrameBuffer::new();
+    ferrite_ui::lookout_boot::draw(&mut full, &info, prev, build.as_bytes());
+    for y in 0..ferrite_ui::panel::H {
+        for x in 0..ferrite_ui::panel::W {
+            assert_eq!(stepped.at(x, y), full.at(x, y), "boot frame {prev} differs at {x},{y}");
+        }
+    }
+}
+
+#[test]
+fn trainer_choices_are_distinct() {
+    let mut r = Radio::new();
+    r.sim.jump(76);
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.press(ferrite_core::keys::Key::Digit(0));
+    r.wait(40);
+    // More tools: Morse trainer is the last row.
+    for _ in 0..8 {
+        r.press(ferrite_core::keys::Key::Up);
+    }
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(80);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Which letter"), "{text}");
+    let mut seen = [0u8; 4];
+    let mut n = 0usize;
+    for line in text.lines() {
+        let b = line.as_bytes();
+        if b.len() >= 3 && b[0].is_ascii_digit() && b[1] == b' ' && n < 4 {
+            seen[n] = b[2];
+            n += 1;
+        }
+    }
+    assert_eq!(n, 4, "trainer did not show four choices: {text}");
+    for i in 0..4 {
+        for j in i + 1..4 {
+            assert_ne!(seen[i], seen[j], "trainer choices repeat: {text}");
+        }
+    }
+}
+
+#[test]
+fn menu_activity_submenu_back_returns_to_the_activity_menu() {
+    let mut r = Radio::new();
+    r.run("menu 0 4 9 4");
+    r.wait(120);
+    let text = r.sim.screen_text();
+    assert!(!text.contains("Sweeping"), "settings opened the scan: {text}");
+    r.press(ferrite_core::keys::Key::Exit);
+    r.wait(120);
+    let text = r.sim.screen_text();
+    assert!(text.contains("Activity") || text.contains("Scan"), "BACK left the Activity menu: {text}");
+    assert!(
+        !matches!(r.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 0),
+        "BACK landed on the running scan: {text}"
+    );
+    for path in ["menu 0 4 9 7", "menu 0 4 9 9", "menu 0 4 9 3"] {
+        let mut sub = Radio::new();
+        sub.run(path);
+        sub.wait(80);
+        sub.press(ferrite_core::keys::Key::Exit);
+        sub.wait(120);
+        let text = sub.sim.screen_text();
+        assert!(
+            !matches!(sub.sim.app().screen(), ferrite_app::screens::Screen::ScanSig(s) if s.page == 0),
+            "{path} BACK landed on the running scan: {text}"
+        );
+        assert!(text.contains("Activity") || text.contains("GPS") || text.contains("Close"), "{path} BACK left the Activity menu: {text}");
+    }
+}
+
+#[test]
+fn survey_ok_starts_when_no_station_is_selected() {
+    let mut r = Radio::new();
+    r.sim.jump(76);
+    r.press(ferrite_core::keys::Key::Digit(8));
+    r.press(ferrite_core::keys::Key::Digit(4));
+    r.wait(80);
+    r.sim.app_mut().v5.station_n = 1;
+    r.sim.app_mut().v5.stations[0].freq = 8910;
+    r.sim.app_mut().v5.survey_pick = false;
+    let text = r.sim.screen_text();
+    assert!(text.contains("OK Start") || text.contains("OK start"), "{text}");
+    r.press(ferrite_core::keys::Key::Menu);
+    r.wait(80);
+    assert!(r.sim.app().v5.survey_on, "OK opened a station instead of starting: {}", r.sim.screen_text());
 }
 
 #[test]

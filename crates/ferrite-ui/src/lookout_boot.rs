@@ -12,6 +12,7 @@ const DIM: u16 = SUB;
 const PHOS: u16 = GREEN;
 
 /// Draw the Lookout boot screen `t` ms into the boot. Owner card falls back to Ferrite's screen.
+/// This paints the whole screen once. Later animation frames use [`advance`].
 pub fn draw(lcd: &mut impl Panel, info: &BootInfo, t: u32, build: &[u8]) {
     if shows_card(info) {
         crate::boot::draw_at(lcd, info, t);
@@ -25,20 +26,59 @@ pub fn draw(lcd: &mut impl Panel, info: &BootInfo, t: u32, build: &[u8]) {
     lcd.text4(16, 76, b"Unofficial build from Ferrite", &BODY, DIM, BG);
     let call = info.callsign.unwrap_or(b"NO CALL SET");
     lcd.text4(16, 94, call, &BODY_B, GREEN, BG);
+    radar(lcd, t);
+    waterfall(lcd, t);
+}
 
-    let cx = W / 2;
-    let cy = 188;
-    let r = 62;
+/// Next animation frame. The wordmark stays put. Only the sweep, the blips, and the waterfall change.
+/// No full-screen clear: a clear between frames blanks the panel while the next frame is written.
+pub fn advance(lcd: &mut impl Panel, info: &BootInfo, prev: u32, t: u32) {
+    if shows_card(info) {
+        return;
+    }
+    let (cx, cy, r) = (W / 2, 188, 62);
+    beam(lcd, cx, cy, r, (prev / 8) % 360, BG);
+    erase_blips(lcd, cx, cy, prev);
+    radar_marks(lcd, cx, cy, r);
+    beam(lcd, cx, cy, r, (t / 8) % 360, PHOS);
+    blips(lcd, cx, cy, t);
+    waterfall(lcd, t);
+}
+
+fn radar(lcd: &mut impl Panel, t: u32) {
+    let (cx, cy, r) = (W / 2, 188, 62);
+    radar_marks(lcd, cx, cy, r);
+    beam(lcd, cx, cy, r, (t / 8) % 360, PHOS);
+    blips(lcd, cx, cy, t);
+}
+
+fn radar_marks(lcd: &mut impl Panel, cx: i32, cy: i32, r: i32) {
     ring(lcd, cx, cy, r, DIM);
     ring(lcd, cx, cy, r / 2, DIM);
     lcd.fill(cx - r, cy, r * 2, 1, DIM);
     lcd.fill(cx, cy - r, 1, r * 2, DIM);
-    let ang = (t / 8) % 360;
-    beam(lcd, cx, cy, r, ang, PHOS);
+}
+
+fn blips(lcd: &mut impl Panel, cx: i32, cy: i32, t: u32) {
     blip(lcd, cx, cy, 28, 40, t, 0);
     blip(lcd, cx, cy, 44, 200, t, 700);
     blip(lcd, cx, cy, 18, 310, t, 1200);
-    waterfall(lcd, t);
+}
+
+fn erase_blips(lcd: &mut impl Panel, cx: i32, cy: i32, t: u32) {
+    erase_blip(lcd, cx, cy, 28, 40, t, 0);
+    erase_blip(lcd, cx, cy, 44, 200, t, 700);
+    erase_blip(lcd, cx, cy, 18, 310, t, 1200);
+}
+
+fn erase_blip(lcd: &mut impl Panel, cx: i32, cy: i32, dist: i32, at: u32, t: u32, phase: u32) {
+    if t.wrapping_add(phase) % 1800 > 900 {
+        return;
+    }
+    let (sn, cs) = sincos(at);
+    let x = cx + cs * dist / 256;
+    let y = cy - sn * dist / 256;
+    lcd.fill(x - 1, y - 1, 3, 3, BG);
 }
 
 fn ring(lcd: &mut impl Panel, cx: i32, cy: i32, r: i32, c: u16) {
@@ -124,12 +164,12 @@ fn sincos(deg: u32) -> (i32, i32) {
     }
 }
 
-/// Build line for this image: Lookout v8 and the Ferrite base.
+/// Build line for this image: Lookout v9 and the Ferrite base.
 /// `BRINGUP (safe)` plus `Ferrite 0.9.20` is longer than the old 28-byte line.
 pub fn build_line(tx: bool, bringup: bool) -> Buf<40> {
     let mut b = Buf::<40>::new();
     let kind = if bringup { "BRINGUP (safe)" } else if tx { "TX" } else { "RX" };
-    let _ = uwrite!(b, "v8 · {} · Ferrite {}", kind, crate_version());
+    let _ = uwrite!(b, "v9 · {} · Ferrite {}", kind, crate_version());
     b
 }
 

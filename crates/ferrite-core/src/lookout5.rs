@@ -124,6 +124,8 @@ pub struct State {
     pub lora_sel: u8,
     /// Where BACK from Close Call returns: 0 the scan, 17 GPS, 24 the tools list.
     pub close_from: u8,
+    /// The survey list has a station under the cursor. OK opens it only after UP or DOWN.
+    pub survey_pick: bool,
 }
 
 impl State {
@@ -158,6 +160,7 @@ impl State {
         dsc_heard: false,
         lora_sel: 0,
         close_from: 0,
+        survey_pick: false,
     };
 }
 

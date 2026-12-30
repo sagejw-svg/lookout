@@ -57,7 +57,7 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
         }
         Key::Up if s.page == 24 => s.sel = (s.sel + 1).min(TOOLS.len() as u16 - 1),
         Key::Down if s.page == 24 => s.sel = s.sel.saturating_sub(1),
-        Key::Up if s.page == 38 => s.sel = (s.sel + 1).min(6),
+        Key::Up if s.page == 38 => s.sel = (s.sel + 1).min(8),
         Key::Down if s.page == 38 => s.sel = s.sel.saturating_sub(1),
         Key::Menu if s.page == 38 && s.sel == 0 => {
             super::unattended::start(app);
@@ -79,8 +79,23 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
             app.v5.lora_heard = false;
             app.sigint_tuned = false;
         }
-        Key::Up if s.page == 25 => s.sel = (s.sel + 1).min(app.v5.station_n as u16),
-        Key::Down if s.page == 25 => s.sel = s.sel.saturating_sub(1),
+        Key::Up if s.page == 25 => {
+            if app.v5.station_n == 0 {
+                app.v5.survey_pick = false;
+            } else if !app.v5.survey_pick {
+                app.v5.survey_pick = true;
+                s.sel = 0;
+            } else {
+                s.sel = (s.sel + 1).min(app.v5.station_n as u16 - 1);
+            }
+        }
+        Key::Down if s.page == 25 => {
+            if app.v5.survey_pick && s.sel == 0 {
+                app.v5.survey_pick = false;
+            } else if app.v5.survey_pick {
+                s.sel = s.sel.saturating_sub(1);
+            }
+        }
         Key::Up | Key::Menu if s.page == 33 => {
             app.v5.lora_sel = (app.v5.lora_sel + 1) % lookout5::LORA_PRESETS.len() as u8;
             app.v5.lora_heard = false;
@@ -111,12 +126,16 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
             if page == 38 {
                 s.sel = 0;
             }
+            if page == 25 {
+                app.v5.survey_pick = false;
+                s.sel = 0;
+            }
         }
         Key::Menu if s.page == 25 => {
             if app.v5.survey_on {
                 app.v5.survey_on = false;
                 app.out.push(RadioCmd::Broadcast(BroadcastCmd::Off));
-            } else if s.sel < app.v5.station_n as u16 {
+            } else if app.v5.survey_pick && s.sel < app.v5.station_n as u16 {
                 s.page = 26;
             } else {
                 start_survey(app);
@@ -151,6 +170,7 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
 }
 
 fn start_survey(app: &mut App) {
+    app.v5.survey_pick = false;
     app.v5.survey_on = true;
     app.v5.survey_khz = 8810;
     app.v5.survey_phase = 0;
@@ -477,7 +497,7 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, live: &LiveAll) {
     }
     match s.page {
         24 => draw_tools(lcd, s),
-        25 => draw_survey(app, lcd),
+        25 => draw_survey(app, lcd, s.sel),
         26 => draw_station(app, lcd, s),
         27 => draw_tri(app, lcd, live),
         28 => draw_bear(app, lcd),
@@ -524,6 +544,8 @@ fn unattended_change(app: &mut App, sel: u16, up: bool) {
             app.prefs.unattended_batt = if up { (v + 5).min(50) } else { v.saturating_sub(5).max(5) };
         }
         6 => app.prefs.unattended_duty = !app.prefs.unattended_duty,
+        7 => app.prefs.unattended_screen = !app.prefs.unattended_screen,
+        8 => app.prefs.unattended_dim = !app.prefs.unattended_dim,
         _ => return,
     }
     app.prefs.dirty = true;
@@ -543,20 +565,23 @@ fn draw_unattended(app: &App, lcd: &mut impl Panel, sel: u16) {
         (b"Dwell".as_slice(), dwell.as_bytes()),
         (b"Stop at".as_slice(), batt.as_bytes()),
         (b"Duty".as_slice(), if app.prefs.unattended_duty { b"On".as_slice() } else { b"Off".as_slice() }),
+        (b"Screen on".as_slice(), if app.prefs.unattended_screen { b"On".as_slice() } else { b"Off".as_slice() }),
+        (b"Dim".as_slice(), if app.prefs.unattended_dim { b"On".as_slice() } else { b"Off".as_slice() }),
     ];
-    for (i, (name, val)) in rows.iter().enumerate() {
-        let y = 46 + i as i32 * 28;
+    let visible = 7usize;
+    let first = (sel as usize).saturating_sub(visible - 1);
+    for (i, (name, val)) in rows.iter().enumerate().skip(first).take(visible) {
+        let y = 46 + (i - first) as i32 * 26;
         let color = if sel as usize == i { BLUE } else { TEXT };
         w::field(lcd, 8, 140, y, y + 22, y + 16, name, &w::st(&BODY, color, BG, Align::Left));
         w::field(lcd, 148, 84, y, y + 22, y + 16, val, &w::st(&BODY, color, BG, Align::Left));
     }
-    line(lcd, 250, b"Long BACK ends the watch");
     if app.store_ro {
         line(lcd, 270, b"Bring-up: not saved");
     }
 }
 
-fn draw_survey(app: &App, lcd: &mut impl Panel) {
+fn draw_survey(app: &App, lcd: &mut impl Panel, sel: u16) {
     title(lcd, b"RDS survey");
     let mut b = Buf::<28>::new();
     if app.v5.survey_on {
@@ -575,7 +600,12 @@ fn draw_survey(app: &App, lcd: &mut impl Panel) {
         if st.hd {
             row.push(b" HD?");
         }
-        line(lcd, 74 + i as i32 * 20, row.as_bytes());
+        let y = 74 + i as i32 * 20;
+        if app.v5.survey_pick && i as u16 == sel {
+            w::field(lcd, 8, W - 16, y, y + 18, y + 14, row.as_bytes(), &w::st(&BODY, BLUE, BG, Align::Left));
+        } else {
+            line(lcd, y, row.as_bytes());
+        }
     }
     line(lcd, 210, b"HD flag is a hint only");
 }

@@ -102,6 +102,12 @@ impl App {
         }
         let d = BRIGHTNESS[self.set.brightness() as usize - 1];
         let d = if self.dimmed() { d.min(DIM_DUTY) } else { d }; // DISP-15.8
+        // Unattended Dim lowers the backlight and does not swallow the next key.
+        let d = if self.unattended.on && self.prefs.unattended_screen && self.prefs.unattended_dim {
+            d.min(DIM_DUTY)
+        } else {
+            d
+        };
         if self.low_power() { d.min(crate::lpm::LPM_BACKLIGHT) } else { d } // PWR-24.5
     }
 
@@ -284,6 +290,11 @@ impl App {
             self.lit |= TX_KEYS; // DISP-22.2
         } else {
             self.lit &= !TX_KEYS;
+        }
+        // Screen on holds the backlight. The timeout must not blank the lit watch.
+        if self.unattended.on && self.prefs.unattended_screen {
+            self.seen = now;
+            self.lit &= !(DARK | DIM);
         }
         let idle = now.wrapping_sub(self.seen);
         let bl = BACKLIGHT_TIMES[self.set.backlight as usize % BACKLIGHT_TIMES.len()] as u32 * 1000;

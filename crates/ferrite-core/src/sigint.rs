@@ -1373,6 +1373,10 @@ pub struct Prefs {
     pub unattended_batt: u8,
     /// Pause between unattended steps.
     pub unattended_duty: bool,
+    /// Keep the unattended screen lit and show the rotation. Off until the user turns it on.
+    pub unattended_screen: bool,
+    /// With Screen on, use the low backlight. Off until the user turns it on.
+    pub unattended_dim: bool,
     pub self_mv: u16,
     /// [`TOKEN_ARMED`] after a self-test that is waiting for a power cycle.
     pub token: u8,
@@ -1423,6 +1427,8 @@ impl Default for Prefs {
             unattended_dwell_s: 20,
             unattended_batt: 15,
             unattended_duty: false,
+            unattended_screen: false,
+            unattended_dim: false,
         }
     }
 }
@@ -1566,6 +1572,9 @@ impl Prefs {
         out[154] = self.unattended_dwell_s;
         out[155] = self.unattended_batt;
         out[156] = self.unattended_duty as u8;
+        // 0 is off, including a prefs copy written before Screen on existed.
+        out[157] = self.unattended_screen as u8;
+        out[158] = self.unattended_dim as u8;
         let crc = prefs_crc(&out[..254]);
         out[254..256].copy_from_slice(&crc.to_le_bytes());
     }
@@ -1644,6 +1653,8 @@ impl Prefs {
         self.unattended_dwell_s = if (5..=120).contains(&buf[154]) { buf[154] } else { 20 };
         self.unattended_batt = if (5..=50).contains(&buf[155]) { buf[155] } else { 15 };
         self.unattended_duty = buf[156] == 1;
+        self.unattended_screen = buf[157] == 1;
+        self.unattended_dim = buf[158] == 1;
         self.dirty = false;
     }
 }
@@ -2145,6 +2156,7 @@ mod tests {
         assert_eq!((q.dwell_ms, q.squelch, q.pack, q.ignore_n, q.gen), (120, 12, 3, 2, 4));
         assert!(!q.scan_wx, "Scan WX defaults off");
         assert!(q.listen_hit && q.listen_hang_ms == LISTEN_HANG_DEFAULT && !q.listen_dark);
+        assert!(!q.unattended_screen && !q.unattended_dim, "Screen on and Dim default off");
         assert!(q.data_hit(mhz(156) + 52_500) && q.data_hit(APRS_FREQ) && q.data_hit(mhz(906) + 87_500));
         assert!(!q.data_hit(mhz(146) + 52_000));
         p.scan_wx = true;

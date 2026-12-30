@@ -64,6 +64,8 @@ pub fn open_checked(app: &mut App, page: u8) -> Option<Screen> {
         app.lpm_refuse();
         return None;
     }
+    app.lookout_from = 2;
+    app.lookout_menu_sub = true;
     Some(open_page(app, page))
 }
 
@@ -81,6 +83,9 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
         if slot != app.active {
             app.out.push(RadioCmd::Scan { slot, on: false });
         }
+    }
+    if page == 25 {
+        app.v5.survey_pick = false;
     }
     let profile = app.sigint.profile;
     let mut page = if app.safe_boot { 16 } else { page };
@@ -115,6 +120,7 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
 pub fn open(app: &mut App) -> Screen {
     // MENU 0 4 9 is the old path. BACK from its tools stays on the old list.
     app.lookout_from = 2;
+    app.lookout_menu_sub = false;
     open_page(app, 0)
 }
 
@@ -233,6 +239,12 @@ impl View for SigScan {
             }
             Key::Exit if s.page == 23 => close_resume(app, &mut s),
             Key::Exit if s.page == 21 => {
+                if app.lookout_menu_sub && app.v5.close_from == 0 {
+                    leave(app);
+                    app.lookout_menu_sub = false;
+                    app.back();
+                    return;
+                }
                 s.page = match app.v5.close_from {
                     17 | 24 => app.v5.close_from,
                     _ if matches!(app.lookout_from, 0 | 1) && app.lookout_entry == 21 => 44,
@@ -280,6 +292,12 @@ impl View for SigScan {
                 s.sel = 0;
             }
             Key::Exit if s.page >= 2 => {
+                if app.lookout_menu_sub {
+                    leave(app);
+                    app.lookout_menu_sub = false;
+                    app.back();
+                    return;
+                }
                 if s.page == 9 {
                     s.seg = 0;
                     s.at = 0;
@@ -397,6 +415,7 @@ impl View for SigScan {
                 s.sel = 0;
             }
             Key::Digit(6) if s.page == 0 => {
+                app.lookout_menu_sub = false;
                 s.page = 9;
                 s.sel = 0;
             }
@@ -804,6 +823,10 @@ impl View for SigScan {
             lcd.fill(0, 0, W, 320, 0);
             return;
         }
+        if app.unattended.on && app.prefs.unattended_screen && !app.unattended.wake {
+            super::unattended::draw_live(app, lcd, lv.freq, lv.rssi_raw);
+            return;
+        }
         app.page(lcd, self.page);
         if app.dirty(
             1,
@@ -860,7 +883,7 @@ impl View for SigScan {
                 23 => draw_close_alert(app, lcd, self, lv.rssi_raw, tone),
                 42 => draw_close_list(app, lcd, self),
                 24..=33 | 38 => super::lookout5::draw(app, lcd, self, cx.live),
-                39 | 40 | 43 => super::unattended::draw(app, lcd, self),
+                39 | 40 | 43 => super::unattended::draw(app, lcd, self, lv.freq, lv.rssi_raw),
                 34..=37 => super::spots::draw(app, lcd, self),
                 44..=51 => super::lookout_nav::draw(app, lcd, self, cx),
                 _ => draw_scan(app, lcd, self, lv.freq, lv.rssi_raw, tone, &lv.dtmf),
@@ -869,6 +892,9 @@ impl View for SigScan {
     }
 
     fn hints(self, app: &App) -> Hints {
+        if app.unattended.on && app.prefs.unattended_screen && !app.unattended.wake {
+            return hints!("OK" "Wake", "UP" "Wake", "BACK" "Exit");
+        }
         if super::lookout_nav::is_page(self.page) {
             return super::lookout_nav::hints(self);
         }
@@ -894,11 +920,11 @@ impl View for SigScan {
             33 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
             38 if self.sel == 0 => hints!("OK" "Start", "UP" "Next", "BACK" "Back"),
             38 => hints!("OK" "Set", "UP" "Next", "BACK" "Back"),
-            40 => hints!("OK" "Start", "UP" "Back", "BACK" "Back"),
+            40 => hints!("OK" "Start", "UP" "Back", "BACK" "Exit"),
             43 => hints!("OK" "Cancel", "UP" "Cancel", "BACK" "Cancel"),
             24 => hints!("OK" "Go", "UP" "Next", "BACK" "Back"),
             25 if app.v5.survey_on => hints!("OK" "Stop", "UP" "Next", "BACK" "Back"),
-            25 if self.sel < app.v5.station_n as u16 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
+            25 if app.v5.survey_pick && self.sel < app.v5.station_n as u16 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
             25 => hints!("OK" "Start", "UP" "Next", "BACK" "Back"),
             26 => hints!("OK" "Back", "UP" "Back", "BACK" "Back"),
             27 => hints!("OK" "Log", "UP" "Back", "BACK" "Back"),

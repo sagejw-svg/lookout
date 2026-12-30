@@ -689,6 +689,8 @@ pub struct App {
     pub(crate) lookout_from: u8,
     /// Page the launcher opened. BACK on that page returns to the launcher.
     pub(crate) lookout_entry: u8,
+    /// A MENU 0 4 9 submenu is open. BACK returns to the Activity menu.
+    pub(crate) lookout_menu_sub: bool,
     /// Birdie candidates for the search now running. The last finished list stays in `prefs.birdie`.
     pub birdie_run: [(u32, i16); ferrite_core::sigint::BIRDIE_CAP],
     pub birdie_run_n: u8,
@@ -896,6 +898,7 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).lookout_last).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).lookout_from).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).lookout_entry).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_menu_sub).write(false); }
         unsafe { core::ptr::addr_of_mut!((*dst).birdie_run).write([(0, 0); ferrite_core::sigint::BIRDIE_CAP]); }
         unsafe { core::ptr::addr_of_mut!((*dst).birdie_run_n).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).store_ro).write(false); }

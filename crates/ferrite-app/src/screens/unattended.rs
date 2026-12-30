@@ -117,7 +117,7 @@ pub fn start(app: &mut App) {
     let r = run_mut(app);
     r.on = true;
     r.since = now;
-    app.v5.dark = true;
+    app.v5.dark = !app.prefs.unattended_screen;
     enter(app, 0);
 }
 
@@ -209,7 +209,7 @@ fn enter(app: &mut App, step: u8) {
     if step == 4 {
         app.out.push(RadioCmd::Same(true));
     }
-    app.v5.dark = true;
+    app.v5.dark = !app.prefs.unattended_screen;
     app.screen = Screen::ScanSig(s);
 }
 
@@ -401,7 +401,8 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
             _ => s,
         };
     }
-    if run(app).on && app.v5.dark {
+    // A tap wakes the summary. Hold BACK is handled above, from the dark screen and the lit one.
+    if run(app).on && !run(app).wake && (app.v5.dark || app.prefs.unattended_screen) {
         app.v5.dark = false;
         run_mut(app).wake = true;
         app.out.push(RadioCmd::Scan { slot: app.active, on: false });
@@ -421,13 +422,17 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
         Key::Menu if s.page == 40 => start(app),
         _ => {}
     }
-    match app.screen {
-        Screen::ScanSig(now) if now.page == 40 || run(app).on => now,
-        _ => s,
+    // While the watch is on, enter() may have moved the page. After Exit, keep the page this key chose.
+    if run(app).on {
+        return match app.screen {
+            Screen::ScanSig(now) => now,
+            _ => s,
+        };
     }
+    s
 }
 
-pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan) {
+pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, _freq: Freq10, _rssi: i16) {
     if s.page == 43 {
         title(lcd, b"Unattended");
         let mut b = Buf::<24>::new();
@@ -477,8 +482,40 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan) {
             y += 36;
             shown += 1;
         }
+        line(lcd, 250, b"BACK Exit");
         line(lcd, 268, b"OK starts again");
     }
+}
+
+/// Lit watch: the rotation, the dwell left, the live level, and the latest hits.
+pub fn draw_live(app: &App, lcd: &mut impl Panel, freq: Freq10, rssi: i16) {
+    let r = run(app);
+    lcd.fill(0, 20, W, 280, BG);
+    title(lcd, b"Unattended");
+    line(lcd, 48, step_name(r.step));
+    let mut f = Buf::<28>::new();
+    let mhz = freq / 100_000;
+    let khz = (freq / 100) % 1000;
+    let _ = uwrite!(f, "{}.{}  {} dBm", mhz, khz, rssi);
+    line(lcd, 68, f.as_bytes());
+    let dwell = dwell_ms(app);
+    let gone = app.now.wrapping_sub(r.since);
+    let left = dwell.saturating_sub(gone) / 1000;
+    let mut d = Buf::<20>::new();
+    let _ = uwrite!(d, "Dwell {} s", left);
+    line(lcd, 88, d.as_bytes());
+    let mut c = Buf::<28>::new();
+    let _ = uwrite!(c, "Hits {} new {} al {}", r.hits, r.fresh, r.alerts);
+    line(lcd, 108, c.as_bytes());
+    let n = r.seen_n as usize;
+    let show = n.min(4);
+    for i in 0..show {
+        let hit = r.seen[n - show + i];
+        let mut row = Buf::<20>::new();
+        let _ = uwrite!(row, "{}.{}", hit / 100_000, (hit / 100) % 1000);
+        line(lcd, 132 + i as i32 * 18, row.as_bytes());
+    }
+    line(lcd, 250, b"Hold BACK: Exit");
 }
 
 fn title(lcd: &mut impl Panel, text: &[u8]) {

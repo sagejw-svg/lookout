@@ -226,6 +226,8 @@ pub struct SimCore {
     boot_end: u32,
     /// BOOT-18: the boot animation still has frames to draw (the logo screen; the owner card stays still).
     boot_anim: bool,
+    /// Last Lookout boot frame time, so the next frame updates the sweep without clearing the screen.
+    boot_prev: Option<u32>,
     off_at: Option<u32>,
     off: bool,
     // Parts held by the keyboard and by the mouse; the knob half last clicked and until when it shows; PTT.
@@ -480,6 +482,7 @@ impl SimCore {
             booting: true,
             boot_end: BOOT_MS,
             boot_anim: false,
+            boot_prev: None,
             off_at: None,
             off: false,
             kb_held: Vec::new(),
@@ -561,8 +564,10 @@ impl SimCore {
         if self.boot_anim {
             let build = ferrite_ui::lookout_boot::build_line(false, false);
             ferrite_ui::lookout_boot::draw(&mut self.lcd, &info, 0, build.as_bytes());
+            self.boot_prev = Some(0);
         } else {
             boot::draw(&mut self.lcd, &info);
+            self.boot_prev = None;
         }
     }
 
@@ -572,8 +577,13 @@ impl SimCore {
         let t = self.now.saturating_sub(self.boot_end.saturating_sub(BOOT_MS));
         let set = *self.app.settings();
         let info = BootInfo { version: VERSION, callsign: set.boot_callsign(), line: set.boot_line(), owner: set.boot_owner(), checks: &CHECKS, note: None };
-        let build = ferrite_ui::lookout_boot::build_line(false, false);
-        ferrite_ui::lookout_boot::draw(&mut self.lcd, &info, t, build.as_bytes());
+        if let Some(prev) = self.boot_prev {
+            ferrite_ui::lookout_boot::advance(&mut self.lcd, &info, prev, t);
+        } else {
+            let build = ferrite_ui::lookout_boot::build_line(false, false);
+            ferrite_ui::lookout_boot::draw(&mut self.lcd, &info, t, build.as_bytes());
+        }
+        self.boot_prev = Some(t);
         self.boot_anim = t < boot::LOGO_MS;
     }
 

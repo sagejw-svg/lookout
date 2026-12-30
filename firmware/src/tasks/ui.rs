@@ -485,6 +485,8 @@ pub async fn task() {
     // The boot screen is drawn whole once, then only its progress as checks finish (BOOT-9; a whole redraw per
     // check flashed the logo on the radio). Whole again only if a failure turns the owner card into the logo.
     let mut shown: Option<(bool, [u8; 8])> = None;
+    // Lookout boot: the first frame paints the screen. Later frames move only the sweep and the waterfall.
+    let mut boot_prev: Option<u32> = None;
     loop {
         for (c, s) in checks.iter_mut().zip(&CHECK_STATE) {
             c.state = match s.load(Relaxed) {
@@ -518,24 +520,28 @@ pub async fn task() {
         let ms = start.elapsed().as_millis() as u32;
         match shown {
             Some((card_shown, _)) if card_shown && card_shown == now.0 && shown != Some(now) => boot::update(&mut lcd, &info),
-            Some(_) if shown != Some(now) => {
+            Some(_) if now.0 && shown != Some(now) => {
                 let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
                 ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
             }
-            Some(_) if shown == Some(now) => {}
-            _ if animating => {
+            // First frame paints the Lookout screen or the owner card. A failed card falls back to the Lookout screen.
+            // Later Lookout frames use advance and do not clear the screen.
+            _ if shown.is_none() || (!now.0 && boot_prev.is_none()) => {
                 let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
                 ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
+                if !now.0 {
+                    boot_prev = Some(ms);
+                }
             }
-            _ => {
-                let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
-                ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
-            }
+            _ => {}
         }
         // Lookout's sweep runs for the logo's 1.5 s. It does not lengthen the boot. The owner card stays Ferrite's.
-        if animating && shown.is_some() {
-            let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
-            ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
+        // Later frames do not clear the screen, and the backlight stays at the level set before this loop.
+        if animating && !now.0 {
+            if let Some(prev) = boot_prev.filter(|&prev| prev != ms) {
+                ferrite_ui::lookout_boot::advance(&mut lcd, &info, prev, ms);
+                boot_prev = Some(ms);
+            }
             animating = ms < boot::LOGO_MS;
         }
         shown = Some(now);
@@ -722,6 +728,8 @@ pub async fn task() {
     let mut idle_low_mark = crate::IDLE_LOW_US.load(Relaxed);
     let (mut low_us, mut speed_at) = (0u64, Instant::now());
     let mut bat_logged = 0u32;
+    let mut stack_at = 0u32;
+    let mut stack_sampled = false;
     let mut battery = ferrite_core::battery::Battery::default();
     // About and Self-test (SELF-5 to SELF-7): what the boot checks found. The BK4829s from the Radio task's
     // snapshot below; the SI4732 isn't tested at boot; the SSB patch's state is the store's (kept up below:
@@ -896,6 +904,13 @@ pub async fn task() {
                 cat_kick();
             }
         }
+        // SBAR-23: sample as soon as the UI task runs. The old path waited for the 10 s battery log,
+        // and only while a battery reading was already shown, so link `ui` read stack_free 0 after boot.
+        if !stack_sampled || now_ms().wrapping_sub(stack_at) >= 10_000 {
+            stack_sampled = true;
+            stack_at = now_ms();
+            dev.stack_free = crate::hal::sys::stack_free();
+        }
         // Every pass, bring-up log or not (inside the `!bringup::ON` branch they never updated About). PWR-20: the battery from the Radio task's PA1 reading, with the user trim (10 mV steps).
         let raw = crate::chan::BATTERY_RAW.load(Relaxed);
         // PWR-22: the percentage on this radio's gauge, averaged, held while keyed and after, slow to rise
@@ -928,8 +943,6 @@ pub async fn task() {
             // the reading now, the averaged one the % comes from, and the %.
             if now_ms().wrapping_sub(bat_logged) >= 10_000 {
                 bat_logged = now_ms();
-                // SBAR-23: the stack's high-water mark (a walk of up to its whole size, so only every 10 s).
-                dev.stack_free = crate::hal::sys::stack_free();
                 // DEC-7.2: the chip decoders' longest gap between turns in these 10 s
                 dev.decoder_gap_ms = crate::tasks::radio::DECODER_GAP_MS.swap(0, core::sync::atomic::Ordering::Relaxed);
                 // SELF-9.1: CPU = the share of these 10 s the thread executor wasn't asleep (the interrupt executors

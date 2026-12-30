@@ -77,6 +77,7 @@ pub fn is_page(page: u8) -> bool {
 /// Open the launcher. `from` is 0 for home and 1 for the activity scan.
 pub fn open_launcher(app: &mut App, from: u8) -> Screen {
     app.lookout_from = from;
+    app.lookout_menu_sub = false;
     if app.safe_boot {
         return sigint::open_page(app, 16);
     }
@@ -463,11 +464,25 @@ fn ask_train(app: &mut App) {
     let n = (app.v8.train_lesson as usize + 2).min(KOCH.len());
     let asked = KOCH[app.now as usize % n];
     app.v8.train_asked = asked;
-    for i in 0..4 {
-        app.v8.train_choice[i] = KOCH[(app.now as usize + i * 3 + 1) % n];
+    // Four distinct letters. The first lesson has only two Koch letters, so the
+    // other choices come from the next letters in the same alphabet.
+    let pool = n.max(4).min(KOCH.len());
+    let mut choice = [0u8; 4];
+    choice[0] = asked;
+    let mut filled = 1usize;
+    let mut k = 1usize;
+    while filled < 4 && k < 64 {
+        let ch = KOCH[(app.now as usize + k * 5) % pool];
+        if !choice[..filled].contains(&ch) {
+            choice[filled] = ch;
+            filled += 1;
+        }
+        k += 1;
     }
-    let slot = (app.now as usize) % 4;
-    app.v8.train_choice[slot] = asked;
+    let rot = app.now as usize % 4;
+    for i in 0..4 {
+        app.v8.train_choice[i] = choice[(i + rot) % 4];
+    }
 }
 
 #[cfg(not(feature = "bench"))]
