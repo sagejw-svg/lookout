@@ -468,6 +468,12 @@ Key 8 on the activity scan. Every tool is receive only. PTT still shows `receive
 
 Channel scans use Ferrite 0.9.20 dual scan (MENU 0 1 6) when the list spans both bands. The activity scanner stays a range scan: dual scan is a channel-list walk, and a range sweep does not fit that list.
 
+## Bugs and ideas
+
+Report Lookout bugs and ideas at [github.com/sagejw-svg/lookout/issues](https://github.com/sagejw-svg/lookout/issues). Only a bug that also happens on official Ferrite goes upstream to Ferrite. [Discussions](https://github.com/sagejw-svg/lookout/discussions) are for ideas and questions. Pull requests use a DCO sign-off under the PolyForm Noncommercial license. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Lookout Discord: to be added.
+
 ## License
 
 Lookout is a changed work based on Ferrite. The Ferrite code remains under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Keep `LICENSE.md` and the Required Notice with any copy.
