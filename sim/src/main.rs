@@ -139,8 +139,17 @@ fn main() {
     ];
     let info = BootInfo { version: VERSION, callsign: Some(b"VA7FER"), line: Some(b"VA7FER"), owner: None, checks: &checks, note: None };
     let mut fb = FrameBuffer::new();
-    boot::draw(&mut fb, &info);
+    let build = ferrite_ui::lookout_boot::build_line(false, false);
+    ferrite_ui::lookout_boot::draw(&mut fb, &info, 800, build.as_bytes());
     save(&fb, "boot", scale);
+    ferrite_ui::lookout_boot::draw(&mut fb, &info, 200, build.as_bytes());
+    save(&fb, "boot-lookout-200", scale);
+    ferrite_ui::lookout_boot::draw(&mut fb, &info, 600, build.as_bytes());
+    save(&fb, "boot-lookout-600", scale);
+    ferrite_ui::lookout_boot::draw(&mut fb, &info, 1000, build.as_bytes());
+    save(&fb, "boot-lookout-1000", scale);
+    ferrite_ui::lookout_boot::draw(&mut fb, &info, 1400, build.as_bytes());
+    save(&fb, "boot-lookout-1400", scale);
     let mut failed = checks;
     failed[1] = Check { label: "SPI flash", value: "no answer", state: State::Fail };
     boot::draw(&mut fb, &BootInfo { checks: &failed, ..info });
@@ -465,8 +474,20 @@ fn main() {
     press(&mut app, Key::Digit(6), 400, &mut t);
     shot!(400, "activity-settings");
     home(&mut app, &mut t);
-    app.open_scan_page(15);
     shot!(400, "activity-packs");
+    home(&mut app, &mut t);
+    let _ = ferrite_core::spots::book_mut().copy_preset(1);
+    app.open_scan_page(34);
+    shot!(400, "lookout-locations");
+    // Presets come first. The copied user location is the next row.
+    for _ in 0..5 {
+        press(&mut app, Key::Down, 100, &mut t);
+    }
+    press(&mut app, Key::Menu, 100, &mut t);
+    shot!(400, "lookout-location-edit");
+    home(&mut app, &mut t);
+    app.open_scan_page(37);
+    shot!(400, "lookout-location-picker");
     home(&mut app, &mut t);
     app.open_scan_page(11);
     shot!(400, "activity-selftest");

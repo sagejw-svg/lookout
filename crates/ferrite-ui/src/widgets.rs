@@ -1816,7 +1816,9 @@ impl StatusBar {
         // "3H") or UP; white over an hour away, amber within it, green overhead. 16 px, left of the others.
         // (Ferrite XL: "UP" and "59" in its 16 px bold are 22 px: a wider slot)
         const SAT_W: i32 = if crate::fonts::SBAR_SQUEEZE { 26 } else { 20 };
-        if self.sat != 0 {
+        // GPS, Bluetooth and Dry TX together leave the pass mark no room beside the clock. Drawing it anyway
+        // puts "06" on the clock and outside this half of the bar.
+        if self.sat != 0 && x - SAT_W >= W / 2 + CLOCK_HALF {
             x -= SAT_W;
             let m = self.sat & SAT_UP;
             let c = if m == SAT_UP { GREEN } else if m <= 60 { AMBER } else { TEXT };

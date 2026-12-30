@@ -33,12 +33,13 @@ type Flat = BTreeMap<String, Value>;
 
 /// Changed by an update on purpose: from releases up to this one, the values whose place starts so, what they are
 /// now (None: gone), and why.
-const ON_PURPOSE: [(Version, &str, Option<&str>, &str); 5] = [
+const ON_PURPOSE: [(Version, &str, Option<&str>, &str); 6] = [
     ((0, 9, 4), "settings.sq_chip", None, "the 0 9 5 of before 0.9.5: Software squelch is everyone's default since (SQL-18)"),
     ((0, 9, 12), "settings.term_colour", None, "Terminal colour went with the VT100 terminal (decision 570)"),
     ((0, 9, 13), "heard.", None, "a stored station keeps its symbol: Heard is cleared once (APRS-3.3, 0.9.14's notes, ferrite#593)"),
     ((0, 9, 11), "pictures.1.", None, "slot 1 is a second picture to send, one received is kept (decision 558)"),
     ((0, 9, 19), "settings.extend_tx", Some("false"), "Lookout keeps Extend TX off: transmit stays in the US amateur bands"),
+    ((0, 9, 20), "settings.extend_tx", Some("false"), "Lookout keeps Extend TX off: transmit stays in the US amateur bands"),
 ];
 
 /// Settings that were a bool and hold a number since: an older release's off and on are 0 and 1 (its byte is the same).

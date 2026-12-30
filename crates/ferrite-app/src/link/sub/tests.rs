@@ -785,3 +785,68 @@ fn heard_events_with_symbols() {
         assert!(seen >= 1, "a station heard (with {with})");
     }
 }
+
+/// Lookout live view: `SUBSCRIBE` with the Lookout flag pushes a compact status, a hit carries tone, DTMF, tag and GPS,
+/// keypad keys are allowed, and PTT, tune and writes are refused.
+#[test]
+fn lookout_live_is_read_only_and_compact() {
+    use ferrite_core::link::{event::LOOKOUT, event::LOOKOUT_EV, lookout as lk};
+    let mut pc = Pc::new(true);
+    pc.app.gps_ok = true;
+    pc.app.gps_lat = 350_000_000;
+    pc.app.gps_lon = -1_200_000_000;
+    pc.app.gps_sats = 7;
+    pc.app.sigint_dev = (3, true, 7400, 81);
+    pc.live.slots[0].freq = ferrite_core::freq::mhz(146) + 52_000;
+    pc.live.slots[0].rssi_raw = -72;
+    pc.live.slots[0].scanning = true;
+    let mut hit = ferrite_core::sigint::Hit::heard(pc.live.slots[0].freq, 9, 14 * 60, -72, 1000, *b"12#\0\0\0\0\0", 3);
+    hit.gps = true;
+    hit.lat = pc.app.gps_lat;
+    hit.lon = pc.app.gps_lon;
+    hit.close = true;
+    assert!(pc.app.sigint.note(hit));
+    assert_eq!(pc.ask(msg::SUBSCRIBE, &[0, 0, LOOKOUT]).0, 0);
+    assert!(pc.link.lookout_ro());
+    assert_eq!(pc.ask(msg::KEY, &[6, 2]).0, 0, "MENU is a keypad key");
+    assert_eq!(pc.ask(msg::KEY, &[ferrite_core::link::key::PTT, ferrite_core::link::key::ON, ferrite_core::link::key::ACTIVE]).0, Status::Refused as u8);
+    assert_eq!(pc.ask(msg::TUNE, &[0, 0]).0, Status::Refused as u8);
+    assert_eq!(pc.ask(msg::WRITE, &[0, 0, 0, 0, 0, 1, 1]).0, Status::Refused as u8);
+    assert_eq!(pc.ask(msg::INFO, &[]).0, 0, "reads stay open");
+    let evs = pc.events(600);
+    let hit_ev = evs.iter().find(|e| e.first() == Some(&LOOKOUT_EV) && e.get(1) == Some(&lk::HIT)).expect("hit event");
+    assert!(hit_ev.len() <= 48, "hit {} bytes", hit_ev.len());
+    assert_eq!(u32::from_le_bytes(hit_ev[2..6].try_into().unwrap()), pc.live.slots[0].freq);
+    assert_eq!(u16::from_le_bytes(hit_ev[10..12].try_into().unwrap()), 1000, "tone");
+    assert_eq!(hit_ev[12], 3, "DTMF length");
+    assert_eq!(&hit_ev[13..16], b"12#");
+    assert_ne!(hit_ev[21] & lk::HIT_GPS, 0);
+    assert_ne!(hit_ev[21] & lk::HIT_CLOSE, 0);
+    assert!(hit_ev[34..42].iter().any(|&b| b != 0), "frequency label");
+    let st = evs.iter().find(|e| e.first() == Some(&LOOKOUT_EV) && e.get(1) == Some(&lk::STATUS)).expect("status event");
+    assert!(st.len() <= 82, "status {} bytes", st.len());
+    assert_ne!(st[2] & lk::SCANNING, 0);
+    assert_ne!(st[2] & lk::GPS_FIX, 0);
+    assert_eq!(st[19], 81, "battery percent");
+    assert_eq!(i32::from_le_bytes(st[23..27].try_into().unwrap()), pc.app.gps_lat);
+    // Bluetooth status stays near two records a second, inside the 200 byte event budget.
+    let mut bt = Pc::new(false);
+    bt.live.slots[0].scanning = true;
+    assert_eq!(bt.ask(msg::SUBSCRIBE, &[0, 0, LOOKOUT]).0, 0);
+    let again = bt.events(1100);
+    let statuses = again.iter().filter(|e| e.first() == Some(&LOOKOUT_EV) && e.get(1) == Some(&lk::STATUS)).count();
+    assert!((1..=3).contains(&statuses), "status rate {statuses}");
+}
+
+/// Lookout live view on Bluetooth waits for the PIN, as every other request does.
+#[test]
+fn lookout_live_needs_the_pin_on_bluetooth() {
+    use ferrite_core::link::event::LOOKOUT;
+    let mut bt = Pc::new(false);
+    (bt.app.set.pin, bt.app.set.pin_len, bt.app.set.pin_mode) = (1234, 4, 1);
+    assert_eq!(bt.ask(msg::HELLO, &[ferrite_core::link::PROTOCOL]).1[2], 0, "AUTH first");
+    assert_eq!(bt.ask(msg::SUBSCRIBE, &[0, 0, LOOKOUT]).0, Status::NotAuthorised as u8);
+    assert_eq!(bt.ask(msg::AUTH, b"1234").0, 0);
+    assert_eq!(bt.ask(msg::SUBSCRIBE, &[0, 0, LOOKOUT]).0, 0);
+    assert!(bt.link.lookout_ro());
+}

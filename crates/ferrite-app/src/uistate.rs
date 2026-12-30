@@ -10,6 +10,7 @@
 //!   something, the time since the last, the backlight off, the key lock, the active slot, the slot transmitting,
 //!   remote PTT, the exclusive mode running (MODE-1: off, scope, strip, tone, counter, fm, hf, xb) and whether
 //!   broadcast FM plays.
+//! - `si4732 on=0|1 sent=0|1 tune=KHZ`: whether the SI4732 is on, whether a tune was sent, and the frequency it reports.
 //! - `bar lock=0 scan=0 watch=0 inbox=0 alert=0 gps=fix bt_on=1 bt=0 battery=80 low=0 cutoff=0 dry=0 lpm=0 vox=0 clock=14:32 utc=0 call=""`: the status bar
 //!   (`call` the callsign drawn in the clock's place with no time, SBAR-2); while locked `lockmode=keypad`,
 //!   `allbutptt` or `all` follows `lock=1` (KEY-14). On a fixed supply (the RM-08) `supply=13800 tier=0` (the volts
@@ -98,6 +99,9 @@ pub fn line<S: ChannelStore>(_app: &App, _st: &S, _dev: &Device, _live: &LiveAll
     out.clear();
     false
 }
+
+#[cfg(all(feature = "pixel-mirror", not(feature = "screen-readback")))]
+pub fn each_line<S: ChannelStore>(_app: &mut App, _st: &S, _dev: &Device, _live: &LiveAll, _texts: bool, _buf: &mut Line, _f: &mut dyn FnMut(&[u8])) {}
 
 #[cfg(all(feature = "pixel-mirror", not(feature = "screen-readback")))]
 pub fn line_all<S: ChannelStore>(_app: &mut App, _st: &S, _dev: &Device, _live: &LiveAll, _texts: bool, _i: u16, out: &mut Line) -> bool {
@@ -484,6 +488,16 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
         // View paints a `t` line's `-` (the screen's own background) and its own parts in the radio's colours
         kns(l, "fm leave theme", &[app.radio.fm_on as u32, app.lpm_leave_progress().unwrap_or(0) as u32, ferrite_ui::theme::get() as u32]);
     }
+    // SI4732 power and the frequency it is tuned to, so a survey can be checked over the link.
+    if let Some(l) = d.ln() {
+        let tune = match cx.live.mode {
+            ferrite_core::msg::ModeLive::Fm { freq, .. } => freq,
+            _ => 0,
+        };
+        let on = matches!(cx.live.mode, ferrite_core::msg::ModeLive::Fm { .. }) || app.radio.fm_on;
+        l.push(b"si4732");
+        kns(l, "on sent tune", &[on as u32, app.radio.fm_sent as u32, tune as u32]);
+    }
     // LINK-13.4: receive audio's blocks made, dropped in the radio's queue, and the times one waited for room in the
     // cable's ring (decision 290; once any).
     // TERM-32.1, LINK-13.8 (decision 294): PA2's counts at a rail, the last second's peak and the stream's gain.
@@ -666,11 +680,146 @@ fn home_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
     aprs_sq_line(app, cx, d);
 }
 
+/// Lookout scanner pages: the values the screen draws, so a remote `ui` can see a hit, a burst, or the survey.
+fn scansig_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: crate::screens::sigint::SigScan, d: &mut Desc) {
+    let lv = cx.live.slots[app.active as usize];
+    if let Some(l) = d.ln() {
+        l.push(b"scan");
+        kns(l, "page hits", &[s.page as u32, app.sigint.len() as u32]);
+        let _ = uwrite!(l, " rssi={}", lv.rssi_raw);
+        if s.hold != 0 {
+            let _ = uwrite!(l, " hold={}", s.hold);
+        }
+        if s.jump_back != 0 {
+            let _ = uwrite!(l, " jump={}", s.jump_back);
+        }
+    }
+    if let Some(l) = d.ln() {
+        l.push(b"scanwx");
+        kns(l, "on", &[app.prefs.scan_wx as u32]);
+    }
+    if let Some(l) = d.ln() {
+        let u = crate::screens::unattended::run();
+        l.push(b"unattended");
+        kns(
+            l,
+            "on step hits fresh alerts dark boot dwell batt duty count",
+            &[
+                u.on as u32,
+                u.step as u32,
+                u.hits as u32,
+                u.fresh as u32,
+                u.alerts as u32,
+                app.v5.dark as u32,
+                app.prefs.unattended_boot as u32,
+                app.prefs.unattended_dwell_s as u32,
+                app.prefs.unattended_batt as u32,
+                app.prefs.unattended_duty as u32,
+                u.count as u32,
+            ],
+        );
+        l.push(b" ");
+        l.push(crate::screens::unattended::step_name(u.step));
+    }
+    if matches!(s.page, 21 | 22 | 23 | 42) {
+        if let Some(l) = d.ln() {
+            let book = ferrite_core::closecall::book();
+            l.push(b"close");
+            kns(l, "page n hold", &[s.page as u32, book.n as u32, app.prefs.cc_hold_ms as u32]);
+            let _ = uwrite!(l, " saved={}", (!app.store_ro) as u32);
+            if s.hold != 0 {
+                let _ = uwrite!(l, " freq={}", s.hold);
+            }
+            if let Some(hit) = book.get(0) {
+                let _ = uwrite!(l, " first={} tone={} rssi={}", hit.freq, hit.tone, hit.rssi);
+            }
+        }
+    }
+    if matches!(s.page, 12..=14) {
+        if let Some(l) = d.ln() {
+            let (len, pct, eta) = crate::screens::sigint::birdie_eta(s.sel, s.at);
+            let freq = ferrite_core::sigint::birdie_point(s.at.min(len.saturating_sub(1))).map(|p| p.freq).unwrap_or(0);
+            l.push(b"birdie");
+            kns(l, "page sweep pct", &[s.page as u32, s.sel as u32 + 1, pct as u32]);
+            let _ = uwrite!(l, " freq={} eta={} found={} saved={}", freq, eta, app.prefs.birdie_n, (!app.store_ro) as u32);
+            for birdie in app.prefs.birdie.iter().take(app.prefs.birdie_n as usize) {
+                let _ = uwrite!(l, " {}", birdie.0);
+            }
+        }
+    }
+    if let Some(l) = d.ln() {
+        l.push(b"sess");
+        kns(l, "n", &[app.scan_skip_n as u32]);
+        if app.scan_skip_n > 0 {
+            let _ = uwrite!(l, " freq={}", app.scan_skip[app.scan_skip_n as usize - 1]);
+        }
+    }
+    // Listen on hit, and the receive-audio counters even while they are still zero. `spk` on the status
+    // bar is the speaker-mic, not the speaker amp. `heard` is the slot squelch while a listen is open.
+    if let Some(l) = d.ln() {
+        let listening = crate::screens::sigint::listen_wanted(app, s.hold) && matches!(s.page, 1 | 4);
+        let heard = listening && (lv.squelch_open || lv.carrier);
+        l.push(b"listen");
+        kns(
+            l,
+            "on hang heard sq dark made",
+            &[
+                app.prefs.listen_hit as u32,
+                app.prefs.listen_hang_ms as u32,
+                heard as u32,
+                lv.squelch_open as u32,
+                app.v5.dark as u32,
+                cx.dev.audio[0],
+            ],
+        );
+    }
+    if s.page == 6 {
+        let floor = if s.floor_seen { s.floor } else { ferrite_core::sigint::FLOOR_START };
+        if let Some(l) = d.ln() {
+            l.push(b"peak");
+            match app.sigint.strongest_peak(&app.prefs, ferrite_core::sigint::Profile::from_id(s.profile).bands_wx(app.prefs.scan_wx), floor) {
+                Some((freq, rssi)) => {
+                    let _ = uwrite!(l, " freq={} rssi={}", freq, rssi);
+                }
+                None => l.push(b" none"),
+            }
+        }
+    }
+    if s.page == 33 {
+        if let Some(l) = d.ln() {
+            let (name, freq) = ferrite_core::lookout5::lora_preset(app.v5.lora_sel);
+            l.push(b"lora ");
+            q(l, name.as_bytes());
+            let _ = uwrite!(l, " freq={}", freq);
+            l.push(if app.v5.lora_heard { b" \"Burst heard\"".as_slice() } else { b" \"Listening\"".as_slice() });
+        }
+    }
+    if matches!(s.page, 25 | 26) {
+        if let Some(l) = d.ln() {
+            l.push(b"survey");
+            kns(
+                l,
+                "on khz phase stations",
+                &[app.v5.survey_on as u32, app.v5.survey_khz as u32, app.v5.survey_phase as u32, app.v5.station_n as u32],
+            );
+        }
+        for st in app.v5.stations.iter().take(app.v5.station_n as usize) {
+            if let Some(l) = d.ln() {
+                l.push(b"station ");
+                let _ = uwrite!(l, "{} ", st.freq);
+                q(l, &st.ps);
+                let _ = uwrite!(l, " pi={}", st.pi);
+            }
+        }
+    }
+}
+
 /// What each screen adds: the same values its `render` draws.
 #[inline(never)]
 fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
     use screens::*;
     match app.screen {
+        Screen::ScanSig(s) => scansig_lines(app, cx, s, d),
         Screen::Home => home_lines(app, cx, d),
         Screen::Quick(qk) => {
             if quick::fm_rows(app) {
@@ -1286,7 +1435,7 @@ fn sat_lines(app: &App, s: &screens::sat::SatScr, d: &mut Desc) {
             State::NoClock => b"no-clock",
         };
         kq(l, "state", st);
-        kns(l, "done all passes alarm picker", &[sh.done as u32, sh.all as u32, sh.rows as u32, app.sat.alarm_lead as u32, s.picker as u32]);
+        kns(l, "done all passes alarm picker", &[sh.done as u32, sh.all as u32, sh.rows as u32, app.sat_data().alarm().map_or(0, |_| app.sat.alarm_lead as u32), s.picker as u32]);
     }
     // SAT-22: the satellite's options, as the options pages give theirs
     if s.opt != 0 {
@@ -1513,6 +1662,8 @@ fn ask(d: &mut Desc, what: &[u8], tail: &[u8], text: &[u8]) {
 fn slot_word(l: &mut Line, s: u8) {
     if (s as usize) < SLOTS {
         let _ = uwrite!(l, " slot={}", letter(s) as char);
+    } else if s == crate::sat::SAT_SLOT {
+        l.push(b" slot=SAT");
     } else {
         l.push(b" slot=HF");
     }

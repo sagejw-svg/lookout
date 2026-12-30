@@ -3,25 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lookout v5 Manual &amp; Hardware Testing Checklist</title>
+  <title>Lookout v7 Manual</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-
 <header class="topbar">
   <div class="wrap topbar-inner">
     <a class="brand" href="index.html">
       <span class="brand-dot" aria-hidden="true"></span>
       <span>LOOKOUT</span>
-      <small>v5 · UNOFFICIAL</small>
+      <small>v7 · UNOFFICIAL</small>
     </a>
     <nav class="links">
-      <a href="index.html" class="">Home</a>
+      <a href="index.html">Home</a>
       <a href="index.html#features">Features</a>
       <a href="index.html#screenshots">Screenshots</a>
       <a href="index.html#install">Install &amp; Live View</a>
       <a href="index.html#downloads">Downloads</a>
-      <a href="simulator.html" class="">Try in Browser</a>
+      <a href="simulator.html">Try in Browser</a>
       <a href="manual.html" class="active">Manual</a>
       <a href="https://github.com/sagejw-svg/lookout" target="_blank" rel="noopener">GitHub</a>
     </nav>
@@ -29,7 +28,7 @@
 </header>
 <div class="notice-banner">
   <div class="wrap">
-    <strong>Unofficial build — untested on hardware.</strong> Lookout is built from <a href="https://ferritefw.dev/" target="_blank" rel="noopener">Ferrite</a> (commit <code>3e444b2</code>) for personal, noncommercial use. It is not an official Ferrite release and is not supported or endorsed by the Ferrite project.
+    <strong>Unofficial build — untested on hardware.</strong> Lookout is built from <a href="https://ferritefw.dev/" target="_blank" rel="noopener">Ferrite</a> tag <code>v0.9.20</code> (commit <code>a685955</code>) for personal, noncommercial use. It is not an official Ferrite release and is not supported or endorsed by the Ferrite project.
   </div>
 </div>
 
@@ -39,48 +38,27 @@
     <aside class="toc">
       <h4>Contents</h4>
       <ul>
-        <li style="padding-left:0"><a href="#readme-lookout">Lookout</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-why-this-base">Why this base</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-hardware">Hardware</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-features">Features</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-keys-on-the-activity-scan">Keys on the activity scan</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-before-you-flash">Before you flash</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-what-was-tested">What was tested</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-risks">Risks</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-lookout-v5-tools">Lookout v5 tools</a></li>
-<li style="padding-left:0.75rem"><a href="#readme-license">License</a></li>
-<li style="padding-left:0"><a href="#testing-day-one-checks">Day-one checks</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-1-flash-the-bring-up-image">1. Flash the bring-up image</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-2-bluetooth-bench-check">2. Bluetooth bench check</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-3-two-full-chip-backups">3. Two full-chip backups</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-4-verify-the-backup">4. Verify the backup</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-5-flash-lookout">5. Flash Lookout</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-6-self-test">6. Self-test</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-7-birdie-search">7. Birdie search</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-8-gps-and-close-call">8. GPS and Close Call</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-9-bluetooth-after-the-full-image">9. Bluetooth after the full image</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-10-on-air-checks">10. On-air checks</a></li>
-<li style="padding-left:0.75rem"><a href="#testing-restore-stock">Restore stock</a></li>
+        <li style="padding-left:0"><a href="#readme-lookout">Lookout</a></li><li style="padding-left:0.75rem"><a href="#readme-why-this-base">Why this base</a></li><li style="padding-left:0.75rem"><a href="#readme-hardware">Hardware</a></li><li style="padding-left:0.75rem"><a href="#readme-features">Features</a></li><li style="padding-left:0.75rem"><a href="#readme-activity-scan">Activity scan</a></li><li style="padding-left:0.75rem"><a href="#readme-log-and-new-signal-alert">Log and new-signal alert</a></li><li style="padding-left:0.75rem"><a href="#readme-live-view">Live view</a></li><li style="padding-left:0.75rem"><a href="#readme-unattended-watch">Unattended watch</a></li><li style="padding-left:0.75rem"><a href="#readme-boot-screen">Boot screen</a></li><li style="padding-left:0.75rem"><a href="#readme-day-one-checks">Day-one checks</a></li><li style="padding-left:0.75rem"><a href="#readme-self-test">Self-test</a></li><li style="padding-left:0.75rem"><a href="#readme-scan-settings-ignore-list-and-battery">Scan settings, ignore list, and battery</a></li><li style="padding-left:0.75rem"><a href="#readme-birdie-search">Birdie search</a></li><li style="padding-left:0.75rem"><a href="#readme-label-packs">Label packs</a></li><li style="padding-left:0.75rem"><a href="#readme-gps">GPS</a></li><li style="padding-left:0.75rem"><a href="#readme-close-call">Close Call</a></li><li style="padding-left:0.75rem"><a href="#readme-bluetooth">Bluetooth</a></li><li style="padding-left:0.75rem"><a href="#readme-safe-boot">Safe boot</a></li><li style="padding-left:0.75rem"><a href="#readme-transmit-lock">Transmit lock</a></li><li style="padding-left:0.75rem"><a href="#readme-normal-radio-use">Normal radio use</a></li><li style="padding-left:0.75rem"><a href="#readme-soft-keys-on-lookout-screens">Soft keys on Lookout screens</a></li><li style="padding-left:0.75rem"><a href="#readme-keys-on-the-activity-scan">Keys on the activity scan</a></li><li style="padding-left:0.75rem"><a href="#readme-before-you-flash">Before you flash</a></li><li style="padding-left:0.75rem"><a href="#readme-1-back-up-the-radio">1. Back up the radio</a></li><li style="padding-left:0.75rem"><a href="#readme-2-flash-lookout">2. Flash Lookout</a></li><li style="padding-left:0.75rem"><a href="#readme-3-restore-stock-firmware-and-calibration">3. Restore stock firmware and calibration</a></li><li style="padding-left:0.75rem"><a href="#readme-what-was-tested">What was tested</a></li><li style="padding-left:0.75rem"><a href="#readme-risks">Risks</a></li><li style="padding-left:0.75rem"><a href="#readme-lookout-v5-tools">Lookout v5 tools</a></li><li style="padding-left:0.75rem"><a href="#readme-license">License</a></li><li style="padding-left:0"><a href="#testing-day-one-checks">Day-one checks</a></li><li style="padding-left:0.75rem"><a href="#testing-1-flash-the-bring-up-image">1. Flash the bring-up image</a></li><li style="padding-left:0.75rem"><a href="#testing-2-bluetooth-bench-check">2. Bluetooth bench check</a></li><li style="padding-left:0.75rem"><a href="#testing-3-two-full-chip-backups">3. Two full-chip backups</a></li><li style="padding-left:0.75rem"><a href="#testing-4-verify-the-backup">4. Verify the backup</a></li><li style="padding-left:0.75rem"><a href="#testing-5-flash-lookout">5. Flash Lookout</a></li><li style="padding-left:0.75rem"><a href="#testing-6-self-test">6. Self-test</a></li><li style="padding-left:0.75rem"><a href="#testing-7-birdie-search">7. Birdie search</a></li><li style="padding-left:0.75rem"><a href="#testing-8-gps-and-close-call">8. GPS and Close Call</a></li><li style="padding-left:0.75rem"><a href="#testing-8a-locations">8a. Locations</a></li><li style="padding-left:0.75rem"><a href="#testing-8b-live-view-and-boot-screen">8b. Live view and boot screen</a></li><li style="padding-left:0.75rem"><a href="#testing-9-bluetooth-after-the-full-image">9. Bluetooth after the full image</a></li><li style="padding-left:0.75rem"><a href="#testing-10-on-air-checks">10. On-air checks</a></li><li style="padding-left:0.75rem"><a href="#testing-listen-on-hit">Listen on hit</a></li><li style="padding-left:0.75rem"><a href="#testing-soft-keys">Soft keys</a></li><li style="padding-left:0.75rem"><a href="#testing-scan-wx">Scan WX</a></li><li style="padding-left:0.75rem"><a href="#testing-noaa-receive">NOAA receive</a></li><li style="padding-left:0.75rem"><a href="#testing-local-2-m-repeater">Local 2 m repeater</a></li><li style="padding-left:0.75rem"><a href="#testing-dtmf">DTMF</a></li><li style="padding-left:0.75rem"><a href="#testing-airband">Airband</a></li><li style="padding-left:0.75rem"><a href="#testing-log-across-a-power-off">Log across a power-off</a></li><li style="padding-left:0.75rem"><a href="#testing-cable-export">Cable export</a></li><li style="padding-left:0.75rem"><a href="#testing-v5-tools">v5 tools</a></li><li style="padding-left:0.75rem"><a href="#testing-restore-stock">Restore stock</a></li>
       </ul>
     </aside>
     <main class="prose">
-      <div id="readme"><h1 id="readme-lookout">Lookout</h1>
-<p>Lookout is unofficial firmware for the Radtel RT-950 Pro. It adds a receive-only activity scanner and keeps ordinary amateur-radio use. It is built from <a href="https://ferritefw.dev/" target="_blank" rel="noopener">Ferrite</a> commit <code>3e444b265287f4549cd36151cad98db78e51a10d</code>, main on 28 Dec 2026, one day after tag <code>v0.9.19</code> (<code>6c46f54</code>). It is not a Ferrite release, and the Ferrite project does not support it.</p>
+      <h1 id="readme-lookout">Lookout</h1>
+<p>Lookout is unofficial firmware for the Radtel RT-950 Pro. It adds a receive-only activity scanner and keeps ordinary amateur-radio use. It is built from <a href="https://ferritefw.dev/">Ferrite</a> tag <code>v0.9.20</code>, commit <code>a6859551e48272c637498dae2465b8a7daee040f</code>. It is not a Ferrite release, and the Ferrite project does not support it.</p>
 <p>This build is for personal, noncommercial use by a licensed amateur. Transmit stays inside the US amateur bands.</p>
 <h2 id="readme-why-this-base">Why this base</h2>
-<p>Lookout is forked from upstream Ferrite at commit <code>3e444b265287f4549cd36151cad98db78e51a10d</code> (merge of Ferrite pull request 889, 28 Dec 2026). That tree has <code>bootpic.rs</code> and does not have <code>scan/dual.rs</code> or <code>tasks/radio/mate.rs</code>. Tag <code>v0.9.19</code> (<code>6c46f54</code>, 27 Dec 2026) is older: it has no <code>bootpic.rs</code>. Ferrite <code>main</code> at <code>0dfb974</code> (29 Dec 2026) is newer: it has dual-chip scanning, which this tree does not.</p>
-<p>Ferrite is the firmware that already runs as a daily transceiver on this radio: dual BK4829, the SI4732, the stock bootloader, calibration checks, CTCSS/DCS, DTMF, RSSI, and a US transmit plan. Its source is public at <a href="https://github.com/FerriteFW/ferrite" target="_blank" rel="noopener">github.com/FerriteFW/ferrite</a> under the PolyForm Noncommercial License 1.0.0. That license allows a personal changed build. It is not an OSI open-source license, and commercial use needs a separate license from the copyright holder.</p>
-<p>Other public RT-950 Pro trees were unfinished or barely tested, so they could not keep normal ham operation. Lookout keeps Ferrite's radio code and adds the scanner on top.</p>
+<p><code>git merge-base</code> cannot name a shared commit: Lookout&#x27;s history starts at its own initial commit, and the Ferrite tree was imported as a snapshot. This tree is Ferrite <code>v0.9.20</code> (<code>a685955</code>) with the Lookout changes applied on top. That tag adds dual scan (MENU 0 1 6), the faster scan engine, and the user boot picture. Channel scans that span VHF and UHF use Ferrite&#x27;s dual scan. The activity scanner is a range scan, and dual scan walks a channel list of at most 512 stops, so the activity sweep stays on the range engine. The Lookout boot screen still draws during the logo time. A user boot picture still shows after that screen when 0 7 3 3 selects Picture. The boot line reads <code>Ferrite 0.9.20</code>.</p>
+<p>Ferrite is the firmware that already runs as a daily transceiver on this radio: dual BK4829, the SI4732, the stock bootloader, calibration checks, CTCSS/DCS, DTMF, RSSI, and a US transmit plan. Its source is public at <a href="https://github.com/FerriteFW/ferrite">github.com/FerriteFW/ferrite</a> under the PolyForm Noncommercial License 1.0.0. That license allows a personal changed build. It is not an OSI open-source license, and commercial use needs a separate license from the copyright holder.</p>
+<p>Other public RT-950 Pro trees were unfinished or barely tested, so they could not keep normal ham operation. Lookout keeps Ferrite&#x27;s radio code and adds the scanner on top.</p>
 <p>Required Notice: Copyright 2026 Alex Harvey (https://ferritefw.dev)</p>
 <h2 id="readme-hardware">Hardware</h2>
 <p>Checked against the RT-950 Pro:</p>
 <ul>
 <li>MCU: Artery AT32F403A.</li>
 <li>VHF/UHF: two Beken BK4829 transceivers. These do the activity scan, including AM airband.</li>
-<li>HF, AM/FM broadcast: Silicon Labs SI4732-A10 on the Pro. Ferrite's HF and broadcast screens still use it. The activity scanner does not.</li>
-<li>Screen: 240×320. Programming is over the radio's CH340 cable and the stock bootloader.</li>
+<li>HF, AM/FM broadcast: Silicon Labs SI4732-A10 on the Pro. Ferrite&#x27;s HF and broadcast screens still use it. The activity scanner does not.</li>
+<li>Screen: 240×320. Programming is over the radio&#x27;s CH340 cable and the stock bootloader.</li>
 <li>GPS: ATGM336H on USART3. PB11 is the receive pin, PB10 is transmit, 9600 baud. PA8 low powers the module. It speaks NMEA 0183 (GGA, RMC, GSA, GSV). Stock firmware has a GPS menu; Ferrite already parses the same module, and this build adds the Lookout GPS pages on top of that.</li>
-<li>Bluetooth: a BT513 serial bridge on USART1, PA9 transmit and PA10 receive, powered by PB9 high. The resting UART rate is 9600 8N1. In normal use the MCU passes payload bytes through USART1; the module advertises as <code>walkie-talkie</code> and carries the link on BLE service FFE0, characteristic FFE1. A host can unlock 115200 by writing the module's FF31 control characteristic. The module does answer a few AT queries on that UART (<code>AT</code>, <code>AT+HELP</code>, <code>AT+VERS?</code> and other <code>AT+WORD?</code> reads). A bench build can send those queries. Writes such as <code>AT+BAUD=</code> are refused, because a wrong setting can silence Bluetooth. Ferrite has no scan or inquiry command for this module. The RM-08's <code>AT+SCAN</code> and <code>bt search</code> belong to a different module and are refused on the RT-950 Pro. Bluetooth headset audio is not available, and this build does not try it. There is no BT nearby view.</li>
+<li>Bluetooth: a BT513 serial bridge on USART1, PA9 transmit and PA10 receive, powered by PB9 high. The resting UART rate is 9600 8N1. In normal use the MCU passes payload bytes through USART1; the module advertises as <code>walkie-talkie</code> and carries the link on BLE service FFE0, characteristic FFE1. A host can unlock 115200 by writing the module&#x27;s FF31 control characteristic. The module does answer a few AT queries on that UART (<code>AT</code>, <code>AT+HELP</code>, <code>AT+VERS?</code> and other <code>AT+WORD?</code> reads). A bench build can send those queries. Writes such as <code>AT+BAUD=</code> are refused, because a wrong setting can silence Bluetooth. Ferrite has no scan or inquiry command for this module. The RM-08&#x27;s <code>AT+SCAN</code> and <code>bt search</code> belong to a different module and are refused on the RT-950 Pro. Bluetooth headset audio is not available, and this build does not try it. There is no BT nearby view.</li>
 </ul>
 <p>The activity scan shows that a carrier is present. It does not decode the traffic. FM broadcast RDS is decoded on the SI4732. Marine DSC on channel 70 is logged as activity only.</p>
 <table><thead><tr><th>What you might hear about</th><th>What this radio can do</th></tr></thead><tbody>
@@ -92,15 +70,15 @@
 </tbody></table>
 <h2 id="readme-features">Features</h2>
 <h3 id="readme-activity-scan">Activity scan</h3>
-<p>MENU 0 4 9, <strong>Activity</strong>. The submenu opens the scan, the self-test, birdie search, scan settings, the ignore list, label packs, GPS, Close Call, and Close Call settings. Key 8 on the scan opens the v5 tools: RDS survey, triangulation, Yagi bearing, DSC watch, repeater save, overnight watch, morning summary, and LoRa watch. The scan is receive only. PTT on that screen shows <code>Scanner</code> / <code>receive only</code> and does not key.</p>
+<p>MENU 0 4 9, <strong>Activity</strong>. The submenu opens the scan, the self-test, birdie search, scan settings, the ignore list, label packs, GPS, Close Call, and Close Call settings. Key 8 on the scan opens the tools: RDS survey, triangulation, Yagi bearing, DSC watch, repeater save, overnight watch, morning summary, LoRa watch, Close Call, and Unattended. Key 8 on a GPS page also opens Close Call. BACK returns to the tools list or the GPS page when Close Call was opened from there. The scan is receive only. PTT on that screen shows <code>Scanner</code> / <code>receive only</code> and does not key.</p>
 <p>Key 4 opens the profile list. The four profiles are:</p>
 <table><thead><tr><th>Profile</th><th>What it sweeps</th></tr></thead><tbody>
 <tr><td>Harbor</td><td>Marine VHF, NOAA weather, 2 m, 70 cm</td></tr>
 <tr><td>Ham</td><td>2 m, 1.25 m, 70 cm, 6 m</td></tr>
 <tr><td>Air</td><td>108–137 MHz, in AM</td></tr>
-<tr><td>Everything</td><td>Harbor and Ham and Air, plus FRS/GMRS, MURS, other public-safety channels the BK4829 can tune, and 700/800 MHz activity ranges if the receiver locks there</td></tr>
+<tr><td>Everything</td><td>Harbor and Ham and Air, plus FRS/GMRS, MURS, other public-safety channels the BK4829 can tune, 700/800 MHz, and 902-928 MHz</td></tr>
 </tbody></table>
-<p>Everything visits 6,466 points. Harbor visits 1,508, Ham 1,816, and Air 1,160. The Radio task's scan engine walks each range with its fast pass: 15 ms a step, and a step counts only when the RSSI is more than the learned noise floor plus the margin (10 dB by default). A quiet Everything pass is about 1 minute 40 seconds of fast steps, plus the confirm dwell on a step that rose over the floor, and a priority look every eight ranges. A hit is held 1.2 s so DTMF can arrive. An FM hit then gets up to 3 s of tone search. Busy channels make a pass longer.</p>
+<p>Scan WX is off. While it is off, the activity scan, the band bars, and jump-to-strongest skip the seven NOAA channels from 162.400 to 162.550. Everything then visits 7,499 points and Harbor visits 1,501. Turn Scan WX on in scan settings or in Tools &gt; Unattended, and Everything visits 7,506 points and Harbor visits 1,508. Ham visits 1,816 and Air visits 1,160 either way. WX stays tunable by hand while Scan WX is off. The Radio task&#x27;s scan engine walks each range with its fast pass: 15 ms a step, and a step counts only when the RSSI is more than the learned noise floor plus the margin (10 dB by default). A quiet Everything pass is about 1 minute 53 seconds of fast steps, plus the confirm dwell on a step that rose over the floor, and a priority look every eight ranges. A hit is held 1.2 s so DTMF can arrive. An FM hit then gets up to 3 s of tone search. Busy channels make a pass longer. Listen on hit is on. On an analog FM, AM, or NFM hit the scan opens the speaker with the slot&#x27;s volume and squelch, stays while the signal is there, then waits the hang time (3 s by default) and resumes. LoRa, DSC, APRS, and birdies stay quiet. The overnight dark screen stays silent unless Listen dark is turned on in Tools &gt; Unattended.</p>
 <p>Priority looks, between sweep steps:</p>
 <ul>
 <li>Harbor: marine 16, NOAA WX1, 146.520, 446.000</li>
@@ -118,11 +96,25 @@
 </ul>
 <p>Key 5 cycles three extra views while the sweep keeps running: band activity bars for the current profile, the busiest frequencies, and hits by hour. <code>NEW</code> marks a frequency that has not been opened yet.</p>
 <h3 id="readme-log-and-new-signal-alert">Log and new-signal alert</h3>
-<p>The radio keeps up to 192 frequencies. That is as many rows as the UI task's stack still allows: the free SPI region is larger, and the lists on the radio need every row in RAM. Each row has a hit count, first-seen and last-seen times, the strongest RSSI, the latest RSSI samples, and the last tone and DTMF. Time is the radio clock when the clock is set; otherwise it is seconds since power-on. Hour bins use the clock hour, or hours since boot when the clock is unset.</p>
+<p>The radio keeps up to 80 frequencies. That is as many rows as RAM still allows with Close Call, the event ring and unattended mode: the free SPI region is larger, and the lists on the radio need every row in RAM. A log saved by an older build with more rows loads the first 80. Each row has a hit count, first-seen and last-seen times, the strongest RSSI, the latest RSSI samples, and the last tone and DTMF. Time is the radio clock when the clock is set; otherwise it is seconds since power-on. Hour bins use the clock hour, or hours since boot when the clock is unset.</p>
 <p>A frequency that is not already in the log (within 5 kHz) beeps, wakes the screen, and shows a <code>NEW</code> toast. The same frequency heard again increments the count, updates last-seen and the peak RSSI, and does not alert. A full log drops the quietest, oldest row.</p>
+<p>User locations sit just below that ring. Copies B and A are at <code>0x0D2000</code> and <code>0x0D4000</code>, magic <code>LK06</code>, two sectors each. Each copy holds 8 locations and 32 labels per location. MENU 0 4 9, then scan settings, key 7 opens the list and key 8 opens the picker (Manual, Auto nearest by GPS radius, or All). A built-in pack is a read-only preset: OK copies it into a user location, and the copy can be edited. This public tree names one local area, Bradley, CA. A public build keeps San Diego, Phoenix, Bradley, CA and Morgan Hill. <code>tools/lookout_places.html</code> and the location editor on <code>tools/lookout_live.html</code> click a map or type a city, add labels by hand or from a RepeaterBook or CHIRP CSV, export and import a locations JSON file, and write location data only. A public image is <code>tools/mkbtf.sh tx public</code> or <code>tools/mkbtf.sh bringup public</code>. The local pack is named Bradley, CA. The public bring-up <code>.ffw</code> also has no SPI parts. Hits, the log row, and the radtel.v1 <code>location</code> field carry the active location name.</p>
+<h3 id="readme-live-view">Live view</h3>
+<p><code>tools/lookout_live.html</code> is a virtual RT-950 Pro. The face and the screen come from the WebAssembly simulator (<code>ferrite_sim_web.wasm</code>). Click the keys on the face, or use the keypad. Connect the cable at 115200, or Bluetooth through the BT513 (<code>walkie-talkie</code>, service FFE0). Bluetooth asks for the radio PIN when the PIN lock is on. The page can send keypad keys to a connected radio. It never sends PTT, TUNE, or a transmit key. Keep Bluetooth off except while syncing or viewing. The Slots and Radio panels stay beside the face.</p>
+<p>A browser cannot open the simulator&#x27;s TCP port. Start the simulator and the bridge, then press Connect simulator:</p>
+<pre><code>cargo sim -- --term-headless 600 --term-tcp 7341
+python3 tools/lookout_bridge.py 8765 7341</code></pre>
+<p>The screen on the face is the simulator UI, drawn by the same firmware screens. A connected radio still fills the Slots, Radio, GPS, and hit panels from the live status. Console&#x27;s Live View still does not show Lookout&#x27;s own screens. The simulator cable takes one client, so the bridge gives the cable to the page that connected last. Serve the page over HTTP so the browser can load the <code>.wasm</code> file.</p>
+<h3 id="readme-unattended-watch">Unattended watch</h3>
+<p>Tools, key 8, then Unattended. OK on Start begins a receive-only rotation: an activity scan of every band, including 902-928 MHz, then Close Call, LoRa and Meshtastic presets, DSC on 156.525, NOAA and SAME when Scan WX is on, APRS on 144.390, an RDS survey, and a ham scan for repeaters. Each step stays for the dwell time, 20 s by default. A strong new carrier holds the current step. A SAME or DSC alert jumps the queue. Scan WX off skips the NOAA step.</p>
+<p>The screen goes dark. The speaker stays quiet unless Listen dark is on. A new signal after the first scan pass blinks the green LED. The watch stops at the low-battery percent, 15 by default. Duty cycle, when on, pauses between steps. A long BACK ends the watch and shows the summary: hit count, new signals, alerts, and the strongest frequencies with how long they were open. Any key while the screen is dark wakes that summary. The watch never transmits.</p>
+<p>Start on power-up is off. Hold EXIT at power-on for safe boot. On a bring-up image the summary says the log is not saved.</p>
+<p>The link <code>ui</code> line <code>unattended on= step= hits= fresh= alerts=</code> is the watch state.</p>
+<h3 id="readme-boot-screen">Boot screen</h3>
+<p>A Lookout image draws its own boot screen: the LOOKOUT wordmark, <code>v7</code> and the build (<code>TX</code> or <code>BRINGUP (safe)</code>), the Ferrite base version, <code>Unofficial build from Ferrite</code>, and the callsign from settings, or <code>NO CALL SET</code>. A radar sweep and a waterfall run inside the existing 1.5 s logo time. The owner card and a user boot picture still win when those options are set. Hold EXIT through the boot screen for safe boot.</p>
 <p>Hits are appended to an event ring at <code>0x0D6000</code>, eight sectors at the top of the free SPI region. Each event is 32 bytes and carries the frequency, RSSI, time, kind, and a GPS stamp when a fix is available. A sector is erased only when the ring wraps onto it. The bottom of the free region, from <code>0x0C8000</code> up to the ring, is left for Ferrite. Scanner settings use two copies with a checksum, at <code>0x0DE000</code> and <code>0x0DF000</code> (magic <code>LK05</code>). The config-growth sector at <code>0x00D000</code> is not written. An older log (<code>LK01</code>, <code>LK02</code>, <code>LK04</code>) is still read. The cable export writes the RAM log to CSV and JSON. If a flash write is refused, the scan keeps the RAM log and says so. Calibration at <code>0x00F000</code> is never written.</p>
-<p>NOAA SAME, APRS receive, fox hunt, CW ID, and the frequency counter are Ferrite's. A SAME alert, an APRS station, and a CW callsign are also noted in the Lookout log. Fox hunt is MENU 0 4 7, CW receive is MENU 0 4 6, and the counter is MENU 0 3 2.</p>
-<p>The default callsign in public builds is <code>NOCALL</code> (APRS sends <code>NOCALL-7</code>; CW ID uses the same call). Set your own callsign during first-run setup or under <code>MENU 0 8 6 1</code> on the radio, or change the one-line build constant <code>DEFAULT_CALLSIGN</code> in <code>crates/ferrite-app/src/settings.rs</code> before building. A radio that already has a saved callsign keeps that saved value. The console drop uses the callsign as <code>source.serial_id</code>.</p>
+<p>NOAA SAME, APRS receive, fox hunt, CW ID, and the frequency counter are Ferrite&#x27;s. A SAME alert, an APRS station, and a CW callsign are also noted in the Lookout log. Fox hunt is MENU 0 4 7, CW receive is MENU 0 4 6, and the counter is MENU 0 3 2.</p>
+<p>The default callsign is <code>NOCALL</code>. APRS sends it as <code>NOCALL-7</code>. CW ID uses the same call. MENU 0 8 6 1 still edits it. A radio that already has a saved callsign keeps that saved value. The console drop uses the callsign as <code>source.serial_id</code>.</p>
 <h3 id="readme-day-one-checks">Day-one checks</h3>
 <p><code>TESTING.md</code> is the first-day order: flash the bring-up image, run the Bluetooth bench check, take two Console full-chip backups and compare their SHA-256, flash the full image, self-test, birdie search, GPS and Close Call, set the radio PIN and leave Bluetooth off except while syncing, then on-air checks. Each step says what a pass looks like, what to do on a fail, and how to restore stock.</p>
 <h3 id="readme-self-test">Self-test</h3>
@@ -132,31 +124,28 @@
 <p>On a hit row, key 6 adds that frequency to the ignore list. The scanner skips ignored frequencies and does not mark them <code>NEW</code>. MENU 0 4 9 5 shows the list. Key 3 clears it.</p>
 <p>At 10% battery or below, the scan pauses. The scan screen shows the estimated seconds left in the pass, at 15 ms a step, and the battery percent.</p>
 <h3 id="readme-birdie-search">Birdie search</h3>
-<p>MENU 0 4 9 3. Disconnect the antenna or fit a dummy load, then OK. The radio sweeps the bands it can receive twice and lists steady signals that stayed within 8 dB. OK accepts the selected row into the ignore list tagged <code>birdie</code>. Those frequencies are skipped and never marked <code>NEW</code>. The scan screen marks a birdie, and the band bar for that band turns amber. Key 3 on the birdie list clears birdie tags. Run the search again from the same menu.</p>
+<p>MENU 0 4 9 3. The first screen says <code>1 Remove antenna / dummy load, OK to start</code> and the time both sweeps should take, under five minutes. During a sweep the screen shows <code>Sweep 1 of 2</code> or <code>Sweep 2 of 2</code>, the percent done, the current MHz, and the seconds left. BACK during a sweep asks <code>Stop search? OK=stop BACK=keep going</code>. When it finishes, the screen says <code>Done: N birdies found</code>. If none were found it says <code>No birdies found — nothing to add</code>. Otherwise OK adds the selected row to the ignore list tagged <code>birdie</code>, key 7 adds every row, and BACK is done. Those frequencies are skipped and never marked <code>NEW</code>. The scan screen marks a birdie, and the band bar for that band turns amber. Key 3 on the birdie list clears birdie tags. The last finished list stays, so leaving and opening Birdie search again shows it. On the bring-up build the list is not saved, and the screen says <code>Not saved: bringup build</code>. Link <code>ui</code> shows the sweep, percent, frequency, ETA, and the found frequencies. Run a new search from the prompt after BACK on the result list.</p>
 <p>The radio cannot notch a birdie or offset-tune away from one. The BK4829 driver offers wide and narrow bandwidth only. Skipping the frequency is the behavior this build uses.</p>
 <h3 id="readme-label-packs">Label packs</h3>
-<p>MENU 0 4 9 6. Labels are off until a pack is chosen. The packs are best-effort public lists: San Diego, Phoenix, Bradley, CA, Ramona, CA, Morgan Hill, and All packs. The Bradley, CA pack is centered on Bradley, CA. It lists NOAA weather, PRB and KIC airband, major ham repeaters, and other public channels that can reach that area. A label names a frequency. It does not mean that station is on the air. Frequencies and tones change. The pack name is the constant <code>BRADLEY_NAME</code> in <code>crates/ferrite-core/src/places.rs</code>.</p>
+<p>MENU 0 4 9 6. Labels are off until a pack is chosen. The packs are best-effort public lists: San Diego, Phoenix, Bradley, CA, Morgan Hill, and All packs. The Bradley, CA pack is a local list. It lists NOAA weather, PRB and KIC airband, major ham repeaters, and other public channels that can reach that area. A label names a frequency. It does not mean that station is on the air. Frequencies and tones change. The pack name is the constant <code>BRADLEY_NAME</code> in <code>crates/ferrite-core/src/places.rs</code>.</p>
 <h3 id="readme-gps">GPS</h3>
 <p>MENU 0 4 9 7. Key 5 cycles the GPS page, the map, the satellites, and the raw NMEA view.</p>
-<p>The GPS page shows no fix, 2D, or 3D, satellites in view and used, HDOP, latitude, longitude, altitude, speed, course, UTC, and time to first fix. With a fix it also shows distance and bearing to the nearest label-pack center and names that pack. OK selects the pack. The map is north-up, with a grid, a scale bar, the current position, and a short trail of recent fixes. If the fix is within about 40 km of a pack center, a coarse outline for that area is drawn. The outline has no street names. The only place text on the Bradley, CA pack is its pack name (<code>Bradley, CA</code>).</p>
+<p>The GPS page shows no fix, 2D, or 3D, satellites in view and used, HDOP, latitude, longitude, altitude, speed, course, UTC, and time to first fix. With a fix it also shows distance and bearing to the nearest label-pack center and names that pack. OK selects the pack. The map is north-up, with a grid, a scale bar, the current position, and a short trail of recent fixes. If the fix is within about 40 km of a pack center, a coarse outline for that area is drawn. The outline has no street names. The only local place text is Bradley, CA.</p>
 <p>The satellite page draws an SNR bar for each satellite in view and marks the ones used in the fix. The NMEA page shows the last sentences as the module sent them.</p>
 <p>GPS logging is on by default. Key 6 on the GPS page turns it off or on. Key 4 turns auto-pick of the nearest pack on or off. Auto-pick only changes the pack when the fix is within 80 km of a pack center.</p>
 <h3 id="readme-close-call">Close Call</h3>
 <p>MENU 0 4 9 8 starts Close Call. MENU 0 4 9 9 opens its settings.</p>
-<p>Close Call uses Ferrite's frequency counter. The counter reports a strong carrier from 64 MHz to 1300 MHz. A reading at or above the threshold (default -60 dBm) locks, shows the frequency, RSSI, and tone, logs the hit as CLOSE CALL, and beeps. 6 m is below the counter's floor, so that band is walked with the scan engine's fast pass. Do not disturb logs the hit and skips the beep and toast.</p>
-<p>This is not a Uniden Close Call. The BK4829 has no wideband detector. The frequency counter asks each chip to measure a strong carrier, from 64 MHz to 1300 MHz, and 6 m is walked with the fast pass because it sits below that floor. A transmitter that keys up while the counter is on the other band is missed until that chip's turn returns. Range is whatever the antenna hears above the threshold. A strong repeater miles away can cross the same threshold as a handheld nearby. There is no vibrator on this radio, so the alert is the beep and the screen. Transmit stays locked, and PTT on these screens is refused.</p>
+<p>A hit is saved in the Close Call list: frequency, mode, CTCSS or DCS when decoded, time, location label, and strength. The same frequency updates the row already there. The list holds 64 hits. When it is full, the oldest hit is dropped. The copies sit at <code>0x0CC000</code> and <code>0x0CD000</code>, magic <code>LK07</code>, above the old log and below the location copies, and they do not overlap the event ring or the prefs. On a hit the radio listens, then continues Close Call after the hold time. The hold is 5 seconds by default and can be set from 2 to 30 seconds in Close Call settings. BACK on the hit continues immediately. The top-left key saves the hit as a Ferrite channel. UP ignores the frequency, and Close Call skips it after that. Key 2 on the Close Call screen opens the list. On the bring-up build the list stays in RAM and the screen says <code>Not saved: bringup build</code>. Link <code>ui</code> shows <code>close</code> with the page, count, hold, and the first saved frequency.</p>
+<p>Close Call uses Ferrite&#x27;s frequency counter. The counter reports a strong carrier from 64 MHz to 1300 MHz. A reading at or above the threshold (default -60 dBm) locks, shows the frequency, RSSI, and tone, logs the hit as CLOSE CALL, and beeps. 6 m is below the counter&#x27;s floor, so that band is walked with the scan engine&#x27;s fast pass. Do not disturb logs the hit and skips the beep and toast.</p>
+<p>This is not a Uniden Close Call. The BK4829 has no wideband detector. The frequency counter asks each chip to measure a strong carrier, from 64 MHz to 1300 MHz, and 6 m is walked with the fast pass because it sits below that floor. A transmitter that keys up while the counter is on the other band is missed until that chip&#x27;s turn returns. Range is whatever the antenna hears above the threshold. A strong repeater miles away can cross the same threshold as a handheld nearby. There is no vibrator on this radio, so the alert is the beep and the screen. Transmit stays locked, and PTT on these screens is refused.</p>
 <h3 id="readme-bluetooth">Bluetooth</h3>
 <p>The RT-950 Pro Bluetooth module is a BT513. The MCU talks to it over USART1. Normal traffic is a transparent serial pipe for the terminal, the link protocol, and KISS. The module answers a small set of AT queries on that same UART, and a bench build can ask them. There is no BLE scan, classic inquiry, or nearby-device list in the RT-950 Pro path, so a BT nearby view is not in this build. Headset audio is not attempted.</p>
 <h3 id="readme-safe-boot">Safe boot</h3>
 <p>Hold EXIT and power the radio on. The logo still runs. After boot, the scanner and log writes stay off until the next power-on without EXIT. MENU held at power-on is still the settings reset.</p>
 <p>Over the programming cable, with Lookout running:</p>
-<pre><code>
-python3 tools/lookout_log.py lookout-log --port auto
-</code></pre>
+<pre><code>python3 tools/lookout_log.py lookout-log --port auto</code></pre>
 <p>That writes <code>lookout-log.csv</code> and <code>lookout-log.json</code>. <code>tools/lookout_view.html</code> opens either file in a browser and shows a timeline, the busiest frequencies, and activity by band and hour. Nothing is uploaded. A whole-chip backup decodes the same way:</p>
-<pre><code>
-python3 tools/lookout_log.py lookout-log --from-dump flash.bin
-</code></pre>
+<pre><code>python3 tools/lookout_log.py lookout-log --from-dump flash.bin</code></pre>
 <h3 id="readme-transmit-lock">Transmit lock</h3>
 <p>Transmit is allowed only in the US amateur bands Ferrite already defines for this radio:</p>
 <ul>
@@ -168,9 +157,28 @@ python3 tools/lookout_log.py lookout-log --from-dump flash.bin
 </ul>
 <p>The region setting and Extend TX do not open any other band. Extend TX stays off. A saved Ferrite setting with Extend TX on is forced off at boot. The scanner, VOX, the dialer, a remote key-up, and the crossband repeater use the same check. 121.5, 243, and 406 MHz are outside those amateur bands, so Lookout refuses them.</p>
 <p>The factory calibration windows still apply after that check. A band the radio is not calibrated for stays locked.</p>
-<p>1.25 m is in Ferrite's US plan. Radtel's published transmit list for this radio does not name 222–225 MHz. Treat 1.25 m transmit as untested until you have checked it on your own radio, into a dummy load.</p>
+<p>1.25 m is in Ferrite&#x27;s US plan. Radtel&#x27;s published transmit list for this radio does not name 222–225 MHz. Treat 1.25 m transmit as untested until you have checked it on your own radio, into a dummy load.</p>
 <h3 id="readme-normal-radio-use">Normal radio use</h3>
-<p>Slots, channels, repeater offsets, tones, the existing scan and band scope, APRS, weather alerts, GPS, HF receive, and FM broadcast are Ferrite's and stay in this build. Low Power Mode refuses the activity scan, the same way it refuses Ferrite's other sweeps.</p>
+<p>Slots, channels, repeater offsets, tones, the existing scan and band scope, APRS, weather alerts, GPS, HF receive, and FM broadcast are Ferrite&#x27;s and stay in this build. Low Power Mode refuses the activity scan, the same way it refuses Ferrite&#x27;s other sweeps.</p>
+<h2 id="readme-soft-keys-on-lookout-screens">Soft keys on Lookout screens</h2>
+<p>The three keys directly under the screen, left to right, are MENU (the top-left key, also OK), UP, and BACK. This is the RT-950 Pro map in Ferrite: matrix row with MENU, A/B/C, BACK, and V/M, and UP on the row under the digits. On Lookout screens the bottom row shows the action for those three keys, left, center, and right. Number keys stay as shortcuts and are listed below. Outside Lookout, UP and DOWN still tune the way Ferrite does.</p>
+<table><thead><tr><th>Screen</th><th>Top-left</th><th>UP</th><th>BACK</th></tr></thead><tbody>
+<tr><td>Scan</td><td>Pause or Continue</td><td>Skip</td><td>Exit</td></tr>
+<tr><td>Band view</td><td>Peak</td><td>Next</td><td>Back</td></tr>
+<tr><td>Birdie prompt</td><td>Start</td><td>Back</td><td>Back</td></tr>
+<tr><td>Birdie sweep</td><td>Stop</td><td>Stop</td><td>Stop</td></tr>
+<tr><td>Birdie stop question</td><td>Stop</td><td>Keep</td><td>Keep</td></tr>
+<tr><td>Birdie results</td><td>Add</td><td>All</td><td>Done</td></tr>
+<tr><td>Close Call</td><td>List</td><td>Set</td><td>Back</td></tr>
+<tr><td>Close Call hit</td><td>Save</td><td>Ignore</td><td>Cont</td></tr>
+<tr><td>Tools</td><td>Go</td><td>Next</td><td>Back</td></tr>
+<tr><td>RDS survey</td><td>Start, Stop, or Open</td><td>Next</td><td>Back</td></tr>
+<tr><td>LoRa watch</td><td>Next</td><td>Next</td><td>Back</td></tr>
+<tr><td>Unattended</td><td>Start or Set</td><td>Next</td><td>Back</td></tr>
+<tr><td>Unattended summary</td><td>Start</td><td>Back</td><td>Back</td></tr>
+<tr><td>Locations</td><td>Edit, Open, or Use</td><td>Next</td><td>Back</td></tr>
+</tbody></table>
+<p>On a Lookout list, UP moves to the next row and DOWN moves to the previous row.</p>
 <h2 id="readme-keys-on-the-activity-scan">Keys on the activity scan</h2>
 <table><thead><tr><th>Key</th><th>What it does</th></tr></thead><tbody>
 <tr><td>MENU 0 4 9</td><td>Open the Activity submenu</td></tr>
@@ -179,16 +187,22 @@ python3 tools/lookout_log.py lookout-log --from-dump flash.bin
 <tr><td>MENU 0 4 9 8</td><td>Start Close Call</td></tr>
 <tr><td>MENU 0 4 9 9</td><td>Open Close Call settings</td></tr>
 <tr><td>5</td><td>On a GPS page, cycle GPS, map, satellites, and NMEA</td></tr>
-<tr><td>1</td><td>Pause or resume</td></tr>
+<tr><td>1</td><td>Pause or continue. On a hit, continue resumes the scan right away</td></tr>
+<tr><td># or Up / Down</td><td>On a hit, skip this hit and resume the scan</td></tr>
+<tr><td>6</td><td>On a hit, skip this frequency for the rest of the session. Not saved</td></tr>
 <tr><td>2</td><td>Show the hit log, or return to the sweep</td></tr>
 <tr><td>3</td><td>Clear the log, reset scan settings, clear the ignore list, or clear birdies, depending on the page</td></tr>
 <tr><td>4</td><td>Pick a scan profile</td></tr>
 <tr><td>5</td><td>Cycle band bars, busiest frequencies, and the hour view</td></tr>
+<tr><td>*</td><td>On the band bars, tune the active slot in receive to the strongest peak. Lockouts and birdies are skipped. BACK returns to the frequency that was tuned</td></tr>
+<tr><td>Scan WX</td><td>Off by default. On includes NOAA 162.400-162.550 in the activity scan, the band bars, and jump-to-strongest</td></tr>
+<tr><td>Listen on hit</td><td>On by default. Scan settings, key 6. Opens the speaker on an analog hit and holds for the hang time</td></tr>
 <tr><td>6</td><td>On a hit row, ignore that frequency. On the sweep, open scan settings</td></tr>
 <tr><td>Left / Right</td><td>Change the selected scan setting</td></tr>
 <tr><td>Up / Down</td><td>Move through a list</td></tr>
-<tr><td>OK</td><td>Open the selected row, start a self-test or birdie search, accept a birdie, or apply a profile or pack</td></tr>
-<tr><td>BACK</td><td>Leave a page, or leave the scanner and put the previous frequency back</td></tr>
+<tr><td>OK</td><td>Open the selected row, start a self-test or birdie search, add the selected birdie, stop a birdie sweep after BACK, or apply a profile or pack</td></tr>
+<tr><td>7</td><td>On the birdie result list, add every found birdie</td></tr>
+<tr><td>BACK</td><td>Leave a page, return from a band-bar jump to the frequency that was tuned, ask to stop a birdie sweep, or leave the scanner and put the previous frequency back</td></tr>
 <tr><td>PTT</td><td>Refused. The scanner never transmits</td></tr>
 <tr><td>EXIT held at power-on</td><td>Safe boot: scanner and log writes stay off</td></tr>
 </tbody></table>
@@ -200,7 +214,7 @@ python3 tools/lookout_log.py lookout-log --from-dump flash.bin
 <ul>
 <li>The RT-950 Pro</li>
 <li>The programming cable with a CH340 serial chip (the cable sold for this radio)</li>
-<li>The stock <code>.BTF</code> for your radio, from Radtel's programming package. Keep it with the backup.</li>
+<li>The stock <code>.BTF</code> for your radio, from Radtel&#x27;s programming package. Keep it with the backup.</li>
 <li>A computer</li>
 </ul>
 <p>Cable names:</p>
@@ -211,7 +225,7 @@ python3 tools/lookout_log.py lookout-log --from-dump flash.bin
 </tbody></table>
 <p>Install the CH340 driver if the port does not appear.</p>
 <h3 id="readme-1-back-up-the-radio">1. Back up the radio</h3>
-<p>Either Ferrite Console or <code>tools/flashdump.py</code> can take the whole-chip backup. Console is from <a href="https://github.com/FerriteFW/console/releases" target="_blank" rel="noopener">github.com/FerriteFW/console/releases</a>: the macOS <code>.dmg</code>, the Linux <code>.AppImage</code>, or the Windows portable <code>.exe</code>.</p>
+<p>Either Ferrite Console or <code>tools/flashdump.py</code> can take the whole-chip backup. Console is from <a href="https://github.com/FerriteFW/console/releases">github.com/FerriteFW/console/releases</a>: the macOS <code>.dmg</code>, the Linux <code>.AppImage</code>, or the Windows portable <code>.exe</code>.</p>
 <p>With Console:</p>
 <ol>
 <li>Turn the radio on and connect the programming cable.</li>
@@ -220,17 +234,15 @@ python3 tools/lookout_log.py lookout-log --from-dump flash.bin
 <li>Keep the stock <code>.BTF</code> beside it.</li>
 </ol>
 <p>With the cable tool, from this repository:</p>
-<pre><code>
-python3 -m pip install pyserial
+<pre><code>python3 -m pip install pyserial
 python3 tools/flashdump.py auto flash.bin
-python3 tools/flashdump.py --verify flash.bin auto
-</code></pre>
+python3 tools/flashdump.py --verify flash.bin auto</code></pre>
 <p><code>flashdump.py</code> flashes the read-only reader (<code>dist/lookout-reader.btf</code>, or <code>tools/mkbtf.sh reader</code> if that file is missing), reads the whole SPI chip, and writes <code>marker.bin</code> beside the backup. <code>--verify</code> checks the file size, that calibration at <code>0xF000</code> is not blank, and that no pending update sits at <code>0x300000</code>. With a port as well, it asks a running reader for the chip CRC and compares it. The radio is left running the reader. Flash Lookout or the stock firmware afterwards.</p>
 <p>The backup includes factory calibration. Do not edit it.</p>
-<p>Console is Ferrite's tool. Using it to back up and to install an unofficial image is fine; the image itself is Lookout.</p>
+<p>Console is Ferrite&#x27;s tool. Using it to back up and to install an unofficial image is fine; the image itself is Lookout.</p>
 <h3 id="readme-2-flash-lookout">2. Flash Lookout</h3>
-<p>Flash the bring-up file first: <code>dist/lookout-bringup.ffw</code> (1,013,705 bytes, SHA-256 <code>1980e659cca665ce7003f9426f6125c898f493297bbed240e1a61b4f4ea8d8bd</code>). Its MCU image is 888.8 KB, under the radio's 948 KB limit. It writes no SPI flash and has no transmit code.</p>
-<p>The full file is <code>dist/lookout-tx.ffw</code> (929,732 bytes, SHA-256 <code>f92dab578701fb113370f0ccd8fbcfd0df0f9ae41ee569318d2bc5f34f358e1d</code>). It is an unsigned local build. The MCU image inside it is 806.9 KB, under the radio's 948 KB limit.</p>
+<p>Flash the bring-up file first: <code>dist/lookout-bringup.ffw</code> (969,248 bytes, SHA-256 <code>c59d51d56812ad4bf0a022d7f5837f809739e7bf55aeb8e910e064a10e8bfc04</code>). Its MCU image is 944.1 KB, under the radio&#x27;s 948 KB limit. It writes no SPI flash and has no transmit code. The bring-up <code>.ffw</code> contains the MCU image only, so Console does not try to write SPI parts that this image cannot accept. The public bring-up file is packed the same way: <code>dist/lookout-bringup-public.ffw</code> (968,224 bytes, SHA-256 <code>c21c5d5b0193bf3b75029bc3c989db3445623968e21beb694f1eec5166a2bb88</code>). Its MCU image is 943.9 KB.</p>
+<p>The full file is <code>dist/lookout-tx.ffw</code> (985,070 bytes, SHA-256 <code>0b4b504f5f2d20b1d0af292209d3ce2b789cabbffcaeca0dee0338b51a48064e</code>). It is an unsigned local build. The MCU image inside it is 860.4 KB, under the radio&#x27;s 948 KB limit. The public TX file is <code>dist/lookout-tx-public.ffw</code> (985,070 bytes, SHA-256 <code>6ecd664c2ffa8d2340fc8f0f6c5a3c9c6e5f780170e63c074eab73a27c280229</code>). Its MCU image is 860.2 KB.</p>
 <p>With Console:</p>
 <ol>
 <li>Open Install, then the advanced or firmware-update path.</li>
@@ -239,34 +251,32 @@ python3 tools/flashdump.py --verify flash.bin auto
 <li>Leave the radio alone until Console says it finished, then power-cycle it.</li>
 </ol>
 <p>With the cable tool, from this repository, after the backup file exists:</p>
-<pre><code>
-python3 -m pip install pyserial
-python3 tools/flash.py PORT dist/lookout-tx.ffw --backup backup.bin --dev-unsigned
-</code></pre>
+<pre><code>python3 -m pip install pyserial
+python3 tools/flash.py PORT dist/lookout-tx.ffw --backup backup.bin --dev-unsigned</code></pre>
 <p>Replace <code>PORT</code> with the cable name above, or <code>auto</code> if only one CH340 is plugged in. If the tool cannot reboot the radio into the bootloader, start the command and power-cycle the radio while it waits.</p>
 <p>To rebuild the images yourself:</p>
-<pre><code>
-tools/mkbtf.sh bringup
+<pre><code>tools/mkbtf.sh bringup
 cp target/ferrite-bringup.ffw dist/lookout-bringup.ffw
+tools/mkbtf.sh bringup public
+cp target/ferrite-bringup-public.ffw dist/lookout-bringup-public.ffw
 tools/mkbtf.sh tx
 cp target/ferrite-tx.ffw dist/lookout-tx.ffw
-</code></pre>
-<p>The internal image still carries Ferrite's <code>Ferrite terminal</code> mark so <code>flash.py</code> and Console recognize the file. The product name on the radio for this project is Lookout. About still follows Ferrite's unofficial-build text.</p>
+tools/mkbtf.sh tx public
+cp target/ferrite-tx-public.ffw dist/lookout-tx-public.ffw</code></pre>
+<p>The internal image still carries Ferrite&#x27;s <code>Ferrite terminal</code> mark so <code>flash.py</code> and Console recognize the file. The product name on the radio for this project is Lookout. About still follows Ferrite&#x27;s unofficial-build text.</p>
 <h3 id="readme-3-restore-stock-firmware-and-calibration">3. Restore stock firmware and calibration</h3>
 <p>Use the backup from step 1 and the stock <code>.BTF</code>. Do not restore from a backup of a different radio.</p>
 <p>With Console: Back to stock, choose the backup and the stock <code>.BTF</code>.</p>
 <p>With the cable tool:</p>
-<pre><code>
-python3 tools/flash.py PORT stock.BTF --backup backup.bin
-</code></pre>
-<p>That writes the stock MCU image and puts the backed-up SPI contents, including calibration, back. If the radio is not running a Ferrite-based image, build and use the restorer (<code>tools/mkbtf.sh restorer</code>) as Ferrite's Back to stock path does; Console does this for you.</p>
+<pre><code>python3 tools/flash.py PORT stock.BTF --backup backup.bin</code></pre>
+<p>That writes the stock MCU image and puts the backed-up SPI contents, including calibration, back. If the radio is not running a Ferrite-based image, build and use the restorer (<code>tools/mkbtf.sh restorer</code>) as Ferrite&#x27;s Back to stock path does; Console does this for you.</p>
 <p>After a restore, confirm the radio boots stock firmware and that a known repeater still transmits before you rely on it.</p>
 <h2 id="readme-what-was-tested">What was tested</h2>
 <p>Tested on the build machine, not on a radio:</p>
 <ul>
 <li>Host unit tests for the band labels, the scan profiles, the hit log, and the US transmit lock</li>
 <li>Host tests of the radio UI: the activity scan logs a hit, reads a tone, and refuses PTT; out-of-band PTT is refused; Extend TX stays off</li>
-<li>Ferrite's existing host tests, updated where Lookout's transmit lock changes the old Extend TX and emergency-frequency behavior</li>
+<li>Ferrite&#x27;s existing host tests, updated where Lookout&#x27;s transmit lock changes the old Extend TX and emergency-frequency behavior</li>
 <li>The flicker budget for the activity-scan screen</li>
 <li><code>cargo clippy</code> on the host crates, including the simulator, and <code>cargo fw-clippy --features tx</code></li>
 <li>The bring-up image build and the transmit image build, the fast-flash check, the stack check, and the <code>.ffw</code> pack</li>
@@ -290,7 +300,7 @@ python3 tools/flash.py PORT stock.BTF --backup backup.bin
 <li>Current draw and receive performance while the scanner runs</li>
 <li>GPS fix, the map, satellite bars, NMEA, and GPS logging on a real ATGM336H</li>
 <li>Close Call lock on the frequency counter, the 6 m fast pass, and the alert beep on a real radio</li>
-<li>The Bluetooth module's AT query replies. This build does not scan for nearby Bluetooth devices.</li>
+<li>The Bluetooth module&#x27;s AT query replies. This build does not scan for nearby Bluetooth devices.</li>
 </ul>
 <p>Until those checks are done, keep the backup, use a dummy load for any transmit test, and do not treat a scanner label as proof of what service is on the channel.</p>
 <h2 id="readme-risks">Risks</h2>
@@ -299,11 +309,11 @@ python3 tools/flash.py PORT stock.BTF --backup backup.bin
 <li><code>flashdump.py</code> leaves the radio running the read-only reader. Flash Lookout or stock firmware before you expect the radio to transmit or scan.</li>
 <li>The scanner can sit on public-safety, marine, and airband channels. Listening rules are yours. Lookout will not transmit there.</li>
 <li>A scanner label is a band-plan guess. It is not a decode, and it is not a license to transmit.</li>
-<li>121.5, 243, and 406 MHz no longer offer Ferrite's double-PTT transmit path.</li>
+<li>121.5, 243, and 406 MHz no longer offer Ferrite&#x27;s double-PTT transmit path.</li>
 <li>Region and Extend TX no longer change which bands transmit.</li>
-<li>The log holds 192 frequencies, not every carrier the free SPI region could store. A full log drops the quietest, oldest row.</li>
-<li>The nested stack check passes with 56 bytes to spare on the bring-up image and 2,012 bytes on the TX image. A later change that puts the hit rows or the v5 survey rows back on the UI task's stack will fail that check.</li>
-<li>Prefs live in two checksummed copies at <code>0x0DE000</code> and <code>0x0DF000</code>. A failed write leaves the other copy. The event ring is at <code>0x0D6000</code>. Calibration is separate.</li>
+<li>The log holds 80 frequencies, not every carrier the free SPI region could store. A full log drops the quietest, oldest row.</li>
+<li>The nested stack check passes with 888 bytes to spare on the public bring-up image and 1,796 bytes on the public TX image. A later change that puts the hit rows or the survey rows back on the UI task&#x27;s stack will fail that check.</li>
+<li>Prefs live in two checksummed copies at <code>0x0DE000</code> and <code>0x0DF000</code>. A failed write leaves the other copy. The event ring is at <code>0x0D6000</code>. User locations use <code>0x0D2000</code> and <code>0x0D4000</code>. Calibration is separate.</li>
 <li>Safe boot depends on EXIT being held through the logo. A keypad that is not scanned until after boot would miss it.</li>
 <li>Birdie search with the antenna still connected can mark a real station as a birdie. Clear the birdie list if that happens.</li>
 <li>Label packs are best-effort public lists. A wrong or stale label is possible.</li>
@@ -314,49 +324,39 @@ python3 tools/flash.py PORT stock.BTF --backup backup.bin
 <p><strong>HD Radio hint.</strong> After each strong station the survey reads SI4732 RSSI about 150 kHz below and above the carrier and compares those readings with the noise floor. Both sidebands above the floor, and weaker than the carrier, set <code>HD likely</code>. The SI4732 reports one channel RSSI after its FM filter. It is not a spectrum analyser. An adjacent station, multipath, or the chip AGC can raise the sideband reading. Treat the flag as a hint, not a decode. It has not been checked on a radio. The simulator plants a sideband on 100.5 so the flag can be seen.</p>
 <p><strong>GPS stamps.</strong> Hits, Close Call, APRS, SAME, the RDS survey, triangulation, bearings, DSC activity and 900 MHz bursts carry the fix when GPS logging is on. <code>tools/lookout_log.py</code> writes CSV, JSON, KML and GPX. <code>tools/lookout_view.html</code> plots stamped hits on a local sketch.</p>
 <p><strong>Triangulation.</strong> Pick a frequency and log RSSI with a GPS fix as you move. The radio shows a weighted centroid, an error radius, the reading count, and how many of eight directions have a reading. This is a rough centre. Body shielding, reflections, and a short drive make the radius large. Near the target, use an attenuator or tune slightly off frequency so the receiver is not overloaded. A handheld Yagi bearing records the heading from Left/Right, or you can set it by hand, sweeps for peak RSSI, and intersects two bearings. Export the track with the log tools.</p>
-<p><strong>DSC watch.</strong> Channel 70, 156.525 MHz. The BK4829 FSK modems are 1200/1800 and 1200/2400 Hz. DSC uses 1300/2100 Hz, so that modem path cannot decode it. Ferrite's <code>udsc</code> decoder is in the tree and is left out of the radio image. The watch logs channel activity with an alert. It does not show MMSI, category, distress or position. Lookout never transmits on marine channels.</p>
+<p><strong>DSC watch.</strong> Channel 70, 156.525 MHz. The BK4829 FSK modems are 1200/1800 and 1200/2400 Hz. DSC uses 1300/2100 Hz, so that modem path cannot decode it. Ferrite&#x27;s <code>udsc</code> decoder is in the tree and is left out of the radio image. The watch logs channel activity with an alert. It does not show MMSI, category, distress or position. Lookout never transmits on marine channels.</p>
 <p><strong>Repeater save.</strong> The newest log hit that sits on a usual US repeater output can be saved to a free memory. The standard offset is applied, and the tone from the hit is stored. If the hit has no tone, the screen and the toast say <code>no tone heard</code>, and the memory is saved receive-only. A transmit frequency outside the US amateur bands is also saved receive-only. The bring-up image refuses the flash write.</p>
 <p><strong>Overnight watch.</strong> OK turns the screen off and keeps the activity scan logging. Any key opens the morning summary: log rows, DSC alerts, and 900 MHz bursts.</p>
 <p><strong>LoRa watch.</strong> 906.875 MHz is inside the BK4829 receive range of 756–1300 MHz, so the watch is not skipped. The analog path at 900 MHz is untested on this radio. The self-test now also asks for an RSSI reading at 906.875. The watch logs bursts only. It does not decode Meshtastic.</p>
-<p><strong>Console drop.</strong> <code>tools/lookout_sync.py</code> reads the activity log and the event ring over the cable and writes <code>radtel.v1</code> JSON. The default path is <code>/var/lib/lookout/radtel_events.json</code>. The write is a temp file in that directory, then a rename. A status file <code>radtel_status.json</code> is written beside it. The schema is <code>docs/lookout-json-schema.md</code>. A sample with placeholder coordinates is <code>tools/fixtures/radtel_events.sample.json</code>. The pull is read-only: it does not write flash or config, and it does not key the transmitter. There is no root udev rule. A user systemd path unit watches <code>/dev/serial/by-id/<em>1a86</em>7523*</code> and runs the pull when that cable appears. If the serial device needs the dialout group, the one-time root command is <code>sudo usermod -aG dialout "$USER"</code>. This repository does not run that command, and it does not touch a Pi.</p>
-<p>These are listed and not built:</p>
-<ul>
-<li>Dual-chip scanning, waiting on an upstream Ferrite tag that includes it.</li>
-</ul>
+<p><strong>Console drop.</strong> <code>tools/lookout_sync.py</code> reads the activity log and the event ring over the cable and writes <code>radtel.v1</code> JSON. The default path is <code>/var/lib/piconsole/cache/radtel_events.json</code>. The write is a temp file in that directory, then a rename. A status file <code>radtel_status.json</code> is written beside it. The schema is <code>docs/lookout-json-schema.md</code>. A sample with placeholder coordinates is <code>tools/fixtures/radtel_events.sample.json</code>. The pull is read-only: it does not write flash or config, and it does not key the transmitter. There is no root udev rule. A user systemd path unit watches <code>/dev/serial/by-id/*1a86*7523*</code> and runs the pull when that cable appears. If the serial device needs the dialout group, the one-time root command is <code>sudo usermod -aG dialout &quot;$USER&quot;</code>. This repository does not run that command, and it does not touch a Pi.</p>
+<p>Channel scans use Ferrite 0.9.20 dual scan (MENU 0 1 6) when the list spans both bands. The activity scanner stays a range scan: dual scan is a channel-list walk, and a range sweep does not fit that list.</p>
 <h2 id="readme-license">License</h2>
-<p>Lookout is a changed work based on Ferrite. The Ferrite code remains under the <a href="https://github.com/sagejw-svg/lookout/blob/lookout/LICENSE.md" target="_blank" rel="noopener">PolyForm Noncommercial License 1.0.0</a>. Keep <code>LICENSE.md</code> and the Required Notice with any copy.</p>
+<p>Lookout is a changed work based on Ferrite. The Ferrite code remains under the <a href="LICENSE.md">PolyForm Noncommercial License 1.0.0</a>. Keep <code>LICENSE.md</code> and the Required Notice with any copy.</p>
 <p>Copyright of the Ferrite work: 2026 Alex Harvey.</p>
-<p>Third-party parts keep their own licenses: <a href="https://github.com/sagejw-svg/lookout/blob/lookout/THIRD-PARTY-LICENSES.md" target="_blank" rel="noopener">THIRD-PARTY-LICENSES.md</a>.</p>
-<p>Ferrite's names and logo stay with Ferrite: <a href="https://github.com/sagejw-svg/lookout/blob/lookout/TRADEMARKS.md" target="_blank" rel="noopener">TRADEMARKS.md</a>.</p>
-<p>Building Ferrite itself is described in <a href="https://github.com/sagejw-svg/lookout/blob/lookout/DEVELOPING.md" target="_blank" rel="noopener">DEVELOPING.md</a>. The user guide for the unchanged radio features is the <a href="https://ferritefw.dev/manual/" target="_blank" rel="noopener">Ferrite manual</a>.</p></div>
-      <hr style="border:0; border-top:1px solid var(--border); margin:3rem 0;">
-      <div id="testing"><h1 id="testing-day-one-checks">Day-one checks</h1>
+<p>Third-party parts keep their own licenses: <a href="THIRD-PARTY-LICENSES.md">THIRD-PARTY-LICENSES.md</a>.</p>
+<p>Ferrite&#x27;s names and logo stay with Ferrite: <a href="TRADEMARKS.md">TRADEMARKS.md</a>.</p>
+<p>Building Ferrite itself is described in <a href="DEVELOPING.md">DEVELOPING.md</a>. The user guide for the unchanged radio features is the <a href="https://ferritefw.dev/manual/">Ferrite manual</a>.</p>
+      <h1 id="testing-day-one-checks">Day-one checks</h1>
 <p>Do these in order on the first day with a real RT-950 Pro. Stop at the first failure. Keep the whole-chip backup and the stock firmware file until every step passes.</p>
 <p>Lookout has not been run on a radio yet. These steps are the hardware check.</p>
 <h2 id="testing-1-flash-the-bring-up-image">1. Flash the bring-up image</h2>
-<p>Flash <code>dist/lookout-bringup.ffw</code> first. That image does not write SPI flash and has no transmit code.</p>
-<p>Pass: the radio boots, the screen comes up, and receive works on a known channel.</p>
+<p>Flash <code>dist/lookout-bringup.ffw</code> first. That image does not write SPI flash and has no transmit code. The bring-up <code>.ffw</code> holds the MCU image only. Console skips the SPI parts step when the file has no <code>spi/</code> parts. A bring-up build never mounts the store, so a parts write would answer <code>not found</code> after the firmware itself had updated. The same packaging is used for the public bring-up build (<code>tools/mkbtf.sh bringup public</code>). The TX <code>.ffw</code> still includes its SPI parts. <code>python3 tools/ffw.py check dist/lookout-bringup.ffw --dev-unsigned</code> must pass.</p>
+<p>Pass: Console finishes the update, the radio boots, the screen comes up, and receive works on a known channel.</p>
 <p>Fail: do not flash the full image. Restore stock if the radio will not boot.</p>
 <h2 id="testing-2-bluetooth-bench-check">2. Bluetooth bench check</h2>
 <p>The BT513 is a serial pipe. Do not look for a Bluetooth scan. The bring-up image is the bench build, and the full image leaves the <code>bt</code> command out. With the bring-up image still running and the cable terminal open:</p>
-<pre><code>
-bt AT+HELP
-bt AT+VERS?
-</code></pre>
+<pre><code>bt AT+HELP
+bt AT+VERS?</code></pre>
 <p>Capture both replies in the day-one notes.</p>
 <p>Pass: both commands answer. Keep the replies with the backups.</p>
 <p>Fail: no reply means the cable terminal or the module path needs a look before the full image goes on. Do not treat a missing reply as a reason to flash again.</p>
 <h2 id="testing-3-two-full-chip-backups">3. Two full-chip backups</h2>
 <p>With the bring-up image running, take two Console full-chip backups, <code>backup-a.bin</code> and <code>backup-b.bin</code>.</p>
-<pre><code>
-sha256sum backup-a.bin backup-b.bin
-</code></pre>
+<pre><code>sha256sum backup-a.bin backup-b.bin</code></pre>
 <p>Pass: both files are the same size (2, 4, or 8 MB), neither is empty, and the two SHA-256 values match. Keep a third copy on another disk. The stock <code>.BTF</code> stays beside them.</p>
 <p>Fail: do not flash the full image. Take the backups again. If the two hashes differ, the read is not stable.</p>
 <h2 id="testing-4-verify-the-backup">4. Verify the backup</h2>
-<pre><code>
-python3 tools/flashdump.py --verify backup-a.bin
-</code></pre>
+<pre><code>python3 tools/flashdump.py --verify backup-a.bin</code></pre>
 <p>Pass: the tool accepts the size, finds calibration at <code>0xF000</code> that is not blank, and finds no pending update at <code>0x300000</code>.</p>
 <p>Fail: do not flash. A blank calibration window means this file is not a usable restore image.</p>
 <h2 id="testing-5-flash-lookout">5. Flash Lookout</h2>
@@ -385,21 +385,40 @@ python3 tools/flashdump.py --verify backup-a.bin
 <h2 id="testing-7-birdie-search">7. Birdie search</h2>
 <p>MENU 0 4 9 3, <strong>Birdie search</strong>.</p>
 <p>Disconnect the antenna, or fit a dummy load, before you start. The radio cannot notch a birdie or offset-tune away from one. The BK4829 path used here has wide and narrow bandwidth only. An accepted birdie is skipped by the scanner and is never marked <code>NEW</code>.</p>
-<p>Pass: the prompt says to disconnect the antenna or fit a dummy load. OK starts two sweeps. Steady signals are listed with frequency and strength. OK on a row adds it to the ignore list tagged <code>birdie</code>. The scan screen marks that frequency <code>birdie</code>, and the band bar for that band turns amber. Key 3 on the birdie list clears birdie tags. Running the search again is MENU 0 4 9 3.</p>
-<p>Fail: if the search never finishes, leave the screen with BACK and use safe boot if the radio stays stuck. If a listed frequency is a real station, the antenna was still connected. Clear the birdie list, disconnect the antenna, and search again.</p>
+<p>Pass: the prompt says <code>1 Remove antenna / dummy load, OK to start</code> and gives the time for both sweeps, under five minutes. OK starts the sweeps. The sweep screen shows <code>Sweep 1 of 2</code> and then <code>Sweep 2 of 2</code>, the percent, the current MHz, and an ETA. BACK during a sweep asks <code>Stop search? OK=stop BACK=keep going</code>. BACK keeps the sweep going. OK stops it and leaves the last finished list. When both sweeps finish, the screen says <code>Done: N birdies found</code>. With nothing found it says <code>No birdies found — nothing to add</code>. OK adds the selected row, key 7 adds every row, and BACK is done. Leaving and opening Birdie search again shows the last finished list. On the bring-up build the screen says <code>Not saved: bringup build</code>. Link <code>ui</code> shows <code>birdie</code> with the page, sweep, percent, frequency, ETA, and found frequencies. The scan screen marks an accepted frequency <code>birdie</code>, and the band bar for that band turns amber. Key 3 on the birdie list clears birdie tags.</p>
+<p>Fail: if both sweeps are still running after five minutes, stop with BACK then OK. If a listed frequency is a real station, the antenna was still connected. Clear the birdie list, disconnect the antenna, and search again.</p>
 <p>Put the antenna back on before the on-air checks.</p>
 <p>Restore: not required for a failed search. Clear the birdie list if a real frequency was accepted by mistake.</p>
 <h2 id="testing-8-gps-and-close-call">8. GPS and Close Call</h2>
 <p>MENU 0 4 9 7. Outdoors, wait for a fix.</p>
-<p>Pass: the GPS page shows 2D or 3D, satellites used, HDOP, latitude, longitude, and UTC. Key 5 shows the map, the satellite SNR bars, and raw NMEA. The map is north-up and shows the current position. MENU 0 4 9 8 starts Close Call. A strong local carrier at or above the threshold locks and is logged as CLOSE CALL. PTT is refused.</p>
+<p>Pass: the GPS page shows 2D or 3D, satellites used, HDOP, latitude, longitude, and UTC. Key 5 shows the map, the satellite SNR bars, and raw NMEA. The map is north-up and shows the current position. MENU 0 4 9 8 starts Close Call. Key 8 on the GPS page, and Close Call on the tools list, open the same screen. BACK returns to GPS or the tools list. A strong local carrier at or above the threshold locks and is logged as CLOSE CALL. The hit is saved in the Close Call list, which holds 64 hits and drops the oldest when full. The radio listens, then continues after the hold, 5 seconds unless Close Call settings change it. BACK continues immediately. The top-left key saves the hit as a channel. UP ignores the frequency. On the bring-up build the screen says <code>Not saved: bringup build</code>. Link <code>ui</code> shows the <code>close</code> line. PTT is refused. Lookout screens show the action above MENU, UP, and BACK.</p>
+<p>Close Call starts a 6 m look, which moves the band relay. A watched slot on the other side of the relay is marked off, and the Status page says <code>Off: HF needs the relay</code>. The <code>Watch off</code> / <code>HF needs the relay</code> toast is the normal notice when the relay cancels watch. Close Call does not show that toast, because the relay move is the 6 m look and the toast covers the Close Call screen. The same toast still appears on the home screen.</p>
 <p>Fail: no NMEA on the NMEA page means the GPS path is not working. A Close Call that never locks on a handheld keyed a few feet away, with the threshold at -60 dBm, means the sweep or the threshold needs another look. A distant repeater can also lock. That is expected: this is an RSSI threshold, not a near-field detector.</p>
 <p>Close Call uses the frequency counter. 6 m uses the fast pass, because the counter starts at 64 MHz.</p>
+<h2 id="testing-8a-locations">8a. Locations</h2>
+<p>MENU 0 4 9, key 6, then key 7. The list shows the built-in presets marked <code>*</code>, any user locations, and Add location. OK on a preset copies it. The copy can be renamed, given a center and a radius, and given labels. Key 3 deletes a user location. A preset itself does not change.</p>
+<p>Key 8 on scan settings opens the picker: Manual off, Auto nearest, All, then each preset and user location. Auto uses a location only while the GPS fix is inside its radius.</p>
+<p><code>tools/lookout_places.html</code> and the location editor on <code>tools/lookout_live.html</code> can write the same locations over the cable or Bluetooth. Bluetooth asks for the PIN. The write changes location data only. Export and import use a locations JSON file. A public build (<code>--features public</code>) lists San Diego, Phoenix and Morgan Hill only.</p>
+<p>Pass: a copied preset keeps its labels, a rename survives a power cycle, and Auto at a preset center selects that preset. The bring-up image does not save locations. A hit row shows the location name that was active when it was logged. The radio keeps one location&#x27;s labels in RAM and reads the others from flash. The bring-up nested stack has little spare, so the bench <code>draws</code> table keeps 12 screens.</p>
+<h2 id="testing-8b-live-view-and-boot-screen">8b. Live view and boot screen</h2>
+<p>Open <code>tools/lookout_live.html</code> in Chrome or Edge. Connect the cable, or pair Bluetooth and enter the PIN. The page shows the scan frequency, hits, and the active location. A keypad press moves the radio menu. There is no PTT button, and a PTT key code is refused.</p>
+<p>Keep Bluetooth off except while syncing or viewing. The module advertises whenever it is powered.</p>
+<p>Console 0.9.20 installs an unsigned <code>.ffw</code> under Advanced when Allow unsigned files is ticked. This tree is based on Ferrite 0.9.20, so the boot line and the image version read 0.9.20. Channel scans that span both bands can use Dual scan at MENU 0 1 6. The activity scanner still uses the range scan.</p>
+<p>On boot, a Lookout image shows LOOKOUT, the build line, and the callsign. The owner card still replaces that screen when 0 7 3 3 selects it. A user boot picture still shows after the logo when 0 7 3 3 selects Picture. Hold EXIT through the boot screen: the scanner stays locked.</p>
+<p>For a demo without a radio, run the simulator with <code>--term-tcp 7341</code> and <code>python3 tools/lookout_bridge.py</code>, then Connect simulator.</p>
 <h2 id="testing-9-bluetooth-after-the-full-image">9. Bluetooth after the full image</h2>
 <p>Set the radio PIN (MENU 0 9 3) before Bluetooth is left on. Keep Bluetooth off except while syncing (MENU 0 9 2). The module advertises whenever it is powered. The full image does not include the bench <code>bt</code> command; that check is step 2.</p>
 <h2 id="testing-10-on-air-checks">10. On-air checks</h2>
 <p>Use the antenna. Transmit only on amateur frequencies, into a dummy load when you can.</p>
+<h3 id="testing-listen-on-hit">Listen on hit</h3>
+<p>Listen on hit starts On. MENU 0 4 9 1, key 6, move to Listen. Left or Right turns it Off. Hang is the row under it, 1 to 10 seconds, default 3. On an analog hit the scan stops and the speaker opens with the slot volume and squelch. It stays while the signal is there, then the hang, then the scan resumes. A LoRa, DSC, APRS, or birdie hit still pauses and stays quiet. The overnight dark screen stays quiet unless Tools &gt; Unattended, Listen dark is On. While the scan is paused or listening on a hit, the top-left key or key 1 continues the scan. On a hit, UP, <code>#</code>, or Down skips that hit and resumes. Key 6 on a hit skips that frequency for the rest of the session only. The hint bar shows <code>OK Cont</code>, <code>UP Skip</code>, and <code>BACK Exit</code>. The link <code>ui</code> line <code>sess n=</code> counts session skips.</p>
+<h3 id="testing-soft-keys">Soft keys</h3>
+<p>The three keys directly under the screen, left to right, are MENU (OK), UP, and BACK. On Lookout screens the bottom row labels those keys. Scan: Pause or Continue, Skip, Exit. Band view: Peak, Next, Back. Close Call hit: Save, Ignore, Cont. Number keys stay as shortcuts. Outside Lookout, UP and DOWN still tune.</p>
+<p>The link <code>ui</code> line <code>listen on= hang= heard= sq= dark= made=</code> is the scan audio state. <code>heard=1</code> means the slot squelch is open during a listen. <code>spk=</code> on the status bar is the speaker-mic accessory, not the speaker. <code>audio made=</code> and the scan line <code>made=</code> count while the BK4829 AF output is open. On an analog listen hit that count rises above zero. A scan step mutes the BK4829 AF output until the receive tick opens it. On a listen hit the scanner retunes the hit and keeps the receivers awake so that tick can open the speaker.</p>
+<h3 id="testing-scan-wx">Scan WX</h3>
+<p>Scan WX starts Off. MENU 0 4 9 1, key 6, move to Scan WX, Left or Right turns it On. The same toggle is Tools &gt; Unattended. With Scan WX Off, the Everything sweep does not stop on 162.400-162.550, the band bars have no NOAA row, and <code>*</code> on the band bars does not jump to a weather peak. Key those frequencies by hand: the radio still tunes them. Turn Scan WX On and the sweep visits the seven weather channels again. The setting is saved with the other scan prefs.</p>
 <h3 id="testing-noaa-receive">NOAA receive</h3>
-<p>Tune a NOAA weather frequency for the place you are in. For the <strong>Bradley, CA</strong> pack, centered on Bradley, CA, that is 162.550, and also 162.450 and 162.525 where those transmitters reach.</p>
+<p>Tune a NOAA weather frequency for the place you are in. For the <strong>Bradley, CA</strong> pack, that is 162.550, and also 162.450 and 162.525 where those transmitters reach.</p>
 <p>Pass: the speaker opens on the weather broadcast, or the activity scan stops on that frequency and labels it.</p>
 <p>Fail: try the other NOAA frequency for the area. If none open the squelch, the receive path or the antenna is the problem. Do not treat a silent channel as a firmware pass.</p>
 <h3 id="testing-local-2-m-repeater">Local 2 m repeater</h3>
@@ -411,7 +430,7 @@ python3 tools/flashdump.py --verify backup-a.bin
 <p>Pass: the scanner hit shows those digits.</p>
 <p>Fail: confirm DTMF decode is on and the signal is strong enough to open the squelch. A miss on a weak signal is not by itself a reason to restore stock.</p>
 <h3 id="testing-airband">Airband</h3>
-<p>Listen on a local airband frequency in AM. With the <strong>Bradley, CA</strong> pack, centered on Bradley, CA, PRB CTAF is 123.000 and PRB ASOS is 120.125. KIC CTAF is 122.900.</p>
+<p>Listen on a local airband frequency in AM. With the <strong>Bradley, CA</strong> pack, PRB CTAF is 123.000 and PRB ASOS is 120.125. KIC CTAF is 122.900.</p>
 <p>Pass: the radio receives AM on that frequency. The activity scan can stop there and label it. PTT is refused.</p>
 <p>Fail: if FM is selected, switch to AM. If AM receive is silent on a frequency another airband radio hears, note it and do not rely on airband scan.</p>
 <h3 id="testing-log-across-a-power-off">Log across a power-off</h3>
@@ -420,41 +439,36 @@ python3 tools/flashdump.py --verify backup-a.bin
 <p>Fail: if the log is empty after a normal power-off, do not rely on it. A refused flash write, as on the bring-up image, keeps the hit only until power-off.</p>
 <h3 id="testing-cable-export">Cable export</h3>
 <p>With Lookout running:</p>
-<pre><code>
-python3 tools/lookout_log.py lookout-log --port auto
-</code></pre>
+<pre><code>python3 tools/lookout_log.py lookout-log --port auto</code></pre>
 <p>Pass: <code>lookout-log.csv</code>, <code>lookout-log.json</code>, <code>lookout-log.kml</code> and <code>lookout-log.gpx</code> are written. The JSON includes the hit rows, the last self-test, the ignore list, and, when a hit was logged with a fix, latitude and longitude. Open the CSV in <code>tools/lookout_view.html</code> and confirm stamped hits appear on the map sketch.</p>
 <h3 id="testing-v5-tools">v5 tools</h3>
 <p>From the activity scan, key 8. Walk each tool. PTT must still say receive only.</p>
 <ul>
-<li>RDS survey: OK or key 1 starts it. A local FM station should show a name when the SI4732 has RDS. The HD flag is a hint only.</li>
+<li>RDS survey: OK or key 1 starts it. Start it with the active slot on 146.520, not only with a slot already on broadcast FM. The survey keeps the SI4732 on by itself. A local FM station should show a name when the SI4732 has RDS. The HD flag is a hint only. The link <code>ui</code> line <code>si4732</code> shows whether the chip is on and the frequency it is tuned to.</li>
 <li>Triangulation: OK starts logging RSSI with the GPS fix. The estimate needs a fix and more than one reading.</li>
 <li>Yagi bearing: Left/Right sets the heading. OK sweeps for the peak.</li>
 <li>DSC watch: the screen says activity only and never transmit marine. A carrier on 156.525 should alert.</li>
 <li>Repeater save: after a repeater hit, OK saves a memory. No tone shows <code>no tone heard</code>.</li>
 <li>Overnight: OK blanks the screen. A key shows the morning summary.</li>
-<li>LoRa watch: the screen says the analog path is untested. If the self-test RSSI at 906.875 fails, do not rely on this watch.</li>
+<li>Unattended: Tools, key 8, Unattended. The settings show Start, Scan WX, Listen dark, Power-up, Dwell, Stop at, and Duty. OK on Start blanks the screen and starts the rotation. The link <code>ui</code> line shows <code>unattended on=1</code>. A long BACK ends the watch and shows the summary. PTT must not key. Scan WX off skips the NOAA step. Power-up starts Off. A bring-up summary says the log is not saved.</li>
+<li>Band bars: key 5, then <code>*</code>. The active slot tunes in receive to the strongest peak that is not a lockout or a birdie. The toast names the frequency and the S-meter. BACK returns to the frequency from before the jump. With no peak above the noise floor the toast says <code>No signal</code>.</li>
+<li>LoRa watch: Left and Right pick a US Meshtastic preset or MeshCore 910.525. The screen says the watch is activity only. If the self-test RSSI at 906.875 fails, do not rely on this watch. The Everything activity scan includes 902-928 MHz, so a burst can also show up as a scan hit.</li>
 </ul>
 <p>Console drop, optional, receive only:</p>
-<pre><code>
-python3 tools/lookout_sync.py --self-test
-python3 tools/lookout_sync.py --port auto --out /tmp/radtel_events.json
-</code></pre>
-<p>Pass: the self-test prints <code>lookout_sync self-test passed</code>. The live pull writes <code>/tmp/radtel_events.json</code> with <code>"schema": "radtel.v1"</code> and <code>source.serial_id</code> set to the radio callsign, and <code>/tmp/radtel_status.json</code> with <code>"schema": "radtel_status.v1"</code>. The default callsign is <code>NOCALL</code>, and APRS uses SSID 7. The client sends no transmit command and no flash write. A whole-chip dump can be decoded with <code>--from-dump</code>.</p>
-<p>Fail: check the cable port and that the radio is running Lookout, not the reader. If the serial device cannot be opened, the one-time root command is <code>sudo usermod -aG dialout "$USER"</code>, then log out and back in. Do not install a root udev rule for this pull.</p>
+<pre><code>python3 tools/lookout_sync.py --self-test
+python3 tools/lookout_sync.py --port auto --out /tmp/radtel_events.json</code></pre>
+<p>Pass: the self-test prints <code>lookout_sync self-test passed</code>. The live pull writes <code>/tmp/radtel_events.json</code> with <code>&quot;schema&quot;: &quot;radtel.v1&quot;</code> and <code>source.serial_id</code> set to the radio callsign, and <code>/tmp/radtel_status.json</code> with <code>&quot;schema&quot;: &quot;radtel_status.v1&quot;</code>. The default callsign is <code>NOCALL</code>, and APRS uses SSID 7. The client sends no transmit command and no flash write. A whole-chip dump can be decoded with <code>--from-dump</code>. On the bring-up image the flash ring is not mounted, so the pull reads the RAM event list instead of stopping at <code>not found</code>. The link <code>ui</code> readback includes the Lookout screen lines and the <code>si4732</code> power and tune line.</p>
+<p>Fail: check the cable port and that the radio is running Lookout, not the reader. If the serial device cannot be opened, the one-time root command is <code>sudo usermod -aG dialout &quot;$USER&quot;</code>, then log out and back in. Do not install a root udev rule for this pull.</p>
 <h2 id="testing-restore-stock">Restore stock</h2>
 <p>Use <code>backup-a.bin</code> from step 3 and the stock <code>.BTF</code>. Do not restore a backup from a different radio.</p>
 <p>Console: Back to stock, then choose the backup and the stock <code>.BTF</code>.</p>
 <p>Cable:</p>
-<pre><code>
-python3 tools/flash.py PORT stock.BTF --backup backup.bin
-</code></pre>
+<pre><code>python3 tools/flash.py PORT stock.BTF --backup backup.bin</code></pre>
 <p>Pass: the radio boots the stock firmware, and a known repeater still transmits.</p>
-<p>If the radio is not running a Ferrite-based image, use the restorer path in the README.</p></div>
+<p>If the radio is not running a Ferrite-based image, use the restorer path in the README.</p>
     </main>
   </div>
 </section>
-
 
 <footer>
   <div class="wrap">

@@ -8,6 +8,11 @@ publish.workspace = true
 description = "Ferrite's logic, apart from any hardware: messages between tasks, frequencies, keys, the SPI flash map, the decoder slot"
 
 [features]
+# Label packs in this public tree: San Diego, Phoenix, Bradley, CA, and Morgan Hill.
+default = ["personal-packs"]
+personal-packs = []
+# Public Lookout image: default callsign NOCALL, and start-on-power-up stays off.
+public = []
 # TX-48, dry only (ferrite_core::model::DRY_ONLY): this build can never transmit. The RM-08's screen test build only.
 dry-only = []
 # The bench builds' debug commands (decision 151): the transmit test generators (`txtest`, `txsuite`), the readable

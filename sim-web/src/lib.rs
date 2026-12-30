@@ -17,6 +17,8 @@ struct Web {
     flash: bool,
     /// Bytes the page typed into the terminal, written here by the page before [`term_feed`].
     term_in: Vec<u8>,
+    /// The power-up countdown is armed once, after the boot screen, as the firmware does.
+    countdown_armed: bool,
     /// The last flash image [`flash_image`] returned.
     image: Vec<u8>,
 }
@@ -70,7 +72,7 @@ fn event_of(id: u32) -> Option<Event> {
 }
 
 fn start(sim: SimCore) {
-    WEB.with(|w| *w.borrow_mut() = Some(Web { sim, rgba: Vec::new(), text: Vec::new(), flash: false, term_in: Vec::new(), image: Vec::new() }));
+    WEB.with(|w| *w.borrow_mut() = Some(Web { sim, rgba: Vec::new(), text: Vec::new(), flash: false, term_in: Vec::new(), image: Vec::new(), countdown_armed: false }));
 }
 
 /// Switches the radio on: the boot screen, the panel at whole `scale` (1-6); `owner_card` != 0 boots with the
@@ -181,6 +183,10 @@ pub extern "C" fn set_flash(on: u32) {
 pub extern "C" fn frame(now_ms: u32) -> usize {
     with(|w| {
         w.sim.step(now_ms);
+        if !w.countdown_armed && !w.sim.booting() {
+            w.sim.arm_unattended_boot();
+            w.countdown_armed = true;
+        }
         let px = w.sim.compose(w.flash, None);
         w.rgba.resize(px.len() * 4, 0);
         for (o, &c) in w.rgba.as_chunks_mut::<4>().0.iter_mut().zip(px) {

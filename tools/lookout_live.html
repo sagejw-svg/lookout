@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lookout live</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0c100c; color: #e7f0e4; font: 14px/1.35 sans-serif; }
+  header { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; background: #162016; }
+  button, input, select { font: inherit; background: #243024; color: #e7f0e4; border: 1px solid #3c543c; padding: 4px 8px; }
+  button { cursor: pointer; }
+  main { display: grid; grid-template-columns: 340px 1fr 320px; gap: 10px; padding: 10px; }
+  .card { background: #141c14; padding: 8px; }
+  #face, #panel { background: #071008; image-rendering: pixelated; border: 2px solid #2c4630; touch-action: none; }
+  #panel { width: 315px; height: 506px; cursor: pointer; }
+  #face { width: 240px; height: 320px; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
+  #freq { font-size: 28px; color: #f0c14a; }
+  #meter { height: 10px; background: #243024; }
+  #meter > i { display: block; height: 100%; background: #3dc862; width: 0; }
+  canvas.map { width: 100%; height: 180px; background: #071008; }
+  #edit { margin: 0 10px 12px; }
+  #editmap { width: 100%; height: 220px; background: #071008; border: 1px solid #3c543c; }
+  #edit label { display: inline-block; margin: 4px 8px 4px 0; }
+  .new { color: #f0c14a; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 2px 4px; border-bottom: 1px solid #243024; }
+  #status { color: #b7d0a8; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Lookout live</strong>
+  <button id="cable">Connect cable</button>
+  <button id="bt">Connect Bluetooth</button>
+  <button id="sim">Connect simulator</button>
+  <label>PIN <input id="pin" maxlength="8" inputmode="numeric"></label>
+  <button id="png">Save PNG</button>
+  <button id="csv">CSV</button>
+  <button id="kml">KML</button>
+  <button id="gpx">GPX</button>
+  <span id="status">Disconnected. Keypad keys are allowed. PTT and TX are not.</span>
+</header>
+<main>
+  <section class="card">
+    <canvas id="panel" width="315" height="506" tabindex="0" aria-label="RT-950 Pro face. Click a key. PTT does not transmit."></canvas>
+    <canvas id="face" width="240" height="320" hidden></canvas>
+    <div class="keys" id="keys"></div>
+    <div id="unattended">Unattended idle</div>
+  </section>
+  <section>
+    <div class="card">
+      <div id="freq">---.---</div>
+      <div id="meter"><i></i></div>
+      <div id="scan">Scan idle</div>
+      <div id="loc">Location: Labels off</div>
+    </div>
+    <div class="card"><h3>Hits</h3><div id="hits"></div></div>
+    <div class="card"><h3>Band bars</h3><div id="bands"></div></div>
+    <div class="card"><h3>Busiest</h3><div id="busy"></div></div>
+  </section>
+  <section>
+    <div class="card"><h3>Slots</h3><div id="slots"></div></div>
+    <div class="card"><h3>Radio</h3><div id="radio">Battery --</div></div>
+    <div class="card"><h3>GPS</h3><canvas class="map" id="map" width="300" height="180"></canvas><div id="gps">No fix</div></div>
+    <div class="card"><h3>Triangulation</h3><div id="tri">No readings</div></div>
+    <div class="card"><h3>RDS</h3><div id="rds"></div></div>
+    <div class="card">
+      <h3>Locations</h3>
+      <p>Writes location data only. TX settings are not sent.</p>
+      <div id="places"></div>
+    </div>
+  </section>
+</main>
+<section class="card" id="edit">
+  <h3>Location editor</h3>
+  <p>Click the map or type a city. Labels can be typed or imported from a RepeaterBook or CHIRP CSV. A write changes location data only.</p>
+  <label>Name <input id="ename" maxlength="16"></label>
+  <label>City <input id="ecity" maxlength="16"></label>
+  <label>Latitude <input id="elat"></label>
+  <label>Longitude <input id="elon"></label>
+  <label>Radius m <input id="eradius" value="25000"></label>
+  <button id="ecitygo">Set city</button>
+  <button id="eadd">Add location</button>
+  <button id="edel">Delete location</button>
+  <button id="esave">Write to radio</button>
+  <button id="eread">Read from radio</button>
+  <button id="eexport">Export JSON</button>
+  <label>Import JSON or CSV <input id="efile" type="file"></label>
+  <canvas id="editmap" width="640" height="220"></canvas>
+  <div id="elist"></div>
+  <label>Frequency MHz <input id="efreq" placeholder="146.520"></label>
+  <label>Label <input id="elabel" maxlength="16"></label>
+  <button id="eaddlab">Add label</button>
+  <table><thead><tr><th>MHz</th><th>Label</th></tr></thead><tbody id="elabs"></tbody></table>
+  <p><a href="lookout_places.html">Standalone location editor</a></p>
+</section>
+<script>
+const KEYS = [
+  ["OK",6],["MENU",6],["UP",7],["DOWN",8],["BACK",9],["ABC",3],["V/M",2],["SIDE1",0],
+  ["1",10],["2",11],["3",12],["SIDE2",1],["4",14],["5",15],["6",16],["LEFT",4],
+  ["7",18],["8",19],["9",20],["RIGHT",5],["*",13],["0",17],["#",21]
+];
+const BANDS = ["NOAA","Marine","GMRS","MURS","2 m","1.25 m","70 cm","Air","6 m","Public","700/800","33 cm"];
+const S = { seq: 1, buf: new Uint8Array(), writer: null, reader: null, bt: null, ws: null, hits: [], rds: [], slots: [{},{},{}], batt: 0, gps: null, tri: null, loc: "Labels off", freq: 0, rssi: -127, scanning: false, answers: [] };
+const face = document.getElementById("face");
+const fctx = face.getContext("2d");
+
+function status(t) { document.getElementById("status").textContent = t; }
+function crc16(bytes) {
+  let c = 0xffff;
+  for (const b of bytes) { c ^= b << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
+  return c;
+}
+function cobs(data) {
+  const out = [0]; let codeIdx = 0, code = 1;
+  for (const b of data) {
+    if (b === 0) { out[codeIdx] = code; codeIdx = out.length; out.push(0); code = 1; }
+    else { out.push(b); code++; if (code === 0xff) { out[codeIdx] = code; codeIdx = out.length; out.push(0); code = 1; } }
+  }
+  out[codeIdx] = code; out.push(0); return new Uint8Array(out);
+}
+function frame(type, payload) {
+  const body = new Uint8Array(2 + payload.length);
+  body[0] = type; body[1] = S.seq++ & 0xff; body.set(payload, 2);
+  const crc = crc16(body);
+  const raw = new Uint8Array(body.length + 2);
+  raw.set(body); raw[body.length] = crc & 0xff; raw[body.length + 1] = crc >> 8;
+  return cobs(raw);
+}
+async function send(bytes) {
+  if (S.writer) return S.writer.write(bytes);
+  if (S.ws && S.ws.readyState === 1) { S.ws.send(bytes); return; }
+  if (S.bt) {
+    for (let i = 0; i < bytes.length; i += 20) {
+      await S.bt.writeValueWithoutResponse(bytes.slice(i, i + 20));
+      await new Promise(r => setTimeout(r, 25));
+    }
+  }
+}
+function take() {
+  const z = S.buf.indexOf(0);
+  if (z < 0) return null;
+  const enc = S.buf.slice(0, z);
+  S.buf = S.buf.slice(z + 1);
+  const raw = []; let i = 0;
+  while (i < enc.length) {
+    const code = enc[i++];
+    for (let k = 1; k < code && i < enc.length; k++) raw.push(enc[i++]);
+    if (code < 0xff && i < enc.length) raw.push(0);
+  }
+  if (raw.length && raw[raw.length - 1] === 0) raw.pop();
+  return raw;
+}
+function u16(a, i) { return a[i] | a[i + 1] << 8; }
+function u32(a, i) { return (a[i] | a[i + 1] << 8 | a[i + 2] << 16 | a[i + 3] << 24) >>> 0; }
+function i16(a, i) { const v = u16(a, i); return v > 32767 ? v - 65536 : v; }
+function i32(a, i) { const v = u32(a, i); return v > 0x7fffffff ? v - 0x100000000 : v; }
+function mhz(f) { return (f / 100000).toFixed(3); }
+function csvCells(line) {
+  const out = [];
+  let cur = "", q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (q && line[i + 1] === '"') { cur += '"'; i++; }
+      else q = !q;
+    } else if (c === "," && !q) { out.push(cur.trim()); cur = ""; }
+    else cur += c;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function onFrame(raw) {
+  if (!raw || raw.length < 3) return;
+  const ty = raw[0];
+  if (ty === 0x51) {
+    const kind = raw[2];
+    const p = raw.slice(3);
+    if (kind === 12) onLookout(p);
+    if (kind === 6) onState(p);
+    return;
+  }
+  S.answers.push(raw);
+}
+function drain() {
+  let raw;
+  while ((raw = take())) onFrame(raw);
+}
+function onLookout(p) {
+  if (p[0] === 0) {
+    S.scanning = (p[1] & 1) !== 0;
+    S.freq = u32(p, 6);
+    S.rssi = i16(p, 10);
+    if (p[18]) S.batt = p[18];
+    const sats = p[21];
+    const lat = i32(p, 22), lon = i32(p, 26);
+    if (p[1] & 4) S.gps = { lat, lon, sats };
+    let o = 39;
+    S.bands = [];
+    for (let i = 0; i < 12; i++) { S.bands.push(u16(p, o)); o += 2; }
+    const n = p[o] || 0;
+    S.loc = String.fromCharCode(...p.slice(o + 1, o + 1 + n)).replace(/\0/g, "") || "Labels off";
+  } else if (p[0] === 1) {
+    const hit = { freq: u32(p, 1), count: u16(p, 5), rssi: i16(p, 7), tone: u16(p, 9), fresh: (p[20] & 1) !== 0, lat: i32(p, 21), lon: i32(p, 25), tag: String.fromCharCode(...p.slice(33, 41)).replace(/\0/g, ""), loc: S.loc };
+    S.hits.unshift(hit);
+    S.hits = S.hits.slice(0, 40);
+  } else if (p[0] === 2) {
+    S.rds.unshift({ freq: u16(p, 1), ps: String.fromCharCode(...p.slice(8, 16)).replace(/\0/g, "") });
+    S.rds = S.rds.slice(0, 12);
+  } else if (p[0] === 3) {
+    S.tri = { freq: u32(p, 1), n: p[5], lat: i32(p, 6), lon: i32(p, 10), radius: u32(p, 14) };
+  }
+  draw();
+}
+function onState(p) {
+  let o = 1;
+  const mask = p[0];
+  if (mask & 1) {
+    S.batt = p[o + 3];
+    o += 16;
+  }
+  for (let s = 0; s < 3; s++) {
+    if (mask & (2 << s)) {
+      S.slots[s] = { freq: u32(p, o + 5), mode: p[o + 9], power: p[o + 10], rssi: i16(p, o + 11), name: String.fromCharCode(...p.slice(o + 13, o + 29)).replace(/\0/g, ""), scan: (p[o] & 2) !== 0 };
+      o += 29;
+    }
+  }
+  draw();
+}
+function draw() {
+  if (!window.WX) {
+    fctx.fillStyle = "#071008";
+    fctx.fillRect(0, 0, 240, 320);
+    fctx.fillStyle = "#3dc862";
+    fctx.font = "22px sans-serif";
+    fctx.fillText(S.freq ? mhz(S.freq) : "Lookout", 16, 48);
+    fctx.font = "14px sans-serif";
+    fctx.fillStyle = "#e7f0e4";
+    fctx.fillText(S.loc, 16, 74);
+    fctx.fillText(S.scanning ? "Scanning" : "Idle", 16, 96);
+    fctx.fillText((S.rssi || -127) + " dBm", 16, 118);
+  }
+  document.getElementById("freq").textContent = S.freq ? mhz(S.freq) : "---.---";
+  document.getElementById("meter").firstElementChild.style.width = Math.max(0, Math.min(100, (S.rssi + 130) * 1.2)) + "%";
+  document.getElementById("scan").textContent = S.scanning ? "Scanning" : "Scan idle";
+  document.getElementById("loc").textContent = "Location: " + S.loc;
+  document.getElementById("hits").innerHTML = S.hits.map(h => `<div class="${h.fresh ? "new" : ""}">${mhz(h.freq)} ${h.tag} ${h.rssi} dBm ${h.loc}</div>`).join("");
+  document.getElementById("bands").innerHTML = (S.bands || []).map((n, i) => BANDS[i] + " " + n).join(" · ");
+  const busy = [...S.hits].sort((a, b) => b.count - a.count).slice(0, 5);
+  document.getElementById("busy").innerHTML = busy.map(h => mhz(h.freq) + " x" + h.count).join("<br>");
+  document.getElementById("slots").innerHTML = S.slots.map((s, i) => "ABC"[i] + " " + (s.freq ? mhz(s.freq) : "--") + " " + (s.name || "") + (s.scan ? " Scan" : "")).join("<br>");
+  document.getElementById("radio").textContent = "Battery " + S.batt + "%";
+  document.getElementById("gps").textContent = S.gps ? (S.gps.lat / 1e7).toFixed(5) + ", " + (S.gps.lon / 1e7).toFixed(5) + " · " + S.gps.sats + " sats" : "No fix";
+  document.getElementById("tri").textContent = S.tri ? mhz(S.tri.freq) + " · " + S.tri.n + " readings · " + S.tri.radius + " m" : "No readings";
+  document.getElementById("rds").innerHTML = S.rds.map(r => (r.freq / 10).toFixed(1) + " " + r.ps).join("<br>");
+  const map = document.getElementById("map");
+  const m = map.getContext("2d");
+  m.fillStyle = "#071008"; m.fillRect(0, 0, map.width, map.height);
+  const pts = S.hits.filter(h => h.lat || h.lon);
+  if (S.gps) pts.push(S.gps);
+  pts.forEach(p => {
+    const x = ((p.lon / 1e7) + 180) / 360 * map.width;
+    const y = (90 - p.lat / 1e7) / 180 * map.height;
+    m.fillStyle = "#f0c14a"; m.fillRect(x, y, 3, 3);
+  });
+}
+async function pump() {
+  while (S.reader) {
+    const { value, done } = await S.reader.read();
+    if (done) break;
+    const next = new Uint8Array(S.buf.length + value.length);
+    next.set(S.buf); next.set(value, S.buf.length); S.buf = next;
+    drain();
+  }
+  status("Cable dropped. Reconnecting.");
+  setTimeout(() => document.getElementById("cable").click(), 1500);
+}
+setInterval(() => {
+  drain();
+  if (S.writer || S.bt || (S.ws && S.ws.readyState === 1)) send(frame(0x50, new Uint8Array([20, 2, 16 | 1])));
+}, 2000);
+async function ask(type, payload) {
+  await send(frame(type, payload));
+  const t0 = Date.now();
+  while (Date.now() - t0 < 2500) {
+    drain();
+    const i = S.answers.findIndex(a => a[0] === (type | 0x80));
+    if (i >= 0) return S.answers.splice(i, 1)[0];
+    await new Promise(r => setTimeout(r, 20));
+  }
+  throw new Error("no answer");
+}
+async function askSpot(payload) {
+  for (let n = 0; n < 40; n++) {
+    const ans = await ask(0x67, payload);
+    if (ans[2] !== 7) return ans;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  throw new Error("location write stayed busy");
+}
+async function hello() {
+  await send(new Uint8Array([0]));
+  const ans = await ask(0x01, new Uint8Array([1,0,0,0,0,0,0,0,0,0x6c,0x76]));
+  if (ans[2] !== 0) throw new Error("HELLO refused");
+  if (ans[5] === 0) {
+    const pin = document.getElementById("pin").value;
+    const auth = await ask(0x04, Uint8Array.from(pin, c => c.charCodeAt(0)));
+    if (auth[2] !== 0) throw new Error("PIN refused");
+  }
+  await ask(0x50, new Uint8Array([20, 2, 18]));
+  await loadPlaces();
+}
+const CAP = 8, LABEL_CAP = 32;
+const spots = [];
+let spotSel = 0;
+const CITIES = {
+  "san diego": [32.7157, -117.1611], "phoenix": [33.4484, -112.0740], "morgan hill": [37.1305, -121.6544],
+  "los angeles": [34.0522, -118.2437], "san francisco": [37.7749, -122.4194], "seattle": [47.6062, -122.3321],
+  "denver": [39.7392, -104.9903], "dallas": [32.7767, -96.7970], "chicago": [41.8781, -87.6298],
+  "new york": [40.7128, -74.0060], "boston": [42.3601, -71.0589], "miami": [25.7617, -80.1918]
+};
+function e7(v) { return (v / 1e7).toFixed(5); }
+function toE7(s) { return Math.round(parseFloat(s) * 1e7); }
+function pullForm() {
+  const s = spots[spotSel];
+  if (!s) return;
+  s.name = document.getElementById("ename").value.slice(0, 16);
+  s.lat = toE7(document.getElementById("elat").value || "0");
+  s.lon = toE7(document.getElementById("elon").value || "0");
+  s.radius = parseInt(document.getElementById("eradius").value || "0", 10);
+}
+function fillForm() {
+  const s = spots[spotSel];
+  if (!s) return;
+  document.getElementById("ename").value = s.name;
+  document.getElementById("elat").value = e7(s.lat);
+  document.getElementById("elon").value = e7(s.lon);
+  document.getElementById("eradius").value = s.radius;
+}
+function drawEditor() {
+  const map = document.getElementById("editmap");
+  const ctx = map.getContext("2d");
+  const s = spots[spotSel];
+  const lat = s ? s.lat / 1e7 : 37, lon = s ? s.lon / 1e7 : -120, span = 1.2;
+  ctx.fillStyle = "#071008"; ctx.fillRect(0, 0, map.width, map.height);
+  ctx.strokeStyle = "#2c4630";
+  for (let x = 0; x < map.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, map.height); ctx.stroke(); }
+  for (let y = 0; y < map.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(map.width, y); ctx.stroke(); }
+  spots.forEach((spot, i) => {
+    const x = ((spot.lon / 1e7) - (lon - span)) / (2 * span) * map.width;
+    const y = ((lat + span) - spot.lat / 1e7) / (2 * span) * map.height;
+    ctx.fillStyle = i === spotSel ? "#f0c14a" : "#3dc862";
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillText(spot.name, x + 8, y - 4);
+  });
+  const list = document.getElementById("elist");
+  list.innerHTML = "";
+  spots.forEach((spot, i) => {
+    const b = document.createElement("button");
+    b.textContent = spot.name || "Location";
+    b.onclick = () => { pullForm(); spotSel = i; fillForm(); drawEditor(); };
+    list.appendChild(b);
+  });
+  const body = document.getElementById("elabs");
+  body.innerHTML = "";
+  (s ? s.labels : []).forEach(l => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + (l.freq / 100000).toFixed(3) + "</td><td>" + l.text + "</td>";
+    body.appendChild(tr);
+  });
+  document.getElementById("places").textContent = spots.map(x => x.name).join(", ") || "No user locations";
+}
+async function loadPlaces() {
+  spots.length = 0;
+  for (let i = 0; i < CAP; i++) {
+    const ans = await ask(0x66, new Uint8Array([i + 1]));
+    if (ans[2] !== 0 || ans[3] !== 1) continue;
+    const name = String.fromCharCode(...ans.slice(5, 5 + ans[4])).replace(/\0/g, "");
+    const spot = { name, lat: i32(ans, 21), lon: i32(ans, 25), radius: u32(ans, 29), labels: [], slot: i };
+    let start = 0;
+    while (start < LABEL_CAP) {
+      const labs = await ask(0x66, new Uint8Array([9 + i, start]));
+      if (labs[2] !== 0) break;
+      const n = labs[3];
+      let at = 4, got = 0;
+      while (got < 4 && start + got < n && at + 21 <= labs.length) {
+        const ln = labs[at + 4];
+        spot.labels.push({ freq: u32(labs, at), text: String.fromCharCode(...labs.slice(at + 5, at + 5 + ln)) });
+        at += 21; got++;
+      }
+      if (!got) break;
+      start += got;
+      if (start >= n) break;
+    }
+    spots.push(spot);
+  }
+  spotSel = 0; fillForm(); drawEditor();
+}
+async function writePlaces() {
+  pullForm();
+  for (let i = 0; i < CAP; i++) {
+    const s = spots[i];
+    const p = new Uint8Array(32);
+    p[0] = 1; p[1] = i; p[2] = s ? 1 : 0;
+    if (s) {
+      const nm = new TextEncoder().encode(s.name.slice(0, 16));
+      p[3] = nm.length; p.set(nm, 4);
+      const dv = new DataView(p.buffer);
+      dv.setInt32(20, s.lat, true); dv.setInt32(24, s.lon, true); dv.setUint32(28, s.radius, true);
+    }
+    const ans = await askSpot(p);
+    if (ans[2] !== 0) throw new Error("location write refused");
+    if (!s) continue;
+    for (let k = 0; k < s.labels.length; k++) {
+      const lab = new Uint8Array(24);
+      lab[0] = 2; lab[1] = i; lab[2] = k;
+      new DataView(lab.buffer).setUint32(3, s.labels[k].freq, true);
+      const t = new TextEncoder().encode(s.labels[k].text.slice(0, 16));
+      lab[7] = t.length; lab.set(t, 8);
+      const wrote = await askSpot(lab);
+      if (wrote[2] !== 0) throw new Error("label write refused");
+    }
+  }
+}
+document.getElementById("editmap").onclick = (e) => {
+  const map = document.getElementById("editmap");
+  const r = map.getBoundingClientRect();
+  const s = spots[spotSel];
+  const lat = s ? s.lat / 1e7 : 37, lon = s ? s.lon / 1e7 : -120, span = 1.2;
+  const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  document.getElementById("elon").value = ((lon - span) + x * 2 * span).toFixed(5);
+  document.getElementById("elat").value = ((lat + span) - y * 2 * span).toFixed(5);
+  pullForm(); drawEditor();
+};
+document.getElementById("ecitygo").onclick = () => {
+  const city = document.getElementById("ecity").value.trim();
+  const hit = CITIES[city.toLowerCase()];
+  if (!hit) return status("City not in the offline list. Click the map or type the coordinates.");
+  document.getElementById("elat").value = hit[0].toFixed(5);
+  document.getElementById("elon").value = hit[1].toFixed(5);
+  if (!document.getElementById("ename").value) document.getElementById("ename").value = city.slice(0, 16);
+  pullForm(); drawEditor();
+};
+document.getElementById("eadd").onclick = () => {
+  if (spots.length >= CAP) return status("Eight locations is the limit.");
+  pullForm();
+  spots.push({
+    name: (document.getElementById("ename").value || document.getElementById("ecity").value || "Location").slice(0, 16),
+    lat: toE7(document.getElementById("elat").value || "0"),
+    lon: toE7(document.getElementById("elon").value || "0"),
+    radius: parseInt(document.getElementById("eradius").value || "25000", 10),
+    labels: []
+  });
+  spotSel = spots.length - 1; fillForm(); drawEditor();
+};
+document.getElementById("edel").onclick = () => {
+  if (!spots.length) return;
+  spots.splice(spotSel, 1);
+  spotSel = Math.max(0, spotSel - 1);
+  fillForm(); drawEditor();
+};
+document.getElementById("eaddlab").onclick = () => {
+  const s = spots[spotSel];
+  if (!s) return;
+  if (s.labels.length >= LABEL_CAP) return status("32 labels is the limit.");
+  const mhz = parseFloat(document.getElementById("efreq").value);
+  if (!mhz) return;
+  s.labels.push({ freq: Math.round(mhz * 100000), text: document.getElementById("elabel").value.slice(0, 16) });
+  drawEditor();
+};
+document.getElementById("esave").onclick = async () => {
+  try { await writePlaces(); await loadPlaces(); status("Locations written. TX settings were not changed."); }
+  catch (e) { status(String(e)); }
+};
+document.getElementById("eread").onclick = async () => {
+  try { await loadPlaces(); status("Locations read."); }
+  catch (e) { status(String(e)); }
+};
+document.getElementById("eexport").onclick = () => {
+  pullForm();
+  download("lookout-locations.json", JSON.stringify({ schema: "lookout.locations.v1", locations: spots }, null, 2), "application/json");
+};
+document.getElementById("efile").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  if (f.name.endsWith(".json") || text.trim().startsWith("{")) {
+    const doc = JSON.parse(text);
+    spots.length = 0;
+    (doc.locations || []).slice(0, CAP).forEach(s => spots.push(s));
+  } else {
+    const lines = text.split(/\r?\n/).filter(Boolean);
+    const cols = csvCells(lines[0]).map(s => s.toLowerCase());
+    const fi = cols.findIndex(c => c.includes("frequency output") || c === "frequency" || c.includes("output"));
+    const ni = cols.findIndex(c => c.includes("callsign") || c === "call" || c === "name" || c === "comment");
+    if (!spots[spotSel]) document.getElementById("eadd").click();
+    const s = spots[spotSel];
+    for (const line of lines.slice(1)) {
+      if (s.labels.length >= LABEL_CAP) break;
+      const cells = csvCells(line);
+      const mhz = parseFloat(cells[fi]);
+      if (!mhz) continue;
+      s.labels.push({ freq: Math.round(mhz * 100000), text: (cells[ni] || "").slice(0, 16) });
+    }
+  }
+  spotSel = 0; fillForm(); drawEditor();
+};
+const WASM_KEY = { 6: 12, 7: 16, 8: 17, 9: 15, 3: 13, 2: 14, 0: 20, 1: 21, 10: 1, 11: 2, 12: 3, 14: 4, 15: 5, 16: 6, 18: 7, 19: 8, 20: 9, 4: 18, 5: 19, 13: 10, 17: 0, 21: 11 };
+async function key(code) {
+  if (code >= 22) return;
+  if (window.WX && WASM_KEY[code] !== undefined) {
+    window.WX.key(WASM_KEY[code], 1);
+    setTimeout(() => window.WX.key(WASM_KEY[code], 0), 80);
+  }
+  if (S.writer || S.bt || (S.ws && S.ws.readyState === 1)) await send(frame(0x30, new Uint8Array([code, 2])));
+}
+const keys = document.getElementById("keys");
+KEYS.forEach(([label, code]) => {
+  const b = document.createElement("button");
+  b.textContent = label;
+  let hold = 0;
+  b.onpointerdown = () => {
+    if (code >= 22) return;
+    if (window.WX && WASM_KEY[code] !== undefined) window.WX.key(WASM_KEY[code], 1);
+    hold = Date.now();
+  };
+  b.onpointerup = () => {
+    if (window.WX && WASM_KEY[code] !== undefined) window.WX.key(WASM_KEY[code], 0);
+    if (S.writer || S.bt || (S.ws && S.ws.readyState === 1)) send(frame(0x30, new Uint8Array([code, 2])));
+    hold = 0;
+  };
+  keys.appendChild(b);
+});
+document.getElementById("cable").onclick = async () => {
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    S.writer = port.writable.getWriter();
+    S.reader = port.readable.getReader();
+    pump();
+    await hello();
+    status("Cable connected.");
+  } catch (e) { status(String(e)); }
+};
+document.getElementById("bt").onclick = async () => {
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0xffe0] }] });
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(0xffe0);
+    S.bt = await svc.getCharacteristic(0xffe1);
+    await S.bt.startNotifications();
+    S.bt.addEventListener("characteristicvaluechanged", ev => {
+      const value = new Uint8Array(ev.target.value.buffer);
+      const next = new Uint8Array(S.buf.length + value.length);
+      next.set(S.buf); next.set(value, S.buf.length); S.buf = next;
+      drain();
+    });
+    await hello();
+    status("Bluetooth connected.");
+  } catch (e) { status(String(e)); }
+};
+document.getElementById("sim").onclick = () => {
+  S.ws = new WebSocket("ws://127.0.0.1:8765");
+  S.ws.binaryType = "arraybuffer";
+  S.ws.onopen = async () => { try { await hello(); status("Simulator connected."); } catch (e) { status(String(e)); } };
+  S.ws.onmessage = ev => {
+    const value = new Uint8Array(ev.data);
+    const next = new Uint8Array(S.buf.length + value.length);
+    next.set(S.buf); next.set(value, S.buf.length); S.buf = next;
+    drain();
+  };
+  S.ws.onclose = () => status("Simulator disconnected.");
+};
+document.getElementById("png").onclick = () => {
+  const a = document.createElement("a");
+  const shot = window.WX ? document.getElementById("panel") : face;
+  a.href = shot.toDataURL("image/png");
+  a.download = "lookout-live.png";
+  a.click();
+};
+async function bootWasm() {
+  const radio = document.getElementById("panel");
+  const ctx = radio.getContext("2d");
+  try {
+    const bytes = await (await fetch("ferrite_sim_web.wasm")).arrayBuffer();
+    const x = (await WebAssembly.instantiate(bytes, {})).instance.exports;
+    window.WX = x;
+    x.init(1, 0);
+    x.set_clock(Math.floor(Date.now() / 1000));
+    radio.width = x.width();
+    radio.height = x.height();
+    const t0 = performance.now();
+    const str = p => new TextDecoder().decode(new Uint8Array(x.memory.buffer, p, x.text_len()));
+    function tick(now) {
+      const p = x.frame(Math.floor(now - t0));
+      const img = new ImageData(new Uint8ClampedArray(x.memory.buffer, p, x.width() * x.height() * 4), x.width(), x.height());
+      ctx.putImageData(img, 0, 0);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+    setInterval(() => {
+      try {
+        const name = str(x.screen_name());
+        document.getElementById("unattended").textContent = name ? ("Screen: " + name) : "Unattended idle";
+      } catch (_) {}
+    }, 1000);
+    let held = false;
+    const at = e => {
+      const r = radio.getBoundingClientRect();
+      return [Math.floor((e.clientX - r.left) * radio.width / r.width), Math.floor((e.clientY - r.top) * radio.height / r.height)];
+    };
+    radio.addEventListener("pointerdown", e => {
+      const [px, py] = at(e);
+      // PTT A and PTT B sit on the left edge. The page never keys the transmitter.
+      if (px < 46 && py > 88 && py < 200) {
+        status("PTT does not transmit.");
+        e.preventDefault();
+        return;
+      }
+      held = true;
+      radio.setPointerCapture(e.pointerId);
+      x.mouse(px, py, 1);
+      e.preventDefault();
+    });
+    radio.addEventListener("pointermove", e => { if (held) x.mouse(...at(e), 1); });
+    const up = e => { if (!held) return; held = false; x.mouse(...at(e), 0); };
+    radio.addEventListener("pointerup", up);
+    radio.addEventListener("pointercancel", up);
+    status("Virtual radio ready. PTT does not transmit.");
+  } catch (e) {
+    document.getElementById("face").hidden = false;
+    radio.hidden = true;
+    status("Simulator face did not load: " + e.message);
+  }
+}
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+}
+document.getElementById("csv").onclick = () => download("lookout.csv", "freq,count,rssi,location,lat,lon\n" + S.hits.map(h => [mhz(h.freq), h.count, h.rssi, h.loc, h.lat / 1e7, h.lon / 1e7].join(",")).join("\n"), "text/csv");
+document.getElementById("kml").onclick = () => download("lookout.kml", "<kml><Document>" + S.hits.map(h => `<Placemark><name>${mhz(h.freq)} ${h.loc}</name><Point><coordinates>${h.lon / 1e7},${h.lat / 1e7}</coordinates></Point></Placemark>`).join("") + "</Document></kml>", "application/vnd.google-earth.kml+xml");
+document.getElementById("gpx").onclick = () => download("lookout.gpx", "<gpx>" + S.hits.map(h => `<wpt lat="${h.lat / 1e7}" lon="${h.lon / 1e7}"><name>${mhz(h.freq)} ${h.loc}</name></wpt>`).join("") + "</gpx>", "application/gpx+xml");
+draw();
+drawEditor();
+bootWasm();
+</script>
+</body>
+</html>

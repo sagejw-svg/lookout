@@ -18,6 +18,8 @@ pub mod hangmark;
 pub mod inplace;
 pub mod bandplan;
 pub mod places;
+pub mod closecall;
+pub mod spots;
 pub mod audio;
 #[cfg(feature = "cat")]
 pub mod cat;

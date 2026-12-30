@@ -11,8 +11,28 @@ pub const READ_CAP: usize = 16;
 /// Bearings kept for the intersection.
 pub const BEAR_CAP: usize = 6;
 
-/// Meshtastic's common US frequency. Inside the BK4829 receive range; the analog path is untested.
+/// Meshtastic LongFast, the US default. Inside the BK4829 receive range; the analog path is untested.
 pub const LORA_FREQ: Freq10 = mhz(906) + 87_500;
+
+/// US Meshtastic preset defaults, then MeshCore's 910.525. Activity only: the watch does not decode.
+pub const LORA_PRESETS: [(&str, Freq10); 11] = [
+    ("LongFast", mhz(906) + 87_500),
+    ("LongTurbo", mhz(908) + 75_000),
+    ("LongMod", mhz(902) + 68_750),
+    ("LongSlow", mhz(905) + 31_250),
+    ("MediumFast", mhz(913) + 12_500),
+    ("MediumSlow", mhz(914) + 87_500),
+    ("MediumTurbo", mhz(925) + 25_000),
+    ("ShortFast", mhz(918) + 87_500),
+    ("ShortSlow", mhz(920) + 62_500),
+    ("ShortTurbo", mhz(926) + 75_000),
+    ("MeshCore", mhz(910) + 52_500),
+];
+
+/// The preset the LoRa watch is on. Out of range falls back to LongFast.
+pub fn lora_preset(sel: u8) -> (&'static str, Freq10) {
+    LORA_PRESETS[sel as usize % LORA_PRESETS.len()]
+}
 /// Marine DSC calling channel.
 pub const DSC_FREQ: Freq10 = mhz(156) + 52_500;
 
@@ -95,6 +115,10 @@ pub struct State {
     pub last_lon: i32,
     pub lora_heard: bool,
     pub dsc_heard: bool,
+    /// LoRa watch preset, an index into [`LORA_PRESETS`].
+    pub lora_sel: u8,
+    /// Where BACK from Close Call returns: 0 the scan, 17 GPS, 24 the tools list.
+    pub close_from: u8,
 }
 
 impl State {
@@ -127,6 +151,8 @@ impl State {
         last_lon: 0,
         lora_heard: false,
         dsc_heard: false,
+        lora_sel: 0,
+        close_from: 0,
     };
 }
 
@@ -138,8 +164,24 @@ impl Default for State {
 
 /// The radio keeps [`State`] in a static. Building it inside `App::new` put the station, reading and
 /// bearing arrays on the UI task's stack. The host keeps the state in the App, so each test radio has its own.
+///
+/// [`State::EMPTY`] is not all zeros, so the static starts in `.bss` and is filled on the first borrow.
 #[cfg(target_os = "none")]
-static mut RADIO_V5: State = State::EMPTY;
+static mut RADIO_V5: core::mem::MaybeUninit<State> = core::mem::MaybeUninit::uninit();
+#[cfg(target_os = "none")]
+static mut RADIO_V5_READY: bool = false;
+
+#[cfg(target_os = "none")]
+fn radio_v5() -> *mut State {
+    // SAFETY: the UI task is the only owner of the v5 state.
+    unsafe {
+        if !RADIO_V5_READY {
+            (*core::ptr::addr_of_mut!(RADIO_V5)).write(State::EMPTY);
+            RADIO_V5_READY = true;
+        }
+        (*core::ptr::addr_of_mut!(RADIO_V5)).as_mut_ptr()
+    }
+}
 
 /// The v5 tool state the App holds. On the radio this is a handle to [`RADIO_V5`].
 #[derive(Clone, Copy, Debug)]
@@ -163,7 +205,7 @@ impl core::ops::Deref for Ram {
         #[cfg(target_os = "none")]
         {
             // SAFETY: the UI task is the only owner of the v5 state, and it does not alias this borrow.
-            unsafe { &*core::ptr::addr_of!(RADIO_V5) }
+            unsafe { &*radio_v5() }
         }
         #[cfg(not(target_os = "none"))]
         {
@@ -177,7 +219,7 @@ impl core::ops::DerefMut for Ram {
         #[cfg(target_os = "none")]
         {
             // SAFETY: as [`Deref::deref`], and this borrow is the only mutable one.
-            unsafe { &mut *core::ptr::addr_of_mut!(RADIO_V5) }
+            unsafe { &mut *radio_v5() }
         }
         #[cfg(not(target_os = "none"))]
         {
@@ -464,5 +506,10 @@ mod tests {
     fn lora_and_dsc_frequencies_are_in_the_receive_plan() {
         assert!(crate::freq::receivable(LORA_FREQ));
         assert!(crate::freq::receivable(DSC_FREQ));
+        for &(_, f) in &LORA_PRESETS {
+            assert!(crate::freq::receivable(f), "{f}");
+        }
+        assert_eq!(lora_preset(0).1, LORA_FREQ);
+        assert_eq!(lora_preset(10).0, "MeshCore");
     }
 }

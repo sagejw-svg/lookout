@@ -8,7 +8,11 @@ use crate::layout;
 
 /// Frequencies kept in RAM and in the SPI log. The on-radio lists need every row in RAM, so this is the
 /// radio's limit; the free SPI region could hold more records than RAM can index.
-pub const LOG_CAP: usize = 192;
+/// v7 keeps 80 rows: Close Call's list, the event ring and unattended mode took the RAM the older
+/// 192-row log used, and the nested stack check has to pass with those features in.
+pub const LOG_CAP: usize = 80;
+/// Largest log an older build may have stored. A load keeps the first [`LOG_CAP`] rows.
+pub const LOG_CAP_SAVED: usize = 192;
 /// One saved record. v4 adds a GPS position and a Close Call flag.
 pub const REC: usize = 56;
 /// v2 and v3 records, still read.
@@ -36,17 +40,26 @@ pub const RING_SECTORS: u32 = 8;
 pub const RING_SPI: u32 = PREFS_B - RING_SECTORS * 4096;
 /// One event record.
 pub const EV: usize = 32;
+/// Events kept in RAM after the flash queue takes them. Bring-up never writes the ring, so this is the
+/// list the cable can still read.
+pub const RAM_EV: usize = 32;
 /// Events that fit in one ring sector.
 pub const EV_PER_SECTOR: u32 = 4096 / EV as u32;
-/// Bottom of FREE left for upstream. Lookout does not write below [`RING_SPI`].
-pub const FREE_KEEP: u32 = RING_SPI;
+/// Bottom of the Lookout writes. The Close Call copies sit above the old log and prefs.
+pub const FREE_KEEP: u32 = crate::closecall::COPY_B;
 
 /// Fast-pass step, ms. The Radio task's range scan uses this (SCAN-21).
 pub const STEP_MS: u32 = crate::scan::FAST_STEP_MS;
+/// Birdie-search dwell on each 25 kHz point, ms. Two sweeps stay under five minutes.
+pub const BIRDIE_STEP_MS: u32 = 40;
 /// How long a hit stays so DTMF can arrive, ms.
 pub const DWELL_MS: u32 = 1_200;
 /// How long tone search may run on a hit before the scan moves on, ms.
 pub const TONE_MS: u32 = 3_000;
+/// Listen-on-hit hang after the carrier drops, ms.
+pub const LISTEN_HANG_DEFAULT: u16 = 3_000;
+/// US APRS channel. A scan hit here is data, so Listen on hit stays quiet.
+pub const APRS_FREQ: Freq10 = mhz(144) + 39_000;
 /// Fast-pass margin above the learned noise floor, dB. Same figure as the Radio task.
 pub const MARGIN_DB: i16 = 10;
 /// Event kinds written to the ring.
@@ -115,11 +128,17 @@ impl Profile {
 
     /// Bands this profile's activity bars show.
     pub fn bands(self) -> &'static [Band] {
-        match self {
-            Profile::Harbor => &[Band::Marine, Band::Noaa, Band::Ham2m, Band::Ham70],
-            Profile::Ham => &[Band::Ham2m, Band::Ham125, Band::Ham70, Band::Ham6],
-            Profile::Air => &[Band::Air],
-            Profile::Everything => &[
+        self.bands_wx(true)
+    }
+
+    /// Activity bars. NOAA is left out when Scan WX is off.
+    pub fn bands_wx(self, scan_wx: bool) -> &'static [Band] {
+        match (self, scan_wx) {
+            (Profile::Harbor, true) => &[Band::Marine, Band::Noaa, Band::Ham2m, Band::Ham70],
+            (Profile::Harbor, false) => &[Band::Marine, Band::Ham2m, Band::Ham70],
+            (Profile::Ham, _) => &[Band::Ham2m, Band::Ham125, Band::Ham70, Band::Ham6],
+            (Profile::Air, _) => &[Band::Air],
+            (Profile::Everything, true) => &[
                 Band::Noaa,
                 Band::Marine,
                 Band::Gmrs,
@@ -131,6 +150,20 @@ impl Profile {
                 Band::Ham6,
                 Band::Public,
                 Band::Wide,
+                Band::Ism,
+            ],
+            (Profile::Everything, false) => &[
+                Band::Marine,
+                Band::Gmrs,
+                Band::Murs,
+                Band::Ham2m,
+                Band::Ham125,
+                Band::Ham70,
+                Band::Air,
+                Band::Ham6,
+                Band::Public,
+                Band::Wide,
+                Band::Ism,
             ],
         }
     }
@@ -150,6 +183,8 @@ pub enum Band {
     Ham6,
     Public,
     Wide,
+    /// 902-928 MHz, the 33 cm amateur band and the US ISM segment LoRa uses.
+    Ism,
 }
 
 impl Band {
@@ -166,6 +201,7 @@ impl Band {
             Band::Ham6 => "6 m",
             Band::Public => "Public",
             Band::Wide => "700/800",
+            Band::Ism => "33 cm",
         }
     }
 }
@@ -195,6 +231,8 @@ pub fn band_of(f: Freq10) -> Band {
         Band::Public
     } else if label.starts_with("700/800") {
         Band::Wide
+    } else if (mhz(902)..mhz(928)).contains(&f) {
+        Band::Ism
     } else {
         Band::Public
     }
@@ -303,14 +341,46 @@ impl Hit {
 
 /// The radio keeps the hit rows in a static. Returning `[Hit; LOG_CAP]` from `Log::default` put that
 /// array on the UI task's stack, over the stack's room. The host keeps the rows in the `Log` itself.
+///
+/// `Hit::EMPTY` is not all zeros (`first_clock` is `0xFFFF`, spark samples are `-128`), so a plain
+/// static would sit in `.data` and cost [`LOG_CAP`] × 52 bytes of the flash image. The rows start
+/// uninitialised in `.bss` and are filled with [`Hit::EMPTY`] on the first access.
 #[cfg(target_os = "none")]
-static mut RADIO_HITS: [Hit; LOG_CAP] = [Hit::EMPTY; LOG_CAP];
+static mut RADIO_HITS: [core::mem::MaybeUninit<Hit>; LOG_CAP] = [const { core::mem::MaybeUninit::uninit() }; LOG_CAP];
+#[cfg(target_os = "none")]
+static mut RADIO_HITS_READY: bool = false;
+
+#[cfg(target_os = "none")]
+fn radio_hits_ready() {
+    // SAFETY: the UI task is the only owner of the activity log.
+    unsafe {
+        if RADIO_HITS_READY {
+            return;
+        }
+        let rows = &mut *core::ptr::addr_of_mut!(RADIO_HITS);
+        for slot in rows.iter_mut() {
+            slot.write(Hit::EMPTY);
+        }
+        RADIO_HITS_READY = true;
+    }
+}
+/// Location id for each radio hit row. Kept apart so [`Hit`] stays 52 bytes.
+#[cfg(target_os = "none")]
+static mut RADIO_PLACE: [u8; LOG_CAP] = [0; LOG_CAP];
+#[cfg(target_os = "none")]
+const _: () = assert!(core::mem::size_of::<Hit>() == 52);
+/// Recent events, oldest first once the ring has wrapped. On the radio this lives in a static.
+#[cfg(target_os = "none")]
+static mut RADIO_EV: [Event; RAM_EV] = [Event::EMPTY; RAM_EV];
 
 /// Frequencies heard, newest last-seen first in [`Log::get`].
 #[derive(Clone, Debug)]
 pub struct Log {
     #[cfg(not(target_os = "none"))]
     hits: [Hit; LOG_CAP],
+    /// Active location for each row. On the radio this lives in [`RADIO_PLACE`].
+    #[cfg(not(target_os = "none"))]
+    places: [u8; LOG_CAP],
     n: u16,
     /// Hits counted in each clock hour, or in each hour since boot when the clock is unset.
     pub hours: [u16; 24],
@@ -325,6 +395,11 @@ pub struct Log {
     pub seq: u16,
     /// A flash write was refused. The scan keeps the RAM log.
     pub flash_refused: bool,
+    /// Events kept after [`Log::take_pending`]. Not cleared when the flash ring is written.
+    #[cfg(not(target_os = "none"))]
+    ram: [Event; RAM_EV],
+    ram_n: u8,
+    ram_at: u8,
 }
 
 // Host rows are not zero: an empty hit has no clock (`0xFFFF`) and an empty sparkline (`-128`).
@@ -334,6 +409,8 @@ impl Default for Log {
         Log {
             #[cfg(not(target_os = "none"))]
             hits: [Hit::EMPTY; LOG_CAP],
+            #[cfg(not(target_os = "none"))]
+            places: [0; LOG_CAP],
             n: 0,
             hours: [0; 24],
             profile: 0,
@@ -353,6 +430,10 @@ impl Default for Log {
             pending_n: 0,
             seq: 1,
             flash_refused: false,
+            #[cfg(not(target_os = "none"))]
+            ram: [Event::EMPTY; RAM_EV],
+            ram_n: 0,
+            ram_at: 0,
         }
     }
 }
@@ -361,7 +442,9 @@ impl Log {
     fn rows(&self) -> &[Hit] {
         #[cfg(target_os = "none")]
         {
+            radio_hits_ready();
             // SAFETY: the UI task is the only owner of the activity log, and it does not alias this slice.
+            // Every slot was written by `radio_hits_ready`.
             unsafe { core::slice::from_raw_parts(core::ptr::addr_of!(RADIO_HITS).cast::<Hit>(), LOG_CAP) }
         }
         #[cfg(not(target_os = "none"))]
@@ -373,6 +456,7 @@ impl Log {
     fn rows_mut(&mut self) -> &mut [Hit] {
         #[cfg(target_os = "none")]
         {
+            radio_hits_ready();
             // SAFETY: as [`Log::rows`], and this borrow is the only mutable one.
             unsafe { core::slice::from_raw_parts_mut(core::ptr::addr_of_mut!(RADIO_HITS).cast::<Hit>(), LOG_CAP) }
         }
@@ -395,6 +479,49 @@ impl Log {
         (i < self.len()).then(|| self.rows()[i])
     }
 
+    /// Location id stored with row `i`.
+    pub fn place(&self, i: usize) -> u8 {
+        if i >= self.len() {
+            return 0;
+        }
+        #[cfg(target_os = "none")]
+        {
+            // SAFETY: as [`Log::rows`].
+            unsafe { (*core::ptr::addr_of!(RADIO_PLACE))[i] }
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            self.places[i]
+        }
+    }
+
+    fn set_place(&mut self, i: usize, place: u8) {
+        if i >= LOG_CAP {
+            return;
+        }
+        #[cfg(target_os = "none")]
+        {
+            // SAFETY: as [`Log::rows_mut`].
+            unsafe { (*core::ptr::addr_of_mut!(RADIO_PLACE))[i] = place };
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            self.places[i] = place;
+        }
+    }
+
+    fn places_copy_within(&mut self, src: core::ops::Range<usize>, dest: usize) {
+        #[cfg(target_os = "none")]
+        {
+            // SAFETY: as [`Log::rows_mut`].
+            unsafe { (*core::ptr::addr_of_mut!(RADIO_PLACE)).copy_within(src, dest) };
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            self.places.copy_within(src, dest);
+        }
+    }
+
     /// The `i`th frequency by hit count, highest first. Ties keep the newer last-seen first.
     pub fn busiest(&self, i: usize) -> Option<Hit> {
         if i >= self.len() {
@@ -411,6 +538,26 @@ impl Log {
             hb.count.cmp(&ha.count).then(hb.last_s.cmp(&ha.last_s))
         });
         Some(rows[order[i] as usize])
+    }
+
+    /// Strongest logged peak on the bands this profile draws.
+    /// Lockouts, accepted birdies, and birdie-search candidates are skipped.
+    /// A peak at or below `floor` is not a signal.
+    pub fn strongest_peak(&self, prefs: &Prefs, bands: &[Band], floor: i16) -> Option<(Freq10, i16)> {
+        let mut best: Option<(Freq10, i16)> = None;
+        for i in 0..self.len() {
+            let Some(hit) = self.get(i) else { continue };
+            if hit.rssi <= floor || prefs.ignored(hit.freq) || birdie_candidate(prefs, hit.freq) {
+                continue;
+            }
+            if !bands.contains(&band_of(hit.freq)) {
+                continue;
+            }
+            if best.is_none_or(|(_, rssi)| hit.rssi > rssi) {
+                best = Some((hit.freq, hit.rssi));
+            }
+        }
+        best
     }
 
     /// Hits logged for one band.
@@ -432,6 +579,11 @@ impl Log {
     /// Record a hit. A frequency already in the log updates that row and is not new.
     /// Returns true when this frequency was not in the log.
     pub fn note(&mut self, hit: Hit) -> bool {
+        self.note_at(hit, 0)
+    }
+
+    /// Record a hit and the location that was active.
+    pub fn note_at(&mut self, hit: Hit, place: u8) -> bool {
         let hour = if hit.last_clock != 0xFFFF {
             (hit.last_clock / 60) as usize % 24
         } else {
@@ -464,11 +616,14 @@ impl Log {
             if hit.close {
                 old.close = true;
             }
+            let kept = if place != 0 { place } else { self.place(i) };
             let rows = self.rows_mut();
             rows.copy_within(0..i, 1);
             rows[0] = old;
+            self.places_copy_within(0..i, 1);
+            self.set_place(0, kept);
             self.dirty = true;
-            self.queue(old, if old.close { KIND_CLOSE } else { KIND_HIT });
+            self.queue_at(old, kept, if old.close { KIND_CLOSE } else { KIND_HIT });
             return false;
         }
         if n == LOG_CAP {
@@ -483,28 +638,36 @@ impl Log {
                 }
             }
             let last = rows[LOG_CAP - 1];
+            let last_place = self.place(LOG_CAP - 1);
             self.rows_mut()[drop] = last;
+            self.set_place(drop, last_place);
             self.n -= 1;
         }
         let n = self.len();
         let rows = self.rows_mut();
         rows.copy_within(0..n, 1);
         rows[0] = hit;
+        self.places_copy_within(0..n, 1);
+        self.set_place(0, place);
         self.n = (n + 1) as u16;
         self.dirty = true;
-        self.queue(hit, if hit.close { KIND_CLOSE } else { KIND_HIT });
+        self.queue_at(hit, place, if hit.close { KIND_CLOSE } else { KIND_HIT });
         true
     }
 
     /// Queue one event for the append-only ring.
     pub fn queue(&mut self, hit: Hit, kind: u8) {
+        self.queue_at(hit, 0, kind);
+    }
+
+    fn queue_at(&mut self, hit: Hit, place: u8, kind: u8) {
         if self.pending_n as usize == self.pending.len() {
             self.pending.copy_within(1.., 0);
             self.pending_n -= 1;
         }
         let seq = self.seq;
         self.seq = self.seq.wrapping_add(1).max(1);
-        self.pending[self.pending_n as usize] = Event {
+        let ev = Event {
             kind,
             gps: hit.gps,
             freq: hit.freq,
@@ -514,9 +677,11 @@ impl Log {
             lat: hit.lat,
             lon: hit.lon,
             seq,
-            extra: [0; 6],
+            extra: [place, 0, 0, 0, 0, 0],
         };
+        self.pending[self.pending_n as usize] = ev;
         self.pending_n += 1;
+        self.remember(ev);
     }
 
     /// Queue a v5 event. `extra` holds the RDS bytes the 32-byte record has room for.
@@ -527,7 +692,7 @@ impl Log {
         }
         let seq = self.seq;
         self.seq = self.seq.wrapping_add(1).max(1);
-        self.pending[self.pending_n as usize] = Event {
+        let ev = Event {
             kind,
             gps,
             freq,
@@ -539,8 +704,47 @@ impl Log {
             seq,
             extra,
         };
+        self.pending[self.pending_n as usize] = ev;
         self.pending_n += 1;
+        self.remember(ev);
         self.dirty = true;
+    }
+
+    /// Keep the event in the RAM ring. [`Log::take_pending`] does not remove it.
+    fn remember(&mut self, ev: Event) {
+        let i = self.ram_at as usize % RAM_EV;
+        #[cfg(target_os = "none")]
+        unsafe {
+            (*core::ptr::addr_of_mut!(RADIO_EV))[i] = ev;
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            self.ram[i] = ev;
+        }
+        self.ram_at = self.ram_at.wrapping_add(1);
+        self.ram_n = self.ram_n.saturating_add(1).min(RAM_EV as u8);
+    }
+
+    /// Events still in RAM, oldest first.
+    pub fn ram_len(&self) -> u8 {
+        self.ram_n
+    }
+
+    /// RAM event `i`, oldest first.
+    pub fn ram_get(&self, i: u8) -> Option<Event> {
+        if i >= self.ram_n {
+            return None;
+        }
+        let start = if self.ram_n as usize == RAM_EV { self.ram_at } else { 0 };
+        let at = (start as usize + i as usize) % RAM_EV;
+        #[cfg(target_os = "none")]
+        unsafe {
+            Some((*core::ptr::addr_of!(RADIO_EV))[at])
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            Some(self.ram[at])
+        }
     }
 
     /// Take the waiting events and clear the queue.
@@ -617,7 +821,7 @@ impl Log {
                 let byte = (at - HDR) % REC;
                 let mut raw = [0u8; REC];
                 if let Some(h) = self.get(rec) {
-                    pack_hit(&h, &mut raw);
+                    pack_hit(&h, self.place(rec), &mut raw);
                 }
                 raw[byte]
             };
@@ -639,7 +843,7 @@ impl Log {
             out[8 + i * 2..10 + i * 2].copy_from_slice(&h.to_le_bytes());
         }
         for (i, h) in self.rows()[..n].iter().enumerate() {
-            pack_hit(h, &mut out[HDR + i * REC..HDR + (i + 1) * REC]);
+            pack_hit(h, self.place(i), &mut out[HDR + i * REC..HDR + (i + 1) * REC]);
         }
         need
     }
@@ -668,17 +872,20 @@ impl Log {
             return;
         }
         let n = u16::from_le_bytes([buf[4], buf[5]]) as usize;
-        if n > LOG_CAP || buf.len() < HDR + n * rec {
+        if n > LOG_CAP_SAVED || buf.len() < HDR + n * rec {
             return;
         }
         self.profile = buf[6];
         for i in 0..24 {
             self.hours[i] = u16::from_le_bytes([buf[8 + i * 2], buf[9 + i * 2]]);
         }
-        for i in 0..n {
-            self.rows_mut()[i] = unpack_hit(&buf[HDR + i * rec..HDR + (i + 1) * rec]);
+        let keep = n.min(LOG_CAP);
+        for i in 0..keep {
+            let recb = &buf[HDR + i * rec..HDR + (i + 1) * rec];
+            self.rows_mut()[i] = unpack_hit(recb);
+            self.set_place(i, if recb.len() > 43 { recb[43] } else { 0 });
         }
-        self.n = n as u16;
+        self.n = keep as u16;
         self.dirty = false;
     }
 
@@ -686,6 +893,7 @@ impl Log {
     pub fn load_record(&mut self, i: usize, rec: &[u8]) {
         if i < LOG_CAP && rec.len() >= REC_V2 {
             self.rows_mut()[i] = unpack_hit(rec);
+            self.set_place(i, if rec.len() > 43 { rec[43] } else { 0 });
         }
     }
 
@@ -724,11 +932,11 @@ impl Log {
 }
 
 /// One record, as the cable export reads it.
-pub fn pack_record(h: &Hit, out: &mut [u8]) {
-    pack_hit(h, out);
+pub fn pack_record(h: &Hit, place: u8, out: &mut [u8]) {
+    pack_hit(h, place, out);
 }
 
-fn pack_hit(h: &Hit, out: &mut [u8]) {
+fn pack_hit(h: &Hit, place: u8, out: &mut [u8]) {
     out[0..4].copy_from_slice(&h.freq.to_le_bytes());
     out[4..6].copy_from_slice(&h.count.to_le_bytes());
     out[6..8].copy_from_slice(&h.first_clock.to_le_bytes());
@@ -748,6 +956,7 @@ fn pack_hit(h: &Hit, out: &mut [u8]) {
         out[42] = (h.gps as u8) | ((h.close as u8) << 1);
         out[44..48].copy_from_slice(&h.lat.to_le_bytes());
         out[48..52].copy_from_slice(&h.lon.to_le_bytes());
+        out[43] = place;
     }
 }
 
@@ -794,6 +1003,21 @@ pub fn scan_point(i: u16) -> Option<Point> {
     profile_point(Profile::Everything, i)
 }
 
+/// One of the seven NOAA weather channels, 162.400 through 162.550 MHz.
+pub fn wx_freq(f: Freq10) -> bool {
+    NOAA.contains(&f)
+}
+
+/// Points `profile` visits. Scan WX off leaves the seven weather channels out.
+pub fn profile_len_wx(profile: Profile, scan_wx: bool) -> u16 {
+    let n = profile_len(profile);
+    if scan_wx || !matches!(profile, Profile::Harbor | Profile::Everything) {
+        n
+    } else {
+        n.saturating_sub(NOAA.len() as u16)
+    }
+}
+
 /// How many points `profile` visits. Counted directly: walking [`profile_point`] from 0 for every
 /// index is quadratic, and the profile page asks for every length on each redraw.
 pub fn profile_len(profile: Profile) -> u16 {
@@ -827,6 +1051,7 @@ pub fn profile_len(profile: Profile) -> u16 {
                 + sweep_len(mhz(799), mhz(806), 2_500)
                 + sweep_len(mhz(806), mhz(824), 2_500)
                 + sweep_len(mhz(851), mhz(869), 2_500)
+                + sweep_len(mhz(902), mhz(928), 2_500)
         }
     };
     n as u16
@@ -888,8 +1113,30 @@ pub fn profile_point(profile: Profile, i: u16) -> Option<Point> {
             if let Some(p) = take_sweep(&mut left, mhz(806), mhz(824), 2_500, false) {
                 return Some(p);
             }
-            take_sweep(&mut left, mhz(851), mhz(869), 2_500, false)
+            if let Some(p) = take_sweep(&mut left, mhz(851), mhz(869), 2_500, false) {
+                return Some(p);
+            }
+            take_sweep(&mut left, mhz(902), mhz(928), 2_500, false)
         }
+    }
+}
+
+/// Priority channels checked between sweep steps. Scan WX off drops NOAA WX1.
+pub fn priority_wx(profile: Profile, scan_wx: bool) -> &'static [Freq10] {
+    if scan_wx {
+        return priority(profile);
+    }
+    const HARBOR: &[Freq10] = &[mhz(156) + 80_000, mhz(146) + 52_000, mhz(446)];
+    const ALL: &[Freq10] = &[
+        mhz(156) + 80_000,
+        mhz(146) + 52_000,
+        mhz(446),
+        mhz(121) + 50_000,
+    ];
+    match profile {
+        Profile::Harbor => HARBOR,
+        Profile::Everything => ALL,
+        other => priority(other),
     }
 }
 
@@ -1108,6 +1355,24 @@ pub struct Prefs {
     pub cc_prio: bool,
     /// Pick the nearest label pack from a GPS fix.
     pub auto_pack: bool,
+    /// Scan the seven NOAA weather channels. Off until the user turns it on.
+    pub scan_wx: bool,
+    /// On an analog scan hit, open the speaker. On by default.
+    pub listen_hit: bool,
+    /// How long Listen on hit stays after the carrier drops, ms.
+    pub listen_hang_ms: u16,
+    /// Listen on hit while the overnight screen is dark. Off until the user turns it on.
+    pub listen_dark: bool,
+    /// Close Call listen hold after a hit, ms. 2–30 s, default 5 s.
+    pub cc_hold_ms: u16,
+    /// Start unattended watch after the boot countdown. Personal default on, public default off.
+    pub unattended_boot: bool,
+    /// Seconds on each unattended step.
+    pub unattended_dwell_s: u8,
+    /// Stop unattended watch at this battery percent.
+    pub unattended_batt: u8,
+    /// Pause between unattended steps.
+    pub unattended_duty: bool,
     pub self_mv: u16,
     /// [`TOKEN_ARMED`] after a self-test that is waiting for a power cycle.
     pub token: u8,
@@ -1149,6 +1414,15 @@ impl Default for Prefs {
             cc_dnd: false,
             cc_prio: true,
             auto_pack: false,
+            scan_wx: false,
+            listen_hit: true,
+            listen_hang_ms: LISTEN_HANG_DEFAULT,
+            listen_dark: false,
+            cc_hold_ms: crate::closecall::HOLD_DEFAULT,
+            unattended_boot: !cfg!(feature = "public"),
+            unattended_dwell_s: 20,
+            unattended_batt: 15,
+            unattended_duty: false,
         }
     }
 }
@@ -1159,7 +1433,21 @@ impl Prefs {
         self.squelch = SQUELCH_DEFAULT;
         self.gen = self.gen.wrapping_add(1);
         self.priority_every = PRIO_DEFAULT;
+        self.scan_wx = false;
+        self.listen_hit = true;
+        self.listen_hang_ms = LISTEN_HANG_DEFAULT;
         self.dirty = true;
+    }
+
+    /// A hit Listen on hit leaves quiet: a birdie, marine DSC, APRS, or the 902-928 MHz data band.
+    pub fn data_hit(&self, f: Freq10) -> bool {
+        if self.birdie_at(f) || self.birdie[..self.birdie_n as usize].iter().any(|(b, _)| b.abs_diff(f) <= 500) {
+            return true;
+        }
+        if f.abs_diff(crate::lookout5::DSC_FREQ) <= 500 || f.abs_diff(APRS_FREQ) <= 500 {
+            return true;
+        }
+        (mhz(902)..=mhz(928)).contains(&f)
     }
 
     pub fn ignored(&self, f: Freq10) -> bool {
@@ -1196,6 +1484,20 @@ impl Prefs {
     pub fn ignore_clear(&mut self) {
         self.ignore_n = 0;
         self.ignore = [(0, 0); IGNORE_CAP];
+        self.dirty = true;
+    }
+
+    /// Drop one ignore row. Later rows move up.
+    pub fn ignore_drop(&mut self, i: usize) {
+        if i >= self.ignore_n as usize {
+            return;
+        }
+        let last = self.ignore_n as usize - 1;
+        for j in i..last {
+            self.ignore[j] = self.ignore[j + 1];
+        }
+        self.ignore[last] = (0, 0);
+        self.ignore_n -= 1;
         self.dirty = true;
     }
 
@@ -1252,6 +1554,18 @@ impl Prefs {
         out[142] = self.auto_pack as u8;
         out[143] = 0xA4;
         out[144..146].copy_from_slice(&self.gen.to_le_bytes());
+        // 0 is off, including a prefs copy written before Scan WX existed.
+        out[146] = self.scan_wx as u8;
+        // 0 is the default On, including a prefs copy written before Listen on hit existed. 2 is Off.
+        out[147] = if self.listen_hit { 1 } else { 2 };
+        out[148..150].copy_from_slice(&self.listen_hang_ms.to_le_bytes());
+        out[150] = self.listen_dark as u8;
+        out[151..153].copy_from_slice(&self.cc_hold_ms.to_le_bytes());
+        // 0 is the build default, including a prefs copy written before unattended existed.
+        out[153] = if self.unattended_boot { 1 } else { 2 };
+        out[154] = self.unattended_dwell_s;
+        out[155] = self.unattended_batt;
+        out[156] = self.unattended_duty as u8;
         let crc = prefs_crc(&out[..254]);
         out[254..256].copy_from_slice(&crc.to_le_bytes());
     }
@@ -1311,6 +1625,25 @@ impl Prefs {
             self.cc_prio = true;
             self.auto_pack = false;
         }
+        self.scan_wx = buf[146] == 1;
+        self.listen_hit = buf[147] != 2;
+        let hang = u16::from_le_bytes([buf[148], buf[149]]);
+        self.listen_hang_ms = if (1_000..=10_000).contains(&hang) { hang } else { LISTEN_HANG_DEFAULT };
+        self.listen_dark = buf[150] == 1;
+        let hold = u16::from_le_bytes([buf[151], buf[152]]);
+        self.cc_hold_ms = if (crate::closecall::HOLD_MIN..=crate::closecall::HOLD_MAX).contains(&hold) {
+            hold
+        } else {
+            crate::closecall::HOLD_DEFAULT
+        };
+        self.unattended_boot = match buf[153] {
+            1 => true,
+            2 => false,
+            _ => !cfg!(feature = "public"),
+        };
+        self.unattended_dwell_s = if (5..=120).contains(&buf[154]) { buf[154] } else { 20 };
+        self.unattended_batt = if (5..=50).contains(&buf[155]) { buf[155] } else { 15 };
+        self.unattended_duty = buf[156] == 1;
         self.dirty = false;
     }
 }
@@ -1399,6 +1732,19 @@ pub struct Event {
 }
 
 impl Event {
+    pub const EMPTY: Event = Event {
+        kind: 0,
+        gps: false,
+        freq: 0,
+        rssi: 0,
+        tone: 0,
+        at_s: 0,
+        lat: 0,
+        lon: 0,
+        seq: 0,
+        extra: [0; 6],
+    };
+
     pub fn pack(self, out: &mut [u8]) {
         out[..EV].fill(0);
         out[0] = self.kind;
@@ -1436,6 +1782,12 @@ impl Event {
             extra: b[24..30].try_into().ok()?,
         })
     }
+}
+
+fn birdie_candidate(prefs: &Prefs, f: Freq10) -> bool {
+    prefs.birdie[..prefs.birdie_n as usize]
+        .iter()
+        .any(|&(hz, _)| hz.abs_diff(f) <= 500)
 }
 
 /// Learned noise floor. Quiet samples pull the floor; a hit is a sample above the floor plus the margin.
@@ -1476,6 +1828,35 @@ pub struct Segment {
     pub am: bool,
 }
 
+/// Segment `i` of `profile`, or none past the end. Scan WX off skips the NOAA channels.
+pub fn profile_segment_wx(profile: Profile, i: u16, scan_wx: bool) -> Option<Segment> {
+    if scan_wx {
+        return profile_segment(profile, i);
+    }
+    let mut left = i as u32;
+    match profile {
+        Profile::Harbor => seg_list(&mut left, MARINE)
+            .or_else(|| seg_sweep(&mut left, mhz(144), mhz(148), 1_500, false))
+            .or_else(|| seg_sweep(&mut left, mhz(420), mhz(450), 2_500, false)),
+        Profile::Everything => seg_list(&mut left, MARINE)
+            .or_else(|| seg_list(&mut left, GMRS))
+            .or_else(|| seg_list(&mut left, MURS))
+            .or_else(|| seg_sweep(&mut left, mhz(144), mhz(148), 1_500, false))
+            .or_else(|| seg_sweep(&mut left, mhz(222), mhz(225), 2_000, false))
+            .or_else(|| seg_sweep(&mut left, mhz(420), mhz(450), 2_500, false))
+            .or_else(|| seg_sweep(&mut left, mhz(108), mhz(137), 2_500, true))
+            .or_else(|| seg_sweep(&mut left, mhz(50), mhz(54), 2_000, false))
+            .or_else(|| seg_ps(&mut left, mhz(150) + 80_000, mhz(174), 1_250))
+            .or_else(|| seg_ps(&mut left, mhz(450), mhz(470), 1_250))
+            .or_else(|| seg_sweep(&mut left, mhz(769), mhz(775), 2_500, false))
+            .or_else(|| seg_sweep(&mut left, mhz(799), mhz(806), 2_500, false))
+            .or_else(|| seg_sweep(&mut left, mhz(806), mhz(824), 2_500, false))
+            .or_else(|| seg_sweep(&mut left, mhz(851), mhz(869), 2_500, false))
+            .or_else(|| seg_sweep(&mut left, mhz(902), mhz(928), 2_500, false)),
+        other => profile_segment(other, i),
+    }
+}
+
 /// Segment `i` of `profile`, or none past the end.
 pub fn profile_segment(profile: Profile, i: u16) -> Option<Segment> {
     let mut left = i as u32;
@@ -1503,7 +1884,8 @@ pub fn profile_segment(profile: Profile, i: u16) -> Option<Segment> {
             .or_else(|| seg_sweep(&mut left, mhz(769), mhz(775), 2_500, false))
             .or_else(|| seg_sweep(&mut left, mhz(799), mhz(806), 2_500, false))
             .or_else(|| seg_sweep(&mut left, mhz(806), mhz(824), 2_500, false))
-            .or_else(|| seg_sweep(&mut left, mhz(851), mhz(869), 2_500, false)),
+            .or_else(|| seg_sweep(&mut left, mhz(851), mhz(869), 2_500, false))
+            .or_else(|| seg_sweep(&mut left, mhz(902), mhz(928), 2_500, false)),
     }
 }
 
@@ -1544,8 +1926,12 @@ fn seg_ps(left: &mut u32, lo: Freq10, hi: Freq10, step: Freq10) -> Option<Segmen
 }
 
 /// Lookout's flash regions, for the overlap test.
-pub fn regions() -> [(u32, u32); 3] {
+pub fn regions() -> [(u32, u32); 7] {
     [
+        (crate::closecall::COPY_B, crate::closecall::COPY_A),
+        (crate::closecall::COPY_A, crate::closecall::COPY_A + 4096),
+        (crate::spots::COPY_B, crate::spots::COPY_A),
+        (crate::spots::COPY_A, RING_SPI),
         (RING_SPI, RING_SPI + RING_SECTORS * 4096),
         (PREFS_B, PREFS_B + 4096),
         (PREFS_A, PREFS_A + 4096),
@@ -1555,7 +1941,7 @@ pub fn regions() -> [(u32, u32); 3] {
 /// True when Lookout's regions sit inside the top of FREE and miss each other, calibration, and config growth.
 pub fn regions_clear() -> bool {
     let rs = regions();
-    if rs[0].0 < layout::FREE.start || rs[2].1 != layout::FREE.end {
+    if rs[0].0 < layout::FREE.start || rs[6].1 != layout::FREE.end {
         return false;
     }
     if rs[0].0 < FREE_KEEP {
@@ -1594,7 +1980,7 @@ mod tests {
 
     #[test]
     fn sweep_covers_the_requested_bands() {
-        let mut saw = [false; 8];
+        let mut saw = [false; 9];
         let mut i = 0;
         while let Some(p) = scan_point(i) {
             let f = p.freq;
@@ -1621,6 +2007,9 @@ mod tests {
             }
             if bandplan::label(f) == "Public safety" {
                 saw[7] = true;
+            }
+            if (mhz(902)..mhz(928)).contains(&f) {
+                saw[8] = true;
             }
             i += 1;
             assert!(i < 20_000, "scan list does not end");
@@ -1651,6 +2040,34 @@ mod tests {
             }
             assert_eq!(profile_len(p), n, "{}", p.name());
         }
+    }
+
+    #[test]
+    fn strongest_peak_skips_lockouts_birdies_and_the_floor() {
+        let mut log = Log::default();
+        let mut prefs = Prefs::default();
+        let bands = Profile::Ham.bands();
+        assert!(log.note(Hit::heard(mhz(146) + 52_000, 1, 0, -80, 0, [0; 8], 0)));
+        assert!(log.note(Hit::heard(mhz(146) + 94_000, 2, 0, -70, 0, [0; 8], 0)));
+        assert!(log.note(Hit::heard(mhz(146) + 40_000, 3, 0, -125, 0, [0; 8], 0)));
+        assert_eq!(log.strongest_peak(&prefs, bands, -120), Some((mhz(146) + 94_000, -70)));
+        assert!(prefs.ignore_add(mhz(146) + 94_000, TAG_USER));
+        assert_eq!(log.strongest_peak(&prefs, bands, -120), Some((mhz(146) + 52_000, -80)));
+        prefs.birdie_note(mhz(146) + 52_000, -80);
+        assert_eq!(log.strongest_peak(&prefs, bands, -120), None);
+        prefs.ignore_clear();
+        prefs.birdie_clear();
+        assert_eq!(log.strongest_peak(&prefs, bands, -60), None);
+    }
+
+    #[test]
+    fn ram_events_survive_the_flash_queue() {
+        let mut log = Log::default();
+        log.queue_v5(KIND_LORA, mhz(906) + 87_500, -70, 0, 4, false, 0, 0, [0; 6]);
+        let (_, n) = log.take_pending();
+        assert_eq!(n, 1);
+        assert_eq!(log.ram_len(), 1);
+        assert_eq!(log.ram_get(0).unwrap().kind, KIND_LORA);
     }
 
     #[test]
@@ -1726,13 +2143,26 @@ mod tests {
         let mut q = Prefs::default();
         q.unpack_prefs(&buf);
         assert_eq!((q.dwell_ms, q.squelch, q.pack, q.ignore_n, q.gen), (120, 12, 3, 2, 4));
+        assert!(!q.scan_wx, "Scan WX defaults off");
+        assert!(q.listen_hit && q.listen_hang_ms == LISTEN_HANG_DEFAULT && !q.listen_dark);
+        assert!(q.data_hit(mhz(156) + 52_500) && q.data_hit(APRS_FREQ) && q.data_hit(mhz(906) + 87_500));
+        assert!(!q.data_hit(mhz(146) + 52_000));
+        p.scan_wx = true;
+        p.pack_prefs(&mut buf);
+        q.unpack_prefs(&buf);
+        assert!(q.scan_wx);
+        buf[146] = 0;
+        let crc = prefs_crc(&buf[..254]);
+        buf[254..256].copy_from_slice(&crc.to_le_bytes());
+        q.unpack_prefs(&buf);
+        assert!(!q.scan_wx, "an older prefs copy leaves Scan WX off");
         assert!(q.ignored(mhz(146) + 52_000));
         assert!(q.birdie_at(mhz(446)));
         q.birdie_clear();
         assert!(q.ignored(mhz(146) + 52_000));
         assert!(!q.birdie_at(mhz(446)));
         q.reset_scan();
-        assert_eq!((q.dwell_ms, q.priority_every), (DWELL_DEFAULT, PRIO_DEFAULT));
+        assert_eq!((q.dwell_ms, q.priority_every, q.scan_wx, q.listen_hit), (DWELL_DEFAULT, PRIO_DEFAULT, false, true));
         assert!(birdie_len() > 100);
         assert!(p.gps_log && p.cc_prio && p.cc_dbm == -60);
     }
@@ -1742,8 +2172,8 @@ mod tests {
         let mut log = Log::default();
         let mut hit = Hit::heard(mhz(146) + 52_000, 9, 100, -55, 0, [0; 8], 0);
         hit.gps = true;
-        hit.lat = 358_600_000;
-        hit.lon = -1_208_000_000;
+        hit.lat = 327_200_000;
+        hit.lon = -1_171_700_000;
         hit.close = true;
         log.note(hit);
         let mut buf = [0u8; PACK_MAX];
@@ -1753,7 +2183,7 @@ mod tests {
         loaded.unpack(&buf[..n]);
         let row = loaded.get(0).unwrap();
         assert!(row.gps && row.close);
-        assert_eq!((row.lat, row.lon), (358_600_000, -1_208_000_000));
+        assert_eq!((row.lat, row.lon), (327_200_000, -1_171_700_000));
 
         let mut v2 = [0u8; HDR + REC_V2];
         v2[..4].copy_from_slice(&MAGIC_V2);
@@ -1778,7 +2208,8 @@ mod tests {
         const { assert!(RING_SPI > layout::FREE.start) };
         const { assert!(PREFS_A + 4096 == layout::FREE.end) };
         // The old log at the bottom of FREE is outside the new regions.
-        const { assert!(LOG_SPI_OLD + LOG_SECTORS * 4096 <= RING_SPI) };
+        const { assert!(LOG_SPI_OLD + LOG_SECTORS * 4096 <= crate::spots::COPY_B) };
+        assert!(crate::spots::regions_clear());
     }
 
     #[test]
@@ -1814,8 +2245,8 @@ mod tests {
             rssi: -72,
             tone: 1000,
             at_s: 9,
-            lat: 358_600_000,
-            lon: -1_208_000_000,
+            lat: 327_200_000,
+            lon: -1_171_700_000,
             seq: 3,
             extra: [0; 6],
         };

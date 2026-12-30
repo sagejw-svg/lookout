@@ -50,6 +50,12 @@ pub struct SigScan {
     pub floor: i16,
     /// The floor has at least one quiet sample.
     pub floor_seen: bool,
+    /// Frequency the band view was on before `*` jumped to a peak. 0 when the view has not jumped.
+    pub jump_back: Freq10,
+    /// Mode to put back with [`SigScan::jump_back`].
+    pub jump_mode: u8,
+    /// When the carrier dropped during Listen on hit. 0 while the signal is still there.
+    pub hang_at: u32,
 }
 
 /// Open a scanner page, or refuse it in Low Power Mode when that page would sweep.
@@ -65,6 +71,11 @@ pub fn open_checked(app: &mut App, page: u8) -> Option<Screen> {
 pub fn open_page(app: &mut App, page: u8) -> Screen {
     app.sigint_hold = None;
     app.sigint_tuned = false;
+    app.sigint_resume = false;
+    app.scan_skip_n = 0;
+    if page == 21 {
+        app.v5.close_from = 0;
+    }
     // A scan already running on another slot keeps a chip from the activity scan's fast pass.
     for slot in 0..3u8 {
         if slot != app.active {
@@ -72,7 +83,11 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
         }
     }
     let profile = app.sigint.profile;
-    let page = if app.safe_boot { 16 } else { page };
+    let mut page = if app.safe_boot { 16 } else { page };
+    // Leaving and coming back shows the last finished birdie list.
+    if page == 12 && app.prefs.birdie_n > 0 {
+        page = 14;
+    }
     Screen::ScanSig(SigScan {
         at: 0,
         page,
@@ -90,6 +105,9 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
         seg: 0,
         floor: sigint::FLOOR_START,
         floor_seen: false,
+        jump_back: 0,
+        jump_mode: 0,
+        hang_at: 0,
     })
 }
 
@@ -100,6 +118,7 @@ pub fn open(app: &mut App) -> Screen {
 
 /// Put the slot back after the scanner. Safe to call when the scanner is not holding the slot.
 pub fn leave(app: &mut App) {
+    app.scan_skip_n = 0;
     if !app.sigint_tuned && app.sigint_hold.is_none() {
         return;
     }
@@ -130,12 +149,54 @@ impl View for SigScan {
         "Scan"
     }
 
+    /// Left and Right change a setting, a heading, or the LoRa preset. Without this they are the knob, and the
+    /// scanner's knob does nothing.
+    fn own_arrows(self) -> bool {
+        true
+    }
+
     fn title(self, _app: &App, b: &mut Buf<10>) {
         b.set(b"Scan");
     }
 
     fn key(self, app: &mut App, e: KeyEvent, store: &impl ChannelStore) {
+        if self.page == 43 || super::unattended::run().on || self.page == 40 {
+            let long = e.press == Press::Long;
+            if matches!(e.press, Press::Short | Press::Repeat | Press::Long) {
+                let countdown = self.page == 43 || super::unattended::run().count != 0;
+                let s = super::unattended::key(self, app, e.key, long);
+                // Cancel goes home. Putting this page back would leave the countdown on screen.
+                if countdown && super::unattended::run().count == 0 && !super::unattended::run().on {
+                    return;
+                }
+                app.screen = Screen::ScanSig(s);
+            }
+            return;
+        }
         if !matches!(e.press, Press::Short | Press::Repeat) {
+            return;
+        }
+        if (34..=37).contains(&self.page) {
+            let s = super::spots::key(self, app, e, store);
+            if s.page != self.page {
+                app.forget(1, 1);
+            }
+            app.screen = Screen::ScanSig(s);
+            return;
+        }
+        if self.page == 42 {
+            let mut s = self;
+            match e.key {
+                Key::Exit => s.page = 21,
+                Key::Up if ferrite_core::closecall::book().n > 0 => {
+                    s.sel = (s.sel + 1).min(ferrite_core::closecall::book().n as u16 - 1);
+                }
+                Key::Down if ferrite_core::closecall::book().n > 0 => s.sel = s.sel.saturating_sub(1),
+                Key::Menu => close_promote(app, store, s.sel),
+                Key::Digit(6) => close_ignore_row(app, s.sel),
+                _ => {}
+            }
+            app.screen = Screen::ScanSig(s);
             return;
         }
         if self.page >= 24 || app.v5.dark {
@@ -148,25 +209,98 @@ impl View for SigScan {
         }
         let mut s = self;
         match e.key {
-            Key::Exit if s.page == 16 => {
+            Key::Exit | Key::Up | Key::Menu if s.page == 16 => {
                 leave(app);
                 app.back();
                 return;
             }
-            Key::Exit if s.page == 23 => {
-                s.page = if s.prio { 0 } else { 21 };
-                s.hold = 0;
-                s.prio = false;
+            Key::Exit if s.page == 23 => close_resume(app, &mut s),
+            Key::Exit if s.page == 21 => {
+                s.page = match app.v5.close_from {
+                    17 | 24 => app.v5.close_from,
+                    _ => 0,
+                };
                 app.sigint_tuned = false;
             }
-            Key::Exit if s.page >= 2 => s.page = 0,
+            Key::Digit(8) if matches!(s.page, 17..=20) => {
+                app.v5.close_from = 17;
+                s.page = 21;
+                s.hold = 0;
+                s.close_look = false;
+                s.seg = 0;
+                app.sigint_tuned = false;
+            }
+            Key::Exit if s.page == 6 && s.jump_back != 0 => unjump(app, &mut s),
+            Key::Menu if s.page == 13 && s.paused => {
+                s.page = 14;
+                s.sel = 0;
+                s.paused = false;
+                leave(app);
+            }
+            Key::Exit | Key::Up if s.page == 13 && s.paused => {
+                s.paused = false;
+                s.since = app.now;
+            }
+            Key::Exit | Key::Menu | Key::Up if s.page == 13 => {
+                s.paused = true;
+            }
+            Key::Exit if s.page == 14 => {
+                s.page = 12;
+                s.sel = 0;
+            }
+            Key::Exit if s.page >= 2 => {
+                if s.page == 9 {
+                    s.seg = 0;
+                    s.at = 0;
+                }
+                s.page = 0;
+            }
             Key::Exit => {
                 leave(app);
                 app.back();
                 return;
             }
-            Key::Digit(1) if matches!(s.page, 0 | 1 | 4 | 6 | 7 | 8) => s.paused = !s.paused,
+            Key::Digit(1) if s.page == 23 => close_resume(app, &mut s),
+            Key::Digit(1) if matches!(s.page, 1 | 4) => resume_hit(app, &mut s, false),
+            Key::Digit(1) if matches!(s.page, 0 | 6 | 7 | 8) => s.paused = !s.paused,
+            Key::Menu if s.page == 0 => s.paused = !s.paused,
+            Key::Up if s.page == 0 => skip_now(app),
+            Key::Menu if matches!(s.page, 1 | 4) => resume_hit(app, &mut s, false),
+            Key::Menu if s.page == 6 => jump_peak(app, &mut s),
+            Key::Up if s.page == 6 => {
+                s.page = 7;
+                s.sel = 0;
+            }
+            Key::Digit(2) if s.page == 21 => {
+                s.page = 42;
+                s.sel = 0;
+            }
+            Key::Menu if s.page == 21 => {
+                s.page = 42;
+                s.sel = 0;
+            }
+            Key::Up if s.page == 21 => {
+                s.page = 22;
+                s.sel = 0;
+            }
+            Key::Menu if s.page == 23 => close_promote(app, store, close_row(s.hold)),
+            Key::Up | Key::Digit(6) if s.page == 23 => {
+                close_ignore_freq(app, s.hold);
+                close_resume(app, &mut s);
+            }
+            Key::Up if s.page == 14 => {
+                let found = app.prefs.birdie;
+                for birdie in found.iter().take(app.prefs.birdie_n as usize) {
+                    let _ = app.prefs.ignore_add(birdie.0, sigint::TAG_BIRDIE);
+                }
+                app.prefs.dirty = true;
+            }
+            Key::Hash | Key::Up | Key::Down if matches!(s.page, 1 | 4) => resume_hit(app, &mut s, false),
+            Key::Digit(6) if matches!(s.page, 1 | 4) => resume_hit(app, &mut s, true),
             Key::Digit(2) if s.page < 9 || s.page == 16 => {
+                if s.jump_back != 0 {
+                    unjump(app, &mut s);
+                }
                 s.page = if s.page == 2 || s.page == 3 { 0 } else { 2 };
                 s.sel = 0;
             }
@@ -187,6 +321,9 @@ impl View for SigScan {
                 };
             }
             Key::Digit(5) if matches!(s.page, 0 | 6 | 7 | 8) => {
+                if s.jump_back != 0 {
+                    unjump(app, &mut s);
+                }
                 s.page = match s.page {
                     6 => 7,
                     7 => 8,
@@ -195,6 +332,7 @@ impl View for SigScan {
                 };
                 s.sel = 0;
             }
+            Key::Star if s.page == 6 => jump_peak(app, &mut s),
             Key::Digit(6) if s.page == 3 => {
                 if let Some(h) = app.sigint.get(s.sel as usize) {
                     if !app.prefs.ignore_add(h.freq, sigint::TAG_USER) {
@@ -209,6 +347,14 @@ impl View for SigScan {
             Key::Digit(4) if s.page == 17 => {
                 app.prefs.auto_pack = !app.prefs.auto_pack;
                 app.prefs.dirty = true;
+            }
+            Key::Digit(7) if s.page == 9 => {
+                s.page = 34;
+                s.sel = 0;
+            }
+            Key::Digit(8) if s.page == 9 => {
+                s.page = 37;
+                s.sel = 0;
             }
             Key::Digit(6) if s.page == 0 => {
                 s.page = 9;
@@ -250,19 +396,34 @@ impl View for SigScan {
                 app.prefs.probe_cycle = 0;
             }
             Key::Menu if s.page == 12 => {
-                app.prefs.birdie_n = 0;
-                app.prefs.birdie = [(0, 0); sigint::BIRDIE_CAP];
+                app.birdie_run_n = 0;
+                app.birdie_run = [(0, 0); sigint::BIRDIE_CAP];
                 s.page = 13;
                 s.at = 0;
                 s.sel = 0;
                 s.since = app.now;
                 s.prio = false;
+                s.paused = false;
                 app.sigint_tuned = false;
+            }
+            Key::Menu if s.page == 13 && s.paused => {
+                s.page = 14;
+                s.sel = 0;
+                s.paused = false;
+                leave(app);
             }
             Key::Menu if s.page == 14 => {
                 if let Some(&(f, _)) = app.prefs.birdie.get(s.sel as usize).filter(|_| (s.sel as u8) < app.prefs.birdie_n) {
                     let _ = app.prefs.ignore_add(f, sigint::TAG_BIRDIE);
+                    app.prefs.dirty = true;
                 }
+            }
+            Key::Digit(7) if s.page == 14 => {
+                let found = app.prefs.birdie;
+                for birdie in found.iter().take(app.prefs.birdie_n as usize) {
+                    let _ = app.prefs.ignore_add(birdie.0, sigint::TAG_BIRDIE);
+                }
+                app.prefs.dirty = true;
             }
             Key::Menu if s.page == 15 => {
                 app.prefs.pack = s.sel.min(6) as u8;
@@ -275,10 +436,44 @@ impl View for SigScan {
                 app.prefs.dirty = true;
                 app.show_toast(b"Label pack", ferrite_core::places::pack_name(pack).as_bytes(), false);
             }
-            Key::Menu if s.page == 23 => {
-                s.page = if s.prio { 0 } else { 21 };
-                s.hold = 0;
-                app.sigint_tuned = false;
+            Key::Menu if s.page == 22 => adjust_close(app, s.sel, true),
+            Key::Menu if s.page == 3 => {
+                if let Some(h) = app.sigint.get(s.sel as usize) {
+                    if !app.prefs.ignore_add(h.freq, sigint::TAG_USER) {
+                        app.show_toast(b"Ignore list", b"list is full", false);
+                    }
+                }
+            }
+            Key::Up if s.page == 3 => {
+                s.page = 2;
+            }
+            Key::Menu if s.page == 8 => {
+                s.page = 0;
+                s.sel = 0;
+            }
+            Key::Up if s.page == 8 => {
+                s.page = 2;
+                s.sel = 0;
+            }
+            Key::Menu if s.page == 9 => adjust_setting(app, s.sel, true),
+            Key::Menu if s.page == 10 => {
+                if (s.sel as usize) < app.prefs.ignore_n as usize {
+                    app.prefs.ignore_drop(s.sel as usize);
+                    let n = app.prefs.ignore_n as u16;
+                    s.sel = s.sel.min(n.saturating_sub(1));
+                }
+            }
+            Key::Up if matches!(s.page, 11 | 12) => {
+                s.page = 0;
+                s.sel = 0;
+            }
+            Key::Up | Key::Menu if matches!(s.page, 17..=20) => {
+                s.page = match s.page {
+                    17 => 18,
+                    18 => 19,
+                    19 => 20,
+                    _ => 17,
+                };
             }
             Key::Left | Key::Right if s.page == 9 => adjust_setting(app, s.sel, e.key == Key::Right),
             Key::Left | Key::Right if s.page == 22 => adjust_close(app, s.sel, e.key == Key::Right),
@@ -286,9 +481,9 @@ impl View for SigScan {
                 let n = list_len(app, s.page);
                 if n > 0 {
                     s.sel = if e.key == Key::Up {
-                        s.sel.saturating_sub(1)
-                    } else {
                         (s.sel + 1).min(n - 1)
+                    } else {
+                        s.sel.saturating_sub(1)
                     };
                 }
             }
@@ -308,6 +503,15 @@ impl View for SigScan {
 
     fn tick(self, app: &mut App, live: &LiveAll) {
         app.seen = app.now;
+        if self.page == 43 || super::unattended::run().on {
+            super::unattended::supervise(app, live);
+            if !matches!(app.screen, Screen::ScanSig(s) if s.page == self.page) {
+                return;
+            }
+            if self.page == 43 {
+                return;
+            }
+        }
         if app.sigint.flash_refused {
             app.sigint.flash_refused = false;
             app.show_toast(b"Flash read only", b"RAM log kept", false);
@@ -323,11 +527,17 @@ impl View for SigScan {
         }
         if self.page == 13 {
             hold_sweep(app, live);
-            birdie_tick(self, app, live);
+            if self.page == 13 && !self.paused {
+                birdie_tick(self, app, live);
+            }
             return;
         }
         if self.page == 21 || (self.page == 23 && self.hold != 0) {
             close_tick(self, app, live);
+            return;
+        }
+        if self.page == 42 {
+            hold_sweep(app, live);
             return;
         }
         if self.page >= 24 {
@@ -335,6 +545,19 @@ impl View for SigScan {
                 hold_sweep(app, live);
             }
             super::lookout5::tick(self, app, live);
+            return;
+        }
+        // `*` on the band view holds the strongest peak. The sweep stays off until BACK.
+        if self.jump_back != 0 {
+            let slot = app.active;
+            let lv = live.slots[slot as usize];
+            if lv.scanning {
+                app.out.push(RadioCmd::Scan { slot, on: false });
+            }
+            if self.hold != 0 && lv.freq != self.hold {
+                tune(app, slot, Point { freq: self.hold, am: ferrite_core::bandplan::am(self.hold) });
+            }
+            app.screen = Screen::ScanSig(self);
             return;
         }
         // Log, detail and profile pages hold the sweep. Band, busiest and hour views keep scanning.
@@ -369,7 +592,32 @@ impl View for SigScan {
                 _ => 0,
             };
             let waited = app.now.wrapping_sub(s.since);
-            if s.page == 1 && waited >= sigint::DWELL_MS {
+            let listening = listen_wanted(app, s.hold);
+            if s.page == 1 && listening {
+                // Stay while the slot squelch is open, then the hang. A scan step leaves the BK4829 AF
+                // muted until the receive tick decides audio, so the hit is retuned onto the normal path
+                // and the receivers are kept awake.
+                if app.now.wrapping_sub(app.sigint_awake) >= 1000 {
+                    app.sigint_awake = app.now;
+                    app.out.push(RadioCmd::Activity);
+                }
+                let present = lv.squelch_open || lv.carrier;
+                if present {
+                    s.hang_at = 0;
+                } else if s.hang_at == 0 {
+                    s.hang_at = app.now;
+                }
+                let hung = s.hang_at != 0 && app.now.wrapping_sub(s.hang_at) >= app.prefs.listen_hang_ms as u32;
+                if waited >= sigint::DWELL_MS && hung {
+                    if ferrite_core::bandplan::am(s.hold) {
+                        finish_hit(app, &mut s, 0);
+                    } else {
+                        s.page = 4;
+                        s.since = app.now;
+                        s.hang_at = 0;
+                    }
+                }
+            } else if s.page == 1 && waited >= sigint::DWELL_MS {
                 if ferrite_core::bandplan::am(s.hold) {
                     finish_hit(app, &mut s, 0);
                 } else {
@@ -394,7 +642,7 @@ impl View for SigScan {
         let radio_hit = lv.held && lv.scanning;
         // The harness can inject a carrier the scan engine has not held yet. Monitor alone is not a carrier.
         let test_hit = lv.scanning && lv.carrier && noise.over(lv.rssi_raw, margin);
-        if (radio_hit || test_hit) && on_segment(s, lv.freq) && !app.prefs.ignored(lv.freq) {
+        if (radio_hit || test_hit) && on_segment(app, s, lv.freq) && !app.prefs.ignored(lv.freq) && !session_skipped(app, lv.freq) {
             app.out.push(RadioCmd::Scan { slot, on: false });
             s.page = 1;
             s.hold = lv.freq;
@@ -402,36 +650,70 @@ impl View for SigScan {
             s.rssi = lv.rssi_raw;
             s.dtmf = [0; 8];
             s.dtmf_n = 0;
+            s.hang_at = 0;
             app.sigint_tuned = false;
+            if listen_wanted(app, lv.freq) {
+                // Scan off leaves the chip on the hit, but the last scan step muted AF until audio is
+                // decided. Tune the hit again so the normal receive setup runs, and wake the receivers.
+                app.out.push(RadioCmd::Activity);
+                app.sigint_awake = app.now;
+                app.out.push(RadioCmd::TuneSlot { slot, freq: lv.freq });
+                app.out.push(RadioCmd::SlotParam {
+                    slot,
+                    param: Param::Mode,
+                    value: if ferrite_core::bandplan::am(lv.freq) { 2 } else { 0 },
+                });
+            }
             app.screen = Screen::ScanSig(s);
             return;
         }
         if lv.scanning {
-            s.since = app.now;
+            // The range engine wraps. A Lookout segment is one pass: a single frequency ends after its
+            // listen, and a sweep ends when it comes back to the frequency it started on.
+            let seg = if s.prio {
+                None
+            } else {
+                sigint::profile_segment_wx(s.profile(), s.seg, app.prefs.scan_wx)
+            };
+            let single = s.prio || seg.is_some_and(|g| g.lo == g.hi);
+            let start = seg.map(|g| g.lo).unwrap_or(lv.freq);
+            if !single && lv.freq != start {
+                s.at = 1;
+            }
+            let quiet = !lv.held && !lv.carrier;
+            let listened = app.now.wrapping_sub(s.since) >= 90;
+            let wrapped = !single && s.at != 0 && lv.freq == start;
+            if quiet && ((single && listened) || wrapped) {
+                app.out.push(RadioCmd::Scan { slot, on: false });
+                app.sigint_tuned = true;
+            }
             app.screen = Screen::ScanSig(s);
             return;
         }
         // The range ended, or has not started. Hand the next segment to the scan engine.
-        if app.sigint_tuned {
+        if core::mem::take(&mut app.sigint_resume) {
+            // A held page stopped this segment. Start it again.
+        } else if app.sigint_tuned {
             s.seg = s.seg.wrapping_add(1);
             s.since_prio = s.since_prio.saturating_add(1);
         }
-        if sigint::profile_segment(s.profile(), s.seg).is_none() {
+        if sigint::profile_segment_wx(s.profile(), s.seg, app.prefs.scan_wx).is_none() {
             s.seg = 0;
         }
         let seg = if s.since_prio >= app.prefs.priority_every {
             s.since_prio = 0;
             s.prio = true;
-            let list = sigint::priority(s.profile());
+            let list = sigint::priority_wx(s.profile(), app.prefs.scan_wx);
             let freq = list[s.seg as usize % list.len().max(1)];
             sigint::Segment { lo: freq, hi: freq, step: 1, am: ferrite_core::bandplan::am(freq) }
         } else {
             s.prio = false;
-            let Some(seg) = sigint::profile_segment(s.profile(), s.seg) else { return };
+            let Some(seg) = sigint::profile_segment_wx(s.profile(), s.seg, app.prefs.scan_wx) else { return };
             seg
         };
         let prefs = app.prefs;
         start_range(app, slot, seg, &prefs);
+        s.at = 0;
         s.since = app.now;
         app.sigint_tuned = true;
         app.screen = Screen::ScanSig(s);
@@ -444,6 +726,10 @@ impl View for SigScan {
             _ => 0,
         };
         app.sigint_dev = (cx.live.chips, cx.dev.selftest.si4732, cx.dev.battery_mv, cx.dev.battery_pct);
+        if super::unattended::run().on && app.v5.dark {
+            lcd.fill(0, 0, W, 320, 0);
+            return;
+        }
         app.page(lcd, self.page);
         if app.dirty(
             1,
@@ -472,6 +758,8 @@ impl View for SigScan {
                 .h(&app.gps_nmea_n)
                 .h(&app.gps_lat)
                 .h(&app.prefs.cc_dbm)
+                .h(&ferrite_core::closecall::book().n)
+                .h(&app.prefs.cc_hold_ms)
                 .h(&app.prefs.gps_log)
                 .all(&app.sigint.hours)
                 .get(),
@@ -479,13 +767,13 @@ impl View for SigScan {
             match self.page {
                 2 | 7 => draw_list(app, lcd, self, self.page == 7),
                 3 => draw_row(app, lcd, self),
-                5 => draw_profiles(lcd, self),
+                5 => draw_profiles(app, lcd, self),
                 6 => draw_bands(app, lcd, self),
                 8 => draw_hours(app, lcd),
                 9 => draw_settings(app, lcd, self),
                 10 => draw_ignore(app, lcd, self),
                 11 => draw_selftest(app, lcd, self),
-                12 => draw_birdie_prompt(lcd),
+                12 => draw_birdie_prompt(app, lcd),
                 13 | 14 => draw_birdies(app, lcd, self),
                 15 => draw_packs(lcd, self),
                 16 => draw_safe(lcd),
@@ -496,31 +784,57 @@ impl View for SigScan {
                 21 => draw_close(app, lcd, self, lv.freq, lv.rssi_raw),
                 22 => draw_close_set(app, lcd, self),
                 23 => draw_close_alert(app, lcd, self, lv.rssi_raw, tone),
-                24..=33 => super::lookout5::draw(app, lcd, self, cx.live),
+                42 => draw_close_list(app, lcd, self),
+                24..=33 | 38 => super::lookout5::draw(app, lcd, self, cx.live),
+                39 | 40 | 43 => super::unattended::draw(app, lcd, self),
+                34..=37 => super::spots::draw(app, lcd, self),
                 _ => draw_scan(app, lcd, self, lv.freq, lv.rssi_raw, tone, &lv.dtmf),
             }
         }
     }
 
-    fn hints(self, _: &App) -> Hints {
+    fn hints(self, app: &App) -> Hints {
         match self.page {
-            2 | 7 => hints!("2" "Scan", "3" "Clear", "OK" "Open"),
-            5 | 15 => hints!("OK" "Use", "BACK" "Back"),
-            3 => hints!("6" "Ignore", "2" "Log", "BACK" "Back"),
-            6..=8 => hints!("5" "Next", "2" "Log", "BACK" "Back"),
-            9 => hints!("3" "Reset", "BACK" "Back"),
-            10 | 14 => hints!("3" "Clear", "OK" "Keep", "BACK" "Back"),
-            11 | 12 => hints!("OK" "Start", "BACK" "Back"),
-            13 => hints!("BACK" "Back"),
-            16 => hints!("BACK" "Back"),
-            17 => hints!("5" "Next", "6" "Log", "OK" "Pack"),
-            18..=20 => hints!("5" "Next", "BACK" "Back"),
-            21 => hints!("BACK" "Back"),
-            22 => hints!("BACK" "Back"),
-            23 => hints!("OK" "Scan", "BACK" "Back"),
-            24..=33 => hints!("OK" "Go", "BACK" "Back"),
-            _ if self.paused => hints!("1" "Run", "4" "Prof", "6" "Set"),
-            _ => hints!("1" "Pause", "4" "Prof", "6" "Set"),
+            2 | 7 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
+            5 | 15 => hints!("OK" "Use", "UP" "Next", "BACK" "Back"),
+            3 => hints!("OK" "Ignore", "UP" "Log", "BACK" "Back"),
+            6 => hints!("OK" "Peak", "UP" "Next", "BACK" "Back"),
+            8 => hints!("OK" "Next", "UP" "Log", "BACK" "Back"),
+            9 => hints!("OK" "Change", "UP" "Next", "BACK" "Back"),
+            10 => hints!("OK" "Drop", "UP" "Next", "BACK" "Back"),
+            14 => hints!("OK" "Add", "UP" "All", "BACK" "Done"),
+            11 | 12 => hints!("OK" "Start", "UP" "Back", "BACK" "Back"),
+            13 if self.paused => hints!("OK" "Stop", "UP" "Keep", "BACK" "Keep"),
+            13 => hints!("OK" "Stop", "UP" "Stop", "BACK" "Stop"),
+            16 => hints!("OK" "Back", "UP" "Back", "BACK" "Back"),
+            17 => hints!("OK" "Pack", "UP" "Next", "BACK" "Back"),
+            18..=20 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
+            21 => hints!("OK" "List", "UP" "Set", "BACK" "Back"),
+            22 => hints!("OK" "Change", "UP" "Next", "BACK" "Back"),
+            23 => hints!("OK" "Save", "UP" "Ignore", "BACK" "Cont"),
+            42 => hints!("OK" "Save", "UP" "Next", "BACK" "Back"),
+            33 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
+            38 if self.sel == 0 => hints!("OK" "Start", "UP" "Next", "BACK" "Back"),
+            38 => hints!("OK" "Set", "UP" "Next", "BACK" "Back"),
+            40 => hints!("OK" "Start", "UP" "Back", "BACK" "Back"),
+            43 => hints!("OK" "Cancel", "UP" "Cancel", "BACK" "Cancel"),
+            24 => hints!("OK" "Go", "UP" "Next", "BACK" "Back"),
+            25 if app.v5.survey_on => hints!("OK" "Stop", "UP" "Next", "BACK" "Back"),
+            25 if self.sel < app.v5.station_n as u16 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
+            25 => hints!("OK" "Start", "UP" "Next", "BACK" "Back"),
+            26 => hints!("OK" "Back", "UP" "Back", "BACK" "Back"),
+            27 => hints!("OK" "Log", "UP" "Back", "BACK" "Back"),
+            28 => hints!("OK" "Sweep", "UP" "Back", "BACK" "Back"),
+            29 => hints!("OK" "Listen", "UP" "Back", "BACK" "Back"),
+            30 => hints!("OK" "Save", "UP" "Back", "BACK" "Back"),
+            31 => hints!("OK" "Start", "UP" "Back", "BACK" "Back"),
+            32 => hints!("OK" "Back", "UP" "Back", "BACK" "Back"),
+            34 => hints!("OK" "Edit", "UP" "Next", "BACK" "Back"),
+            35 | 36 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
+            37 => hints!("OK" "Use", "UP" "Next", "BACK" "Back"),
+            1 | 4 => hints!("OK" "Cont", "UP" "Skip", "BACK" "Exit"),
+            _ if self.paused => hints!("OK" "Cont", "UP" "Skip", "BACK" "Exit"),
+            _ => hints!("OK" "Pause", "UP" "Skip", "BACK" "Exit"),
         }
     }
 }
@@ -530,20 +844,25 @@ fn hold_sweep(app: &mut App, live: &LiveAll) {
     let slot = app.active;
     if live.slots[slot as usize].scanning {
         app.out.push(RadioCmd::Scan { slot, on: false });
-        app.sigint_tuned = false;
+        // The survey and the other tools share `sigint_tuned`. Clearing it here dropped the survey's
+        // tune. The sweep restarts the same segment from `sigint_resume` instead.
+        app.sigint_resume = true;
     }
 }
 
 /// The radio is on the range the sweep last handed to the scan engine.
-fn on_segment(s: SigScan, freq: Freq10) -> bool {
+fn on_segment(app: &App, s: SigScan, freq: Freq10) -> bool {
     if freq == 0 {
         return false;
     }
+    if !app.prefs.scan_wx && sigint::wx_freq(freq) {
+        return false;
+    }
     if s.prio {
-        let list = sigint::priority(s.profile());
+        let list = sigint::priority_wx(s.profile(), app.prefs.scan_wx);
         return list[s.seg as usize % list.len().max(1)] == freq;
     }
-    sigint::profile_segment(s.profile(), s.seg).is_some_and(|seg| freq >= seg.lo && freq <= seg.hi)
+    sigint::profile_segment_wx(s.profile(), s.seg, app.prefs.scan_wx).is_some_and(|seg| freq >= seg.lo && freq <= seg.hi)
 }
 
 fn row_at(app: &App, s: SigScan) -> Option<Hit> {
@@ -580,8 +899,61 @@ fn start_range(app: &mut App, slot: u8, seg: sigint::Segment, prefs: &sigint::Pr
             skips += 1;
         }
     }
+    for &f in app.scan_skip.iter().take(app.scan_skip_n as usize) {
+        if f >= seg.lo && f <= seg.hi && skips < ferrite_core::msg::RANGE_SKIPS {
+            app.out.push(RadioCmd::ScanRangeSet { slot, what: RANGE_SKIP, f });
+            skips += 1;
+        }
+    }
     app.out.push(RadioCmd::ScanResume { slot, code: 1 });
     app.out.push(RadioCmd::Scan { slot, on: true });
+}
+
+/// `*` on the band bars: tune the active slot, in receive, to the strongest peak above the floor.
+fn jump_peak(app: &mut App, s: &mut SigScan) {
+    let floor = if s.floor_seen { s.floor } else { sigint::FLOOR_START };
+    let Some((freq, rssi)) = app.sigint.strongest_peak(&app.prefs, s.profile().bands_wx(app.prefs.scan_wx), floor) else {
+        app.show_toast(b"No signal", b"", false);
+        return;
+    };
+    let slot = app.active;
+    if s.jump_back == 0 {
+        s.jump_back = app.slot(slot).freq();
+        s.jump_mode = app.slot(slot).cfg().mode;
+    }
+    app.out.push(RadioCmd::Scan { slot, on: false });
+    tune(app, slot, Point { freq, am: ferrite_core::bandplan::am(freq) });
+    s.hold = freq;
+    s.rssi = rssi;
+    s.paused = true;
+    let mut line = Buf::<20>::new();
+    let _ = uwrite!(line, "Tuned ");
+    line.push(w::freq3(freq).as_bytes());
+    line.push(b" ");
+    line.push(w::s_text(rssi).as_bytes());
+    app.show_toast(line.as_bytes(), b"", false);
+}
+
+/// BACK after a jump: the frequency the band view was on, and the sweep again.
+fn unjump(app: &mut App, s: &mut SigScan) {
+    let slot = app.active;
+    let freq = s.jump_back;
+    let mode = s.jump_mode;
+    s.jump_back = 0;
+    s.jump_mode = 0;
+    s.hold = 0;
+    s.paused = false;
+    if freq != 0 {
+        app.out.push(RadioCmd::TuneSlot { slot, freq });
+        app.out.push(RadioCmd::SlotParam { slot, param: Param::Mode, value: mode as i32 });
+    }
+    app.sigint_tuned = false;
+    app.sigint_resume = true;
+}
+
+/// Listen on hit is on, the hit is analog, and a dark overnight screen has not been left silent.
+pub fn listen_wanted(app: &App, freq: Freq10) -> bool {
+    app.prefs.listen_hit && !app.prefs.data_hit(freq) && (!app.v5.dark || app.prefs.listen_dark)
 }
 
 fn tune(app: &mut App, slot: u8, p: Point) {
@@ -597,10 +969,33 @@ fn tune(app: &mut App, slot: u8, p: Point) {
     app.sigint_tuned = true;
 }
 
+/// True when this session already skipped `f`. Not saved.
+fn session_skipped(app: &App, f: Freq10) -> bool {
+    app.scan_skip[..app.scan_skip_n as usize].iter().any(|&hz| hz.abs_diff(f) <= 500)
+}
+
+/// Leave a hit or a pause and let the sweep continue. `session` also skips this frequency until the scanner closes.
+fn resume_hit(app: &mut App, s: &mut SigScan, session: bool) {
+    if session && s.hold != 0 && !session_skipped(app, s.hold) {
+        if (app.scan_skip_n as usize) < app.scan_skip.len() {
+            app.scan_skip[app.scan_skip_n as usize] = s.hold;
+            app.scan_skip_n += 1;
+            app.show_toast(b"Skipped", b"this session", false);
+        } else {
+            app.show_toast(b"Skip list", b"session list full", false);
+        }
+    }
+    s.paused = false;
+    if matches!(s.page, 1 | 4) {
+        finish_hit(app, s, 0);
+    }
+}
+
 fn finish_hit(app: &mut App, s: &mut SigScan, tone: u16) {
     log_hit(app, s.hold, s.rssi, tone, &s.dtmf, s.dtmf_n);
     s.page = 0;
     s.hold = 0;
+    s.hang_at = 0;
     if !s.prio {
         s.at = s.at.wrapping_add(1);
         s.seg = s.seg.wrapping_add(1);
@@ -622,12 +1017,13 @@ fn log_hit_ex(app: &mut App, freq: Freq10, rssi: i16, tone: u16, dtmf: &[u8; 8],
     let clock = app.radio.minute.0.unwrap_or(0xFFFF);
     let mut hit = Hit::heard(freq, app.now / 1000, clock, rssi, tone, *dtmf, dtmf_n);
     hit.close = close;
+    let place = app.prefs.pack;
     if app.prefs.gps_log && app.gps_ok {
         hit.gps = true;
         hit.lat = app.gps_lat;
         hit.lon = app.gps_lon;
     }
-    if app.sigint.note(hit) && !(close && app.prefs.cc_dnd) {
+    if app.sigint.note_at(hit, place) && !(close && app.prefs.cc_dnd) {
         app.seen = app.now;
         app.out.push(RadioCmd::Chime {
             sound: app.aprs.sound.max(1),
@@ -641,6 +1037,138 @@ fn log_hit_ex(app: &mut App, freq: Freq10, rssi: i16, tone: u16, dtmf: &[u8; 8],
 
 fn close_alert(app: &mut App, freq: Freq10, rssi: i16, tone: u16) {
     log_hit_ex(app, freq, rssi, tone, &[0; 8], 0, true);
+    close_note(app, freq, rssi, tone);
+}
+
+fn close_note(app: &App, freq: Freq10, rssi: i16, tone: u16) {
+    if freq == 0 || app.safe_boot {
+        return;
+    }
+    let shown = ferrite_core::places::shown(app.prefs.pack, freq);
+    let mut label = [0u8; 16];
+    let text = shown.as_bytes();
+    let n = text.len().min(16);
+    label[..n].copy_from_slice(&text[..n]);
+    ferrite_core::closecall::book_mut().note(ferrite_core::closecall::Hit {
+        freq,
+        tone,
+        rssi,
+        time_s: app.now / 1000,
+        mode: app.slot(app.active).cfg().mode,
+        label,
+        label_n: n as u8,
+    });
+}
+
+fn close_listen(app: &mut App, slot: u8, freq: Freq10) {
+    app.out.push(RadioCmd::Counter(false));
+    app.out.push(RadioCmd::Scan { slot, on: false });
+    if app.sigint_hold.is_none() {
+        app.sigint_hold = Some((slot, app.slot(slot).freq(), app.slot(slot).cfg().mode));
+    }
+    app.out.push(RadioCmd::TuneSlot { slot, freq });
+    app.out.push(RadioCmd::Activity);
+    app.sigint_tuned = true;
+    app.sigint_awake = app.now;
+}
+
+fn close_resume(app: &mut App, s: &mut SigScan) {
+    app.close_skip = s.hold;
+    s.page = if s.prio { 0 } else { 21 };
+    s.hold = 0;
+    s.prio = false;
+    app.sigint_tuned = false;
+    app.out.push(RadioCmd::Counter(false));
+}
+
+fn close_row(freq: Freq10) -> u16 {
+    ferrite_core::closecall::book()
+        .hits
+        .iter()
+        .take(ferrite_core::closecall::book().n as usize)
+        .position(|h| h.freq.abs_diff(freq) <= 500)
+        .unwrap_or(0) as u16
+}
+
+fn close_ignore_freq(app: &mut App, freq: Freq10) {
+    if freq == 0 {
+        return;
+    }
+    if !app.prefs.ignore_add(freq, sigint::TAG_USER) {
+        app.show_toast(b"Ignore list", b"list is full", false);
+    } else {
+        app.prefs.dirty = true;
+        app.show_toast(b"Ignored", w::freq3(freq).as_bytes(), false);
+    }
+}
+
+fn close_ignore_row(app: &mut App, sel: u16) {
+    if let Some(hit) = ferrite_core::closecall::book().get(sel as usize) {
+        close_ignore_freq(app, hit.freq);
+    }
+}
+
+fn close_promote(app: &mut App, store: &impl ChannelStore, sel: u16) {
+    let Some(hit) = ferrite_core::closecall::book().get(sel as usize) else {
+        app.show_toast(b"Close Call", b"nothing to save", false);
+        return;
+    };
+    let Some(num) = store.free_num(1, 1) else {
+        app.show_toast(b"Close Call", b"no free memory", false);
+        return;
+    };
+    let mut name = [0u8; 16];
+    let label = hit.label();
+    let n = if label.is_empty() { 0 } else { label.len().min(16) };
+    if n == 0 {
+        name[..2].copy_from_slice(b"CC");
+    } else {
+        name[..n].copy_from_slice(&label[..n]);
+    }
+    let mut cfg = crate::slot::DEFAULT_CFG;
+    cfg.mode = hit.mode;
+    cfg.rx_tone = hit.tone;
+    cfg.tx_tone = hit.tone;
+    let flags = if ferrite_core::lookout5::ham_tx(hit.freq) { 0 } else { crate::chan::FLAG_RX_ONLY };
+    let ch = crate::chan::Channel { num, zone: crate::chan::NO_ZONE, rx: hit.freq, name, cfg, flags, tones: 0 };
+    app.write(crate::chan::ChanWrite::Put { ch, from: None });
+    let mut body = Buf::<16>::new();
+    let _ = uwrite!(body, "CH {}", num + 1);
+    app.show_toast(b"Saved", body.as_bytes(), false);
+}
+
+fn skip_now(app: &mut App) {
+    let freq = app.slot(app.active).freq();
+    if freq == 0 || session_skipped(app, freq) {
+        return;
+    }
+    if (app.scan_skip_n as usize) < app.scan_skip.len() {
+        app.scan_skip[app.scan_skip_n as usize] = freq;
+        app.scan_skip_n += 1;
+        app.show_toast(b"Skipped", b"this session", false);
+    }
+}
+
+fn draw_close_list(app: &App, lcd: &mut impl Panel, s: SigScan) {
+    title(lcd, b"Close Call");
+    let book = ferrite_core::closecall::book();
+    if app.store_ro {
+        line(lcd, 44, b"Not saved: bringup build");
+    }
+    if book.n == 0 {
+        line(lcd, 72, b"No Close Call hits");
+        return;
+    }
+    let top = if app.store_ro { 68 } else { 48 };
+    for row in 0..7u16 {
+        let Some(hit) = book.get(row as usize) else { break };
+        let y = top + row as i32 * 24;
+        let mut text = Buf::<28>::new();
+        text.push(w::freq3(hit.freq).as_bytes());
+        let _ = uwrite!(text, " {}", hit.rssi);
+        let color = if row == s.sel { BLUE } else { TEXT };
+        w::field(lcd, 8, W - 16, y, y + 20, y + 16, text.as_bytes(), &w::st(&BODY, color, BG, Align::Left));
+    }
 }
 
 fn draw_scan(
@@ -774,7 +1302,7 @@ fn draw_scan(
         const { &w::st(&BODY, SUB, BG, Align::Left) },
     );
     let mut est = Buf::<28>::new();
-    let left = sigint::profile_len(s.profile()).saturating_sub(s.at);
+    let left = sigint::profile_len_wx(s.profile(), app.prefs.scan_wx).saturating_sub(s.at);
     let secs = left as u32 * sigint::STEP_MS / 1000;
     let batt = app.batt_pct();
     if batt == 255 {
@@ -878,9 +1406,12 @@ fn draw_row(app: &App, lcd: &mut impl Panel, s: SigScan) {
         54,
         74,
         70,
-        ferrite_core::places::shown(app.prefs.pack, h.freq).as_bytes(),
+        ferrite_core::places::shown(app.sigint.place(s.sel as usize), h.freq).as_bytes(),
         const { &w::st(&BODY_B, AMBER, BG, Align::Left) },
     );
+    let mut place = [0u8; 16];
+    let place_name = ferrite_core::spots::active_bytes(app.sigint.place(s.sel as usize), &mut place);
+    w::field(lcd, 8, W - 16, 278, 298, 294, place_name, const { &w::st(&BODY, SUB, BG, Align::Left) });
     let mut line = Buf::<32>::new();
     let _ = uwrite!(line, "x{}  peak {} dBm", h.count, h.rssi);
     w::field(
@@ -958,7 +1489,7 @@ fn draw_row(app: &App, lcd: &mut impl Panel, s: SigScan) {
     lcd.fill(12, base, 210, 1, LINE);
 }
 
-fn draw_profiles(lcd: &mut impl Panel, s: SigScan) {
+fn draw_profiles(app: &App, lcd: &mut impl Panel, s: SigScan) {
     w::field(
         lcd,
         8,
@@ -974,7 +1505,7 @@ fn draw_profiles(lcd: &mut impl Panel, s: SigScan) {
         let color = if i as u16 == s.sel { BLUE } else { TEXT };
         let st = w::st(&BODY_B, color, BG, Align::Left);
         w::field(lcd, 8, 120, y, y + 22, y + 18, p.name().as_bytes(), &st);
-        let n = sigint::profile_len(*p);
+        let n = sigint::profile_len_wx(*p, app.prefs.scan_wx);
         let mut line = Buf::<20>::new();
         let _ = uwrite!(line, "{}", n);
         w::field(
@@ -1001,7 +1532,7 @@ fn draw_bands(app: &App, lcd: &mut impl Panel, s: SigScan) {
         b"Band activity",
         const { &w::st(&BODY_B, TEXT, BG, Align::Left) },
     );
-    let bands = s.profile().bands();
+    let bands = s.profile().bands_wx(app.prefs.scan_wx);
     let mut peak = 1u16;
     for b in bands {
         peak = peak.max(app.sigint.band_hits(*b));
@@ -1101,11 +1632,12 @@ fn draw_hours(app: &App, lcd: &mut impl Panel) {
 fn list_len(app: &App, page: u8) -> u16 {
     match page {
         5 => 4,
-        9 => 3,
+        9 => 6,
         10 => app.prefs.ignore_n as u16,
         14 => app.prefs.birdie_n as u16,
         15 => 7,
-        22 => 7,
+        22 => 8,
+        42 => ferrite_core::closecall::book().n as u16,
         _ => app.sigint.len() as u16,
     }
 }
@@ -1117,9 +1649,23 @@ fn adjust_setting(app: &mut App, sel: u16, up: bool) {
             let s = app.prefs.squelch;
             app.prefs.squelch = if up { (s + 1).min(20) } else { (s - 1).max(6) };
         }
-        _ => {
+        2 => {
             let p = app.prefs.priority_every;
             app.prefs.priority_every = if up { (p + 1).min(32) } else { p.saturating_sub(1).max(4) };
+        }
+        3 => {
+            app.prefs.scan_wx = !app.prefs.scan_wx;
+        }
+        4 => {
+            app.prefs.listen_hit = !app.prefs.listen_hit;
+        }
+        _ => {
+            let hang = app.prefs.listen_hang_ms;
+            app.prefs.listen_hang_ms = if up {
+                (hang + 1000).min(10_000)
+            } else {
+                hang.saturating_sub(1000).max(1000)
+            };
         }
     }
     app.prefs.dirty = true;
@@ -1209,15 +1755,15 @@ fn selftest_tick(mut s: SigScan, app: &mut App, live: &LiveAll) {
 fn birdie_tick(mut s: SigScan, app: &mut App, live: &LiveAll) {
     let slot = app.active;
     let lv = live.slots[slot as usize];
-    if app.sigint_tuned && app.now.wrapping_sub(s.since) < 120 {
+    if app.sigint_tuned && app.now.wrapping_sub(s.since) < sigint::BIRDIE_STEP_MS {
         return;
     }
     if app.sigint_tuned {
         if let Some(p) = sigint::birdie_point(s.at) {
             if lv.freq == p.freq && lv.rssi_raw >= -95 {
                 if s.sel == 0 {
-                    app.prefs.birdie_note(p.freq, lv.rssi_raw);
-                } else if let Some(slotb) = app.prefs.birdie[..app.prefs.birdie_n as usize]
+                    birdie_note_run(app, p.freq, lv.rssi_raw);
+                } else if let Some(slotb) = app.birdie_run[..app.birdie_run_n as usize]
                     .iter_mut()
                     .find(|(hz, _)| hz.abs_diff(p.freq) <= 500)
                 {
@@ -1241,7 +1787,7 @@ fn birdie_tick(mut s: SigScan, app: &mut App, live: &LiveAll) {
             // Drop candidates that did not stay steady on the second pass.
             let mut kept = [(0, 0); sigint::BIRDIE_CAP];
             let mut n = 0u8;
-            for &(freq, rssi) in &app.prefs.birdie[..app.prefs.birdie_n as usize] {
+            for &(freq, rssi) in &app.birdie_run[..app.birdie_run_n as usize] {
                 if rssi < -500 {
                     kept[n as usize] = (freq, rssi + 1000);
                     n += 1;
@@ -1249,6 +1795,7 @@ fn birdie_tick(mut s: SigScan, app: &mut App, live: &LiveAll) {
             }
             app.prefs.birdie = kept;
             app.prefs.birdie_n = n;
+            app.prefs.dirty = true;
             s.page = 14;
             s.sel = 0;
             leave(app);
@@ -1270,16 +1817,33 @@ fn draw_settings(app: &App, lcd: &mut impl Panel, s: SigScan) {
         (b"Priority".as_slice(), app.prefs.priority_every as i32, b"ranges".as_slice()),
     ];
     for (i, (name, val, unit)) in rows.iter().enumerate() {
-        let y = 52 + i as i32 * 28;
+        let y = 44 + i as i32 * 20;
         let color = if i == s.sel as usize { BLUE } else { TEXT };
-        w::field(lcd, 8, 120, y, y + 20, y + 16, name, &w::st(&BODY, color, BG, Align::Left));
+        w::field(lcd, 8, 120, y, y + 18, y + 14, name, &w::st(&BODY, color, BG, Align::Left));
         let mut line = Buf::<16>::new();
         let _ = uwrite!(line, "{} ", val);
         line.push(unit);
-        w::field(lcd, 120, 110, y, y + 20, y + 16, line.as_bytes(), &w::st(&BODY, color, BG, Align::Right));
+        w::field(lcd, 120, 110, y, y + 18, y + 14, line.as_bytes(), &w::st(&BODY, color, BG, Align::Right));
     }
-    w::field(lcd, 8, W - 16, 150, 170, 166, b"Left/Right changes", const { &w::st(&BODY, SUB, BG, Align::Left) });
-    w::field(lcd, 8, W - 16, 174, 194, 190, b"3 resets defaults", const { &w::st(&BODY, SUB, BG, Align::Left) });
+    let extra = [
+        (b"Scan WX".as_slice(), if app.prefs.scan_wx { b"On".as_slice() } else { b"Off".as_slice() }),
+        (b"Listen".as_slice(), if app.prefs.listen_hit { b"On".as_slice() } else { b"Off".as_slice() }),
+    ];
+    for (i, (name, val)) in extra.iter().enumerate() {
+        let y = 44 + (3 + i as i32) * 20;
+        let color = if s.sel as usize == 3 + i { BLUE } else { TEXT };
+        w::field(lcd, 8, 120, y, y + 18, y + 14, name, &w::st(&BODY, color, BG, Align::Left));
+        w::field(lcd, 120, 110, y, y + 18, y + 14, val, &w::st(&BODY, color, BG, Align::Right));
+    }
+    let y = 44 + 5 * 20;
+    let color = if s.sel == 5 { BLUE } else { TEXT };
+    w::field(lcd, 8, 120, y, y + 18, y + 14, b"Hang", &w::st(&BODY, color, BG, Align::Left));
+    let mut hang = Buf::<8>::new();
+    let _ = uwrite!(hang, "{} s", app.prefs.listen_hang_ms / 1000);
+    w::field(lcd, 120, 110, y, y + 18, y + 14, hang.as_bytes(), &w::st(&BODY, color, BG, Align::Right));
+    w::field(lcd, 8, W - 16, 168, 186, 182, b"Left/Right changes", const { &w::st(&BODY, SUB, BG, Align::Left) });
+    w::field(lcd, 8, W - 16, 188, 206, 202, b"3 resets defaults", const { &w::st(&BODY, SUB, BG, Align::Left) });
+    w::field(lcd, 8, W - 16, 208, 226, 222, b"7 locations  8 picker", const { &w::st(&BODY, SUB, BG, Align::Left) });
 }
 
 fn draw_ignore(app: &App, lcd: &mut impl Panel, s: SigScan) {
@@ -1328,33 +1892,84 @@ fn draw_selftest(app: &App, lcd: &mut impl Panel, s: SigScan) {
     w::field(lcd, 8, W - 16, 210, 228, 224, line.as_bytes(), const { &w::st(&BODY, SUB, BG, Align::Left) });
 }
 
-fn draw_birdie_prompt(lcd: &mut impl Panel) {
+fn birdie_note_run(app: &mut App, f: Freq10, rssi: i16) {
+    if app.birdie_run[..app.birdie_run_n as usize]
+        .iter()
+        .any(|(hz, _)| hz.abs_diff(f) <= 500)
+    {
+        return;
+    }
+    if (app.birdie_run_n as usize) < sigint::BIRDIE_CAP {
+        app.birdie_run[app.birdie_run_n as usize] = (f, rssi);
+        app.birdie_run_n += 1;
+    }
+}
+
+/// Points in one birdie sweep, and the seconds left for both sweeps from `at` on sweep `pass`.
+pub fn birdie_eta(pass: u16, at: u16) -> (u16, u16, u32) {
+    let len = sigint::birdie_len().max(1);
+    let done = pass as u32 * len as u32 + at as u32;
+    let total = len as u32 * 2;
+    let pct = (done.min(total) * 100 / total) as u16;
+    let left_ms = total.saturating_sub(done) * sigint::BIRDIE_STEP_MS;
+    (len, pct, left_ms.div_ceil(1000))
+}
+
+fn draw_birdie_prompt(app: &App, lcd: &mut impl Panel) {
     title(lcd, b"Birdie search");
-    w::field(lcd, 8, W - 16, 56, 76, 72, b"Disconnect the antenna", const { &w::st(&BODY, TEXT, BG, Align::Left) });
-    w::field(lcd, 8, W - 16, 80, 100, 96, b"or fit a dummy load.", const { &w::st(&BODY, TEXT, BG, Align::Left) });
-    w::field(lcd, 8, W - 16, 112, 132, 128, b"OK starts two sweeps.", const { &w::st(&BODY, SUB, BG, Align::Left) });
-    w::field(lcd, 8, W - 16, 140, 160, 156, b"Steady signals are listed.", const { &w::st(&BODY, SUB, BG, Align::Left) });
+    w::field(lcd, 8, W - 16, 48, 68, 64, b"1 Remove antenna /", const { &w::st(&BODY, TEXT, BG, Align::Left) });
+    w::field(lcd, 8, W - 16, 70, 90, 86, b"dummy load, OK to start", const { &w::st(&BODY, TEXT, BG, Align::Left) });
+    let (_, _, eta) = birdie_eta(0, 0);
+    let mut line = Buf::<24>::new();
+    let _ = uwrite!(line, "Both sweeps about {} s", eta);
+    w::field(lcd, 8, W - 16, 100, 120, 116, line.as_bytes(), const { &w::st(&BODY, SUB, BG, Align::Left) });
+    if app.store_ro {
+        w::field(lcd, 8, W - 16, 128, 148, 144, b"Not saved: bringup build", const { &w::st(&BODY, SUB, BG, Align::Left) });
+    }
 }
 
 fn draw_birdies(app: &App, lcd: &mut impl Panel, s: SigScan) {
-    title(lcd, if s.page == 13 { b"Searching" } else { b"Birdies" });
-    if s.page == 13 {
-        let mut line = Buf::<20>::new();
-        let _ = uwrite!(line, "pass {}  {}", s.sel + 1, s.at);
-        w::field(lcd, 8, W - 16, 56, 76, 72, line.as_bytes(), const { &w::st(&BODY, TEXT, BG, Align::Left) });
+    if s.page == 13 && s.paused {
+        title(lcd, b"Birdie search");
+        w::field(lcd, 8, W - 16, 56, 76, 72, b"Stop search?", const { &w::st(&BODY, TEXT, BG, Align::Left) });
+        w::field(lcd, 8, W - 16, 84, 104, 100, b"OK=stop BACK=keep going", const { &w::st(&BODY, SUB, BG, Align::Left) });
         return;
+    }
+    if s.page == 13 {
+        title(lcd, b"Birdie search");
+        let (len, pct, eta) = birdie_eta(s.sel, s.at);
+        let mut head = Buf::<24>::new();
+        let _ = uwrite!(head, "Sweep {} of 2  {}%", s.sel + 1, pct);
+        w::field(lcd, 8, W - 16, 44, 64, 60, head.as_bytes(), const { &w::st(&BODY, TEXT, BG, Align::Left) });
+        let freq = sigint::birdie_point(s.at.min(len.saturating_sub(1))).map(|p| p.freq).unwrap_or(0);
+        let mut now = Buf::<20>::new();
+        now.push(w::freq3(freq).as_bytes());
+        now.push(b" MHz");
+        w::field(lcd, 8, W - 16, 68, 88, 84, now.as_bytes(), const { &w::st(&BODY, TEXT, BG, Align::Left) });
+        let mut left = Buf::<16>::new();
+        let _ = uwrite!(left, "ETA {} s", eta);
+        w::field(lcd, 8, W - 16, 92, 112, 108, left.as_bytes(), const { &w::st(&BODY, SUB, BG, Align::Left) });
+        return;
+    }
+    title(lcd, b"Birdies");
+    let mut done = Buf::<24>::new();
+    let _ = uwrite!(done, "Done: {} birdies found", app.prefs.birdie_n);
+    w::field(lcd, 8, W - 16, 40, 58, 54, done.as_bytes(), const { &w::st(&BODY, TEXT, BG, Align::Left) });
+    if app.store_ro {
+        w::field(lcd, 8, W - 16, 60, 78, 74, b"Not saved: bringup build", const { &w::st(&BODY, SUB, BG, Align::Left) });
     }
     if app.prefs.birdie_n == 0 {
-        w::field(lcd, 8, W - 16, 60, 80, 76, b"No steady signals", const { &w::st(&BODY, SUB, BG, Align::Left) });
+        w::field(lcd, 8, W - 16, 88, 120, 104, "No birdies found — nothing to add".as_bytes(), const { &w::st(&BODY, SUB, BG, Align::Left) });
         return;
     }
-    for row in 0..7u16 {
+    let top = if app.store_ro { 84 } else { 64 };
+    for row in 0..6u16 {
         let i = row as usize;
         if i >= app.prefs.birdie_n as usize {
             break;
         }
         let (f, rssi) = app.prefs.birdie[i];
-        let y = 48 + row as i32 * 24;
+        let y = top + row as i32 * 22;
         let mut line = Buf::<24>::new();
         line.push(w::freq3(f).as_bytes());
         let _ = uwrite!(line, " {}", rssi);
@@ -1616,29 +2231,58 @@ fn close_tick(mut s: SigScan, app: &mut App, live: &LiveAll) {
         if lv.rssi_raw > s.rssi {
             s.rssi = lv.rssi_raw;
         }
+        if lv.heard_tone != 0 {
+            let known = ferrite_core::closecall::book()
+                .hits
+                .iter()
+                .take(ferrite_core::closecall::book().n as usize)
+                .any(|h| h.freq.abs_diff(s.hold) <= 500 && h.tone == lv.heard_tone);
+            if !known {
+                close_note(app, s.hold, s.rssi, lv.heard_tone);
+            }
+        }
+        if app.now.wrapping_sub(app.sigint_awake) >= 1000 {
+            app.sigint_awake = app.now;
+            app.out.push(RadioCmd::Activity);
+        }
+        if app.now.wrapping_sub(s.since) >= app.prefs.cc_hold_ms as u32 {
+            close_resume(app, &mut s);
+            app.screen = Screen::ScanSig(s);
+            return;
+        }
         app.screen = Screen::ScanSig(s);
         return;
     }
     // 6 m is below the counter's 64 MHz floor, so that band uses the scan engine's fast pass.
     let six = app.prefs.cc_bands & 1 != 0;
     if let ferrite_core::msg::ModeLive::Probe { freq, rssi, tone } = live.mode {
-        if freq != 0 && rssi >= app.prefs.cc_dbm && !app.prefs.ignored(freq) && crate::screens::probe::countable(freq) {
+        if freq == 0 {
+            app.close_skip = 0;
+        }
+        if freq != 0
+            && freq.abs_diff(app.close_skip) > 500
+            && rssi >= app.prefs.cc_dbm
+            && !app.prefs.ignored(freq)
+            && crate::screens::probe::countable(freq)
+        {
             s.page = 23;
             s.hold = freq;
             s.rssi = rssi;
             s.since = app.now;
             close_alert(app, freq, rssi, tone);
+            close_listen(app, slot, freq);
             app.screen = Screen::ScanSig(s);
             return;
         }
     }
     if six && s.close_look {
-        if lv.held && lv.freq != 0 && lv.rssi_raw >= app.prefs.cc_dbm {
+        if lv.held && lv.freq != 0 && lv.freq.abs_diff(app.close_skip) > 500 && lv.rssi_raw >= app.prefs.cc_dbm && !app.prefs.ignored(lv.freq) {
             app.out.push(RadioCmd::Scan { slot, on: false });
             s.page = 23;
             s.hold = lv.freq;
             s.rssi = lv.rssi_raw;
             close_alert(app, lv.freq, lv.rssi_raw, 0);
+            close_listen(app, slot, lv.freq);
             app.screen = Screen::ScanSig(s);
             return;
         }
@@ -1707,12 +2351,18 @@ fn draw_close_alert(app: &App, lcd: &mut impl Panel, s: SigScan, rssi: i16, tone
     if app.prefs.cc_dnd {
         line(lcd, 200, b"Do not disturb");
     }
+    if app.store_ro {
+        line(lcd, 220, b"Not saved: bringup build");
+    }
+    let mut hold = Buf::<16>::new();
+    let _ = uwrite!(hold, "Hold {} s", app.prefs.cc_hold_ms / 1000);
+    line(lcd, 240, hold.as_bytes());
 }
 
 fn draw_close_set(app: &App, lcd: &mut impl Panel, s: SigScan) {
     title(lcd, b"Close Call set");
     let bands = app.prefs.cc_bands;
-    let rows: [Buf<28>; 7] = [
+    let rows: [Buf<28>; 8] = [
         {
             let mut b = Buf::new();
             let _ = uwrite!(b, "Threshold {} dBm", app.prefs.cc_dbm);
@@ -1748,9 +2398,14 @@ fn draw_close_set(app: &App, lcd: &mut impl Panel, s: SigScan) {
             b.set(if app.prefs.cc_dnd { b"Quiet on" } else { b"Quiet off" });
             b
         },
+        {
+            let mut b = Buf::new();
+            let _ = uwrite!(b, "Hold {} s", app.prefs.cc_hold_ms / 1000);
+            b
+        },
     ];
     for (i, row) in rows.iter().enumerate() {
-        let y = 50 + i as i32 * 24;
+        let y = 46 + i as i32 * 22;
         let color = if i as u16 == s.sel { BLUE } else { TEXT };
         w::field(lcd, 8, W - 16, y, y + 20, y + 16, row.as_bytes(), &w::st(&BODY, color, BG, Align::Left));
     }
@@ -1770,7 +2425,16 @@ fn adjust_close(app: &mut App, sel: u16, up: bool) {
             }
         }
         5 => app.prefs.cc_prio = !app.prefs.cc_prio,
-        _ => app.prefs.cc_dnd = !app.prefs.cc_dnd,
+        6 => app.prefs.cc_dnd = !app.prefs.cc_dnd,
+        _ => {
+            let step = 1000u16;
+            let v = app.prefs.cc_hold_ms;
+            app.prefs.cc_hold_ms = if up {
+                (v + step).min(ferrite_core::closecall::HOLD_MAX)
+            } else {
+                v.saturating_sub(step).max(ferrite_core::closecall::HOLD_MIN)
+            };
+        }
     }
     let _ = up;
     app.prefs.dirty = true;

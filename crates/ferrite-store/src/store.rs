@@ -27,7 +27,7 @@ use crate::settings::{self, FlashSource, MAX_PAYLOAD, SAVE_LEN};
 use crate::{block, scratch, Crc32, Nor, NorError, Result, SECTOR};
 use ferrite_app::aprs::AprsCfg;
 use core::cell::{Cell, RefCell};
-use ferrite_app::chan::{ChanWrite, Channel, ChannelStore, Name, ZoneId, MAX_CHANNELS, NO_ZONE};
+use ferrite_app::chan::{free_nums, ChanWrite, Channel, ChannelStore, Name, ZoneId, MAX_CHANNELS, NO_ZONE};
 use ferrite_app::data::*;
 use ferrite_app::persist::{Persist, Sink, Source};
 use ferrite_app::settings::Settings;
@@ -39,6 +39,41 @@ use ferrite_core::sigint::{
     PREFS_SPI_OLD, REC, REC_V2, RING_SECTORS, RING_SPI,
 };
 use ferrite_core::txplan::Region;
+
+/// Flash reader for location labels. The store that last mounted owns it.
+#[cfg(target_os = "none")]
+type SpotRead = unsafe fn(*const (), u32, &mut [u8]) -> bool;
+#[cfg(target_os = "none")]
+static mut SPOT_CTX: *const () = core::ptr::null();
+#[cfg(target_os = "none")]
+static mut SPOT_READ: Option<SpotRead> = None;
+
+#[cfg(target_os = "none")]
+unsafe fn spot_read_ctx<N: Nor, D: Data>(ctx: *const (), addr: u32, buf: &mut [u8]) -> bool {
+    let store = unsafe { &*(ctx as *const FlashStore<N, D>) };
+    store.f.read(addr, buf).is_ok()
+}
+
+#[cfg(target_os = "none")]
+fn spot_flash_read(addr: u32, buf: &mut [u8]) -> bool {
+    unsafe {
+        match SPOT_READ {
+            Some(read) => read(SPOT_CTX, addr, buf),
+            None => false,
+        }
+    }
+}
+
+
+fn crc16_feed(mut c: u16, bytes: &[u8]) -> u16 {
+    for &b in bytes {
+        c ^= (b as u16) << 8;
+        for _ in 0..8 {
+            c = if c & 0x8000 != 0 { (c << 1) ^ 0x1021 } else { c << 1 };
+        }
+    }
+    c
+}
 
 /// CRC of the packed activity log, a page at a time.
 fn sigint_crc(log: &ferrite_core::sigint::Log) -> u32 {
@@ -161,6 +196,10 @@ pub enum Job {
     SigintSave,
     /// Lookout's scanner prefs, ignore list and self-test result. Packed from the live prefs when the job runs.
     PrefsSave,
+    /// Lookout user locations. Packed from the RAM book when the job runs.
+    SpotsSave,
+    /// Lookout Close Call memory list. Packed from the RAM book when the job runs.
+    CloseSave,
 }
 
 /// The APRS record: the settings (4), the quick messages (each a length, 0xFF for the factory text, and 67
@@ -212,6 +251,10 @@ pub struct FlashStore<N: Nor, D: Data> {
     /// the channels in all and in no zone, each zone's (and which zone sectors wait for theirs, a bit each, since
     /// when), and where the last page through flash ended (all channels, and a zone).
     pub(crate) lists: RefCell<[Members; 3]>,
+    /// One zone a channel scan added with a digit. The slot's own zone already has a member list; an added
+    /// zone is built here in one pass, so walking it does not read flash once per channel.
+    pub(crate) scan_zone: RefCell<Members>,
+    pub(crate) scan_zone_ver: Cell<u32>,
     pub(crate) slot_zones: Cell<[ZoneId; 3]>,
     pub(crate) count: Cell<u16>,
     pub(crate) loose: Cell<u16>,
@@ -220,7 +263,7 @@ pub struct FlashStore<N: Nor, D: Data> {
     pub(crate) counts_at: Cell<Option<u32>>,
     counts_queued: Cell<bool>,
     pub(crate) at_all: Cell<At>,
-    pub(crate) at_zone: Cell<At>,
+    pub(crate) at_zone: [Cell<At>; crate::members::CURSORS],
     /// Moves on with every channel record written ([`ChannelStore::chan_version`]: Local and a running channel
     /// scan look again), not with the logs' records.
     pub(crate) cver: Cell<u32>,
@@ -301,6 +344,10 @@ pub struct FlashStore<N: Nor, D: Data> {
     /// Live scanner prefs for [`Job::PrefsSave`]. Null when no save is queued.
     prefs: Cell<*mut ferrite_core::sigint::Prefs>,
     prefs_queued: Cell<bool>,
+    /// A locations save is queued.
+    spots_queued: Cell<bool>,
+    /// A Close Call list save is queued.
+    close_queued: Cell<bool>,
     /// Next byte in the Lookout event ring, and the sequence last written.
     ring_at: Cell<u32>,
     ring_seq: Cell<u16>,
@@ -333,6 +380,8 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 extra => extra,
                 zones: Cell::new(0),
                 lists: RefCell::new([Members::empty(FREE), Members::empty(FREE), Members::empty(FREE)]),
+                scan_zone: RefCell::new(Members::empty(FREE)),
+                scan_zone_ver: Cell::new(0),
                 slot_zones: Cell::new([FREE; 3]),
                 count: Cell::new(0),
                 loose: Cell::new(0),
@@ -341,7 +390,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 counts_at: Cell::new(None),
                 counts_queued: Cell::new(false),
                 at_all: Cell::new(At::NONE),
-                at_zone: Cell::new(At::NONE),
+                at_zone: [const { Cell::new(At::NONE) }; crate::members::CURSORS],
                 cver: Cell::new(0),
                 recent: ferrite_app::chan::RecentList::new(),
                 ver: Cell::new(0),
@@ -389,6 +438,8 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 sigint_at: Cell::new(0),
                 prefs: Cell::new(core::ptr::null_mut()),
                 prefs_queued: Cell::new(false),
+                spots_queued: Cell::new(false),
+                close_queued: Cell::new(false),
                 ring_at: Cell::new(RING_SPI),
                 ring_seq: Cell::new(0),
             });
@@ -972,6 +1023,16 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         j
     }
 
+    /// The queued jobs of a kind.
+    fn waiting(&self, kind: fn(&Job) -> bool) -> u16 {
+        self.jobs.borrow().iter().flatten().filter(|j| kind(j)).count() as u16
+    }
+
+    /// GPS-10: room for one more waypoint, after the ones queued (they were all accepted, and the last ones lost).
+    fn wp_room(&self) -> bool {
+        self.wps.len() + self.waiting(|j| matches!(j, Job::Waypoint(_))) < logs::WP_MAX
+    }
+
     /// CHAN-38: the queue has no room: a write refused now is tried again on the next pass, never dropped.
     pub fn queue_full(&self) -> bool {
         self.queued.get() as usize == QUEUE
@@ -1059,6 +1120,8 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             Job::Ssb(w) => self.ssb_job(w).is_ok(),
             Job::SigintSave => self.sigint_write(),
             Job::PrefsSave => self.prefs_write(),
+            Job::SpotsSave => self.spots_write(),
+            Job::CloseSave => self.close_write(),
             Job::PicErase(slot) => {
                 let mut ok = slot < ferrite_core::sstv::SLOTS;
                 let a = ferrite_core::sstv::slot_addr(slot);
@@ -1200,6 +1263,8 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         self.mark_saved(app);
         self.sigint_load(app);
         self.prefs_load(app);
+        self.spots_load();
+        self.close_load();
         found
     }
 
@@ -1277,7 +1342,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             let rec_len = if head[..4] == MAGIC_V2 { REC_V2 } else { REC };
             let n = u16::from_le_bytes([head[4], head[5]]) as usize;
             let bytes = n.saturating_mul(rec_len);
-            if n <= ferrite_core::sigint::LOG_CAP && bytes <= LOG_SECTORS as usize * 4096 {
+            if n <= ferrite_core::sigint::LOG_CAP_SAVED && bytes <= LOG_SECTORS as usize * 4096 {
                 let mut packed = [0u8; HDR];
                 packed.copy_from_slice(&head);
                 app.sigint.unpack(&packed);
@@ -1287,7 +1352,8 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 }
                 let mut rec = [0u8; REC];
                 let mut ok = true;
-                for i in 0..n {
+                let keep = n.min(ferrite_core::sigint::LOG_CAP);
+                for i in 0..keep {
                     if self.f.read(LOG_SPI_OLD + (i * rec_len) as u32, &mut rec[..rec_len]).is_err() {
                         ok = false;
                         break;
@@ -1295,7 +1361,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                     app.sigint.load_record(i, &rec[..rec_len]);
                 }
                 if ok {
-                    app.sigint.finish_load(n as u16);
+                    app.sigint.finish_load(keep as u16);
                 }
             }
         }
@@ -1353,6 +1419,281 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 app.prefs.probe_rw = 2;
             }
         }
+        if ferrite_core::spots::book().dirty && !self.spots_queued.get() && self.submit(Job::SpotsSave) {
+            self.spots_queued.set(!self.at_once());
+        }
+        if ferrite_core::closecall::book().dirty && !self.close_queued.get() && self.submit(Job::CloseSave) {
+            self.close_queued.set(!self.at_once());
+        }
+    }
+
+    /// Generation of a Close Call copy, if the magic, length and CRC match. Read in 64-byte chunks so
+    /// the 4 KB sector never sits on the UI task's stack: restore runs there at boot.
+    #[inline(never)]
+    fn close_copy_ok(&self, addr: u32) -> Option<u16> {
+        let mut head = [0u8; 8];
+        if self.f.read(addr, &mut head).is_err() || head[..4] != ferrite_core::closecall::MAGIC {
+            return None;
+        }
+        if head[6] as usize > ferrite_core::closecall::CAP {
+            return None;
+        }
+        let mut crc = 0xFFFFu16;
+        let mut off = 0usize;
+        let mut chunk = [0u8; 64];
+        let body = ferrite_core::closecall::LEN - 2;
+        while off < body {
+            let n = (body - off).min(chunk.len());
+            if self.f.read(addr + off as u32, &mut chunk[..n]).is_err() {
+                return None;
+            }
+            crc = crc16_feed(crc, &chunk[..n]);
+            off += n;
+        }
+        let mut tail = [0u8; 2];
+        if self.f.read(addr + body as u32, &mut tail).is_err() || u16::from_le_bytes(tail) != crc {
+            return None;
+        }
+        Some(u16::from_le_bytes([head[4], head[5]]))
+    }
+
+    /// Read one checked Close Call copy into the RAM list.
+    #[inline(never)]
+    fn close_read(&self, addr: u32) -> bool {
+        let mut head = [0u8; 8];
+        if self.f.read(addr, &mut head).is_err() {
+            return false;
+        }
+        let book = ferrite_core::closecall::book_mut();
+        *book = ferrite_core::closecall::Book::new();
+        book.gen = u16::from_le_bytes([head[4], head[5]]);
+        book.n = head[6];
+        let mut rec = [0u8; ferrite_core::closecall::REC];
+        for i in 0..book.n as usize {
+            let at = addr + 16 + (i * ferrite_core::closecall::REC) as u32;
+            if self.f.read(at, &mut rec).is_err() {
+                *book = ferrite_core::closecall::Book::new();
+                return false;
+            }
+            book.hits[i] = ferrite_core::closecall::Hit {
+                freq: u32::from_le_bytes(rec[0..4].try_into().unwrap()),
+                tone: u16::from_le_bytes(rec[4..6].try_into().unwrap()),
+                rssi: i16::from_le_bytes(rec[6..8].try_into().unwrap()),
+                time_s: u32::from_le_bytes(rec[8..12].try_into().unwrap()),
+                mode: rec[12],
+                label_n: rec[13].min(16),
+                label: {
+                    let mut label = [0u8; 16];
+                    label.copy_from_slice(&rec[14..30]);
+                    label
+                },
+            };
+        }
+        book.dirty = false;
+        true
+    }
+
+    #[inline(never)]
+    fn close_load(&self) {
+        if !self.ok() {
+            return;
+        }
+        let mut best: Option<(u16, u32)> = None;
+        for addr in [ferrite_core::closecall::COPY_B, ferrite_core::closecall::COPY_A] {
+            if let Some(gen) = self.close_copy_ok(addr) {
+                if best.is_none_or(|(g, _)| gen >= g) {
+                    best = Some((gen, addr));
+                }
+            }
+        }
+        if let Some((_, addr)) = best {
+            self.close_read(addr);
+        }
+    }
+
+    /// One packed Close Call byte. The sector is written a page at a time so the store wait
+    /// does not hold two 4 KB buffers on the stack.
+    fn close_byte(book: &ferrite_core::closecall::Book, i: usize, crc: u16) -> u8 {
+        use ferrite_core::closecall::{CAP, LEN, MAGIC, REC};
+        if i < 4 {
+            return MAGIC[i];
+        }
+        if i < 6 {
+            return book.gen.to_le_bytes()[i - 4];
+        }
+        if i == 6 {
+            return book.n.min(CAP as u8);
+        }
+        if i >= LEN - 2 {
+            return crc.to_le_bytes()[i - (LEN - 2)];
+        }
+        let n = book.n.min(CAP as u8) as usize;
+        if i < 16 || i >= 16 + n * REC {
+            return 0;
+        }
+        let hit = &book.hits[(i - 16) / REC];
+        match (i - 16) % REC {
+            0..=3 => hit.freq.to_le_bytes()[(i - 16) % REC],
+            4 | 5 => hit.tone.to_le_bytes()[(i - 16) % REC - 4],
+            6 | 7 => hit.rssi.to_le_bytes()[(i - 16) % REC - 6],
+            8..=11 => hit.time_s.to_le_bytes()[(i - 16) % REC - 8],
+            12 => hit.mode,
+            13 => hit.label_n.min(16),
+            14..=29 => hit.label[(i - 16) % REC - 14],
+            _ => 0,
+        }
+    }
+
+    #[inline(never)]
+    fn close_write(&self) -> bool {
+        self.close_queued.set(false);
+        let book = ferrite_core::closecall::book_mut();
+        book.gen = book.gen.wrapping_add(1);
+        let dest = if book.gen % 2 == 0 { ferrite_core::closecall::COPY_A } else { ferrite_core::closecall::COPY_B };
+        let mut crc = 0xFFFFu16;
+        let mut off = 0usize;
+        let mut page = [0u8; 256];
+        while off < ferrite_core::closecall::LEN - 2 {
+            let n = (ferrite_core::closecall::LEN - 2 - off).min(page.len());
+            for (k, slot) in page[..n].iter_mut().enumerate() {
+                *slot = Self::close_byte(book, off + k, 0);
+            }
+            crc = crc16_feed(crc, &page[..n]);
+            off += n;
+        }
+        let mut wrote = self.f.erase(dest).is_ok();
+        off = 0;
+        while wrote && off < ferrite_core::closecall::LEN {
+            let n = (ferrite_core::closecall::LEN - off).min(page.len());
+            for (k, slot) in page[..n].iter_mut().enumerate() {
+                *slot = Self::close_byte(book, off + k, crc);
+            }
+            wrote = self.f.program(dest + off as u32, &page[..n]).is_ok();
+            off += n;
+        }
+        let read = wrote && self.close_copy_ok(dest) == Some(book.gen);
+        book.dirty = !read;
+        read
+    }
+
+    fn bind_spots(&self) {
+        #[cfg(target_os = "none")]
+        unsafe {
+            SPOT_CTX = self as *const Self as *const ();
+            SPOT_READ = Some(spot_read_ctx::<N, D>);
+        }
+    }
+
+    fn spots_copy_ok(&self, addr: u32) -> Option<u16> {
+        let mut head = [0u8; 8];
+        if self.f.read(addr, &mut head).is_err() || head[..4] != ferrite_core::spots::MAGIC {
+            return None;
+        }
+        let mut crc = 0xFFFFu16;
+        let mut off = 0usize;
+        let mut chunk = [0u8; 64];
+        let body = ferrite_core::spots::LEN - 2;
+        while off < body {
+            let n = (body - off).min(64);
+            if self.f.read(addr + off as u32, &mut chunk[..n]).is_err() {
+                return None;
+            }
+            crc = crc16_feed(crc, &chunk[..n]);
+            off += n;
+        }
+        let mut tail = [0u8; 2];
+        if self.f.read(addr + body as u32, &mut tail).is_err() {
+            return None;
+        }
+        (u16::from_le_bytes(tail) == crc).then_some(u16::from_le_bytes([head[4], head[5]]))
+    }
+
+    fn spots_load(&self) {
+        if !self.ok() {
+            return;
+        }
+        self.bind_spots();
+        let mut best: Option<(u16, u32)> = None;
+        for addr in [ferrite_core::spots::COPY_B, ferrite_core::spots::COPY_A] {
+            if let Some(gen) = self.spots_copy_ok(addr) {
+                if best.is_none_or(|(g, _)| gen >= g) {
+                    best = Some((gen, addr));
+                }
+            }
+        }
+        let Some((_, addr)) = best else {
+            return;
+        };
+        let mut head = [0u8; ferrite_core::spots::HEAD_LEN];
+        if self.f.read(addr, &mut head).is_err() {
+            return;
+        }
+        {
+            let b = ferrite_core::spots::book_mut();
+            *b = ferrite_core::spots::Book::EMPTY;
+            b.gen = u16::from_le_bytes([head[4], head[5]]);
+            b.mode = head[6].min(ferrite_core::spots::MODE_ALL);
+            b.dirty = false;
+        }
+        for slot in 0..ferrite_core::spots::CAP {
+            let at = addr + ferrite_core::spots::HEAD_LEN as u32 + (slot * ferrite_core::spots::LOC_LEN) as u32;
+            let mut raw = [0u8; 32];
+            if self.f.read(at, &mut raw).is_err() {
+                return;
+            }
+            ferrite_core::spots::load_spot_header(slot, &raw);
+            #[cfg(not(target_os = "none"))]
+            {
+                let n = ferrite_core::spots::book().spots[slot].label_n as usize;
+                for i in 0..n.min(ferrite_core::spots::LABEL_CAP) {
+                    let mut lab = [0u8; ferrite_core::spots::LAB_LEN];
+                    if self.f.read(at + 32 + (i * ferrite_core::spots::LAB_LEN) as u32, &mut lab).is_err() {
+                        return;
+                    }
+                    let mut one = ferrite_core::spots::Label::EMPTY;
+                    one.freq = u32::from_le_bytes(lab[0..4].try_into().unwrap());
+                    one.n = lab[4].min(16);
+                    one.text.copy_from_slice(&lab[5..21]);
+                    ferrite_core::spots::label_load(slot, i, one);
+                }
+            }
+        }
+        #[cfg(target_os = "none")]
+        ferrite_core::spots::set_flash(addr, spot_flash_read);
+    }
+
+    fn spots_write(&self) -> bool {
+        self.spots_queued.set(false);
+        self.bind_spots();
+        let book = ferrite_core::spots::book_mut();
+        book.gen = book.gen.wrapping_add(1);
+        let dest = if book.gen % 2 == 0 { ferrite_core::spots::COPY_A } else { ferrite_core::spots::COPY_B };
+        let mut ok = true;
+        for s in 0..ferrite_core::spots::SECTORS {
+            ok &= self.f.erase(dest + s * 4096).is_ok();
+        }
+        let mut crc = 0xFFFFu16;
+        let mut off = 0usize;
+        let body = ferrite_core::spots::LEN - 2;
+        while ok && off < body {
+            let n = (body - off).min(256);
+            let mut page = [0u8; 256];
+            ferrite_core::spots::packed_slice(book, off, &mut page[..n]);
+            crc = crc16_feed(crc, &page[..n]);
+            ok &= self.f.program(dest + off as u32, &page[..n]).is_ok();
+            off += n;
+        }
+        let tail = crc.to_le_bytes();
+        ok &= self.f.program(dest + body as u32, &tail).is_ok();
+        let back_ok = ok && self.spots_copy_ok(dest).is_some();
+        book.dirty = !back_ok;
+        #[cfg(target_os = "none")]
+        ferrite_core::spots::note_save(back_ok);
+        if back_ok {
+            #[cfg(target_os = "none")]
+            ferrite_core::spots::set_flash(dest, spot_flash_read);
+        }
+        back_ok
     }
 
     fn prefs_write(&self) -> bool {
@@ -1469,7 +1810,13 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
     /// Call often (every UI loop): saves the settings and slots once they have stayed unchanged for
     /// [`SAVE_DELAY_MS`] since their last change. Returns true when it wrote (or queued the write).
     pub fn autosave(&self, now: u32, app: &App) -> bool {
-        self.now_ms.set(now);
+        let was = self.now_ms.replace(now);
+        if now < was && now.wrapping_sub(was) < 1 << 31 {
+            // the millisecond clock came round (49.7 days): the store's own goes on from where it was
+            for c in [&self.time0, &self.boot0] {
+                c.set(c.get().wrapping_add(u32::MAX / 1000));
+            }
+        }
         // CHAN-36: zone counts written once channel writes have been quiet for the save delay
         if self.counts_at.get().is_some_and(|t| now.wrapping_sub(t) >= SAVE_DELAY_MS) && !self.has_jobs() && !self.running.get() {
             self.queue_counts();
@@ -1990,10 +2337,11 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         self.loose.set(0);
         self.counts.clear();
         self.at_all.set(At::NONE);
-        self.at_zone.set(At::NONE);
+        self.at_zone.iter().for_each(|c| c.set(At::NONE));
         for l in self.lists.borrow_mut().iter_mut() {
             *l = Members::empty(l.zone);
         }
+        *self.scan_zone.borrow_mut() = Members::empty(FREE);
         self.bump();
         self.cver.set(self.cver.get().wrapping_add(1));
     }
@@ -2119,12 +2467,27 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
     /// CHAN-12: the zone's channels go to no zone (they stay in All); the last zone's record goes, an earlier
     /// one stays as an empty zone (zone numbers don't move).
     fn delete_zone(&self, z: ZoneId) -> Result {
-        for num in 0..MAX_CHANNELS {
-            let Some(b) = self.member(z, num) else { continue };
-            if let Some(mut c) = ch_decode(num, &b) {
-                c.zone = NO_ZONE;
-                self.write_ch(num, &ch_encode(&c, &b))?;
+        // a sector's channels in one rewrite: a full zone was 256 of them, 512 erases and about half a minute
+        for k in 0..CH_SECTORS as u16 {
+            let (first, sector) = (k * CH_PER_SECTOR as u16, CHANNELS.start + k as u32 * SECTOR);
+            let nums = first..(first + CH_PER_SECTOR as u16).min(MAX_CHANNELS);
+            let theirs = nums.clone().filter(|&n| self.member(z, n).is_some()).fold(0u64, |m, n| m | 1 << (n - first));
+            if theirs == 0 {
+                continue;
             }
+            // (records are 64 bytes, so none crosses a rewrite's 256-byte piece)
+            scratch::rewrite(&self.f, sector, &|off, piece| {
+                for (r, rec) in piece.as_chunks_mut::<CH_LEN>().0.iter_mut().enumerate() {
+                    let i = off / CH_LEN as u32 + r as u32;
+                    if theirs & 1 << i != 0 {
+                        if let Some(mut c) = ch_decode(first + i as u16, rec) {
+                            c.zone = NO_ZONE;
+                            *rec = ch_encode(&c, rec);
+                        }
+                    }
+                }
+            })?;
+            nums.filter(|n| theirs & 1 << (n - first) != 0).for_each(|n| self.note(n, z, NO_ZONE));
         }
         if z + 1 == self.zones.get() {
             self.clear(zone_addr(z), ZONE_LEN as u32)?;
@@ -2137,7 +2500,9 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
 
     /// A zone record written with its channel count as it is now (CHAN-36).
     fn write_zone(&self, z: ZoneId, name: &[u8], cfg: &ZoneCfg) -> Result {
-        self.put_rec(zone_addr(z), &zone_encode(name, cfg, self.counts.get(z)))
+        self.put_rec(zone_addr(z), &zone_encode(name, cfg, self.counts.get(z)))?;
+        self.cver.set(self.cver.get().wrapping_add(1)); // its priority channels and resume rule: a scan running takes them
+        Ok(())
     }
 
     fn new_zone(&self, name: &[u8], cfg: &ZoneCfg) -> Result {
@@ -2436,7 +2801,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
 
     /// A waypoint (the simulator's sample; the link's `WAYPOINT` later, GPS-13).
     pub fn add_waypoint(&self, w: &Waypoint) -> bool {
-        self.ok() && self.wps.len() < logs::WP_MAX && self.submit(Job::Waypoint(*w))
+        self.ok() && self.wp_room() && self.submit(Job::Waypoint(*w))
     }
 
     /// Our message to `peer` with `text` moved on (the APRS task: tried again, acked, failed).
@@ -2651,7 +3016,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             }
             // GPS-10: at a fix, never at the fixed position standing in for one (GPS-3).
             Op::MarkHere => match self.extra.fix().filter(|f| f.age_s != ferrite_app::gpsdata::FIXED_AGE) {
-                Some(f) if self.wps.len() < logs::WP_MAX => {
+                Some(f) if self.wp_room() => {
                     let mut name = Buf::<16>::from(b"Marked ");
                     let n = self.wps.len() + 1;
                     for d in [n / 1000, n / 100 % 10, n / 10 % 10, n % 10].into_iter().skip_while(|&d| d == 0) {
@@ -2662,12 +3027,12 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 _ => false,
             },
             Op::SaveStation(i) => match self.extra.station(i) {
-                Some(Station { call, pos: Some(pos), .. }) if self.wps.len() < logs::WP_MAX => {
+                Some(Station { call, pos: Some(pos), .. }) if self.wp_room() => {
                     self.submit(Job::Waypoint(Waypoint { name: Buf::from(call.as_bytes()), pos, src: WpSrc::Aprs }))
                 }
                 _ => false,
             },
-            Op::AddWaypoint(pos, name) => self.wps.len() < logs::WP_MAX && self.submit(Job::Waypoint(Waypoint { name, pos, src: WpSrc::Grid })),
+            Op::AddWaypoint(pos, name) => self.wp_room() && self.submit(Job::Waypoint(Waypoint { name, pos, src: WpSrc::Grid })),
             Op::DeleteWaypoint(i) => match self.wps.get(&self.f, i) {
                 Some(w) => self.submit(Job::DeleteWaypoint(w)),
                 None => false,
@@ -2676,10 +3041,10 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             Op::PutWaypoint(i, w) => match self.wps.get(&self.f, i) {
                 Some(old) if old == w => true,
                 Some(old) => self.submit(Job::SetWaypoint(old, w)),
-                None => self.wps.len() < logs::WP_MAX && self.submit(Job::Waypoint(w)),
+                None => self.wp_room() && self.submit(Job::Waypoint(w)),
             },
             // APRS-37: a new callsign needs room; a saved one is renamed.
-            Op::SaveContact(c) => (!self.contacts.0.full() || self.contacts.find(&self.f, c.call.as_bytes()).is_ok()) && self.submit(Job::Contact(c)),
+            Op::SaveContact(c) => (self.contacts.0.len() + self.waiting(|j| matches!(j, Job::Contact(_))) < logs::CONTACT_MAX || self.contacts.find(&self.f, c.call.as_bytes()).is_ok()) && self.submit(Job::Contact(c)),
             Op::DeleteContact(c) => self.contacts.find(&self.f, c.as_bytes()).is_ok() && self.submit(Job::DeleteContact(c)),
             _ => return None,
         })
@@ -2916,6 +3281,21 @@ impl<N: Nor, D: Data> ChannelStore for FlashStore<N, D> {
         if zone == ALL || zone == FREE {
             return None;
         }
+        // A zone the scan added is not a slot zone, so it has no standing member list. Build one list
+        // for the zone being walked: one pass, then each stop is a single record read.
+        if zone < MAX_ZONES && self.list_of(zone).is_none() {
+            let stale = self.scan_zone_ver.get() != self.cver.get() || !self.scan_zone.borrow().holds(zone);
+            if stale {
+                self.build_scan_zone(zone);
+            }
+            if !self.scan_zone.borrow().holds(zone) {
+                let (num, b) = self.nth(zone, i)?;
+                return ch_decode(num, &b);
+            }
+            let num = self.scan_zone.borrow().num(i)?;
+            let b = self.read_ch(num);
+            return ch_decode(num, &b);
+        }
         let (num, b) = self.nth(zone, i)?;
         ch_decode(num, &b)
     }
@@ -2929,12 +3309,22 @@ impl<N: Nor, D: Data> ChannelStore for FlashStore<N, D> {
         Some((c, self.rank(zkey(c.zone), num)))
     }
 
-    fn free_num(&self, from: u16) -> Option<u16> {
-        (0..MAX_CHANNELS).map(|k| (from + k) % MAX_CHANNELS).find(|&n| self.key_of(n) == FREE)
+    fn free_num(&self, from: u16, d: i32) -> Option<u16> {
+        if self.count.get() >= MAX_CHANNELS {
+            return None; // none to look for: 8000 reads on a full radio
+        }
+        // an erased record first (one short read each), then a damaged one
+        free_nums(from, d).find(|&n| self.peek_empty(n)).or_else(|| free_nums(from, d).find(|&n| self.key_of(n) == FREE))
     }
 
     fn zone_of(&self, n: u16) -> Option<ZoneId> {
         Some(self.key_of(n)).filter(|&z| z != FREE)
+    }
+
+    fn held8(&self, from: u16) -> u8 {
+        let mut bits = 0;
+        self.each_ch(from.min(MAX_CHANNELS), from.saturating_add(8).min(MAX_CHANNELS), &mut |n, b| bits |= (ch_valid(b) as u8) << (n - from));
+        bits
     }
 
     fn get(&self, num: u16) -> Option<Channel> {

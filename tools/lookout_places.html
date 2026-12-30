@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lookout locations</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 15px/1.4 sans-serif; background: #10140f; color: #e6efe4; }
+  header { padding: 12px 16px; background: #1a2418; }
+  main { display: grid; grid-template-columns: 280px 1fr; gap: 12px; padding: 12px; }
+  button, input, select { font: inherit; background: #243022; color: #e6efe4; border: 1px solid #3d5340; padding: 4px 8px; }
+  button { cursor: pointer; }
+  canvas { width: 100%; background: #0b120c; border: 1px solid #3d5340; }
+  .card { background: #182016; padding: 10px; }
+  label { display: block; margin: 6px 0; }
+  #status { color: #c6d7a8; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 3px 4px; border-bottom: 1px solid #2a3a28; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Lookout locations</strong>
+  <span id="status">Not connected. Cable or Bluetooth writes location data only.</span>
+</header>
+<main>
+  <section class="card">
+    <button id="cable">Connect cable</button>
+    <button id="bt">Connect Bluetooth</button>
+    <button id="sim">Connect simulator</button>
+    <label>PIN <input id="pin" maxlength="8" inputmode="numeric"></label>
+    <label>Name <input id="name" maxlength="16"></label>
+    <label>City or note <input id="city" maxlength="16"></label>
+    <label>Latitude <input id="lat"></label>
+    <label>Longitude <input id="lon"></label>
+    <label>Radius m <input id="radius" value="25000"></label>
+    <p>Click the map to set the center, or type a city and press Set city. The map is centered on the selected location.</p>
+    <button id="citygo">Set city</button>
+    <button id="add">Add location</button>
+    <button id="del">Delete location</button>
+    <button id="save">Write to radio</button>
+    <button id="read">Read from radio</button>
+    <button id="export">Export JSON</button>
+    <label>Import JSON or CSV <input id="file" type="file"></label>
+  </section>
+  <section>
+    <canvas id="map" width="640" height="360"></canvas>
+    <div class="card">
+      <h2>Locations</h2>
+      <div id="list"></div>
+      <h2>Labels</h2>
+      <label>Frequency MHz <input id="freq" placeholder="146.520"></label>
+      <label>Label <input id="label" maxlength="16"></label>
+      <button id="addlab">Add label</button>
+      <table><thead><tr><th>MHz</th><th>Label</th></tr></thead><tbody id="labs"></tbody></table>
+    </div>
+  </section>
+</main>
+<script>
+const CAP = 8, LABEL_CAP = 32;
+const state = { spots: [], sel: 0, port: null, reader: null, writer: null, seq: 1, buf: new Uint8Array(), bt: null, ws: null };
+const map = document.getElementById("map");
+const ctx = map.getContext("2d");
+
+function setStatus(t) { document.getElementById("status").textContent = t; }
+function deg(v) { return (v / 1e7).toFixed(5); }
+function toE7(s) { return Math.round(parseFloat(s) * 1e7); }
+
+const CITIES = {
+  "san diego": [32.7157, -117.1611], "phoenix": [33.4484, -112.0740], "morgan hill": [37.1305, -121.6544],
+  "los angeles": [34.0522, -118.2437], "san francisco": [37.7749, -122.4194], "seattle": [47.6062, -122.3321],
+  "denver": [39.7392, -104.9903], "dallas": [32.7767, -96.7970], "chicago": [41.8781, -87.6298],
+  "new york": [40.7128, -74.0060], "boston": [42.3601, -71.0589], "miami": [25.7617, -80.1918],
+  "atlanta": [33.7490, -84.3880], "portland": [45.5152, -122.6784], "salt lake city": [40.7608, -111.8910]
+};
+function view() {
+  const s = state.spots[state.sel];
+  const lat = s ? s.lat / 1e7 : 37;
+  const lon = s ? s.lon / 1e7 : -120;
+  return { lat, lon, span: 1.2 };
+}
+function toXY(lat, lon) {
+  const v = view();
+  return {
+    x: (lon - (v.lon - v.span)) / (2 * v.span) * map.width,
+    y: ((v.lat + v.span) - lat) / (2 * v.span) * map.height
+  };
+}
+function draw() {
+  ctx.fillStyle = "#0b120c";
+  ctx.fillRect(0, 0, map.width, map.height);
+  ctx.strokeStyle = "#2c4630";
+  for (let x = 0; x < map.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, map.height); ctx.stroke(); }
+  for (let y = 0; y < map.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(map.width, y); ctx.stroke(); }
+  state.spots.forEach((s, i) => {
+    const p = toXY(s.lat / 1e7, s.lon / 1e7);
+    const x = p.x, y = p.y;
+    ctx.fillStyle = i === state.sel ? "#e0b15a" : "#7dcea0";
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillText(s.name, x + 8, y - 4);
+  });
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  state.spots.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.textContent = s.name || "Location";
+    b.onclick = () => { state.sel = i; fill(); draw(); };
+    list.appendChild(b);
+  });
+  const body = document.getElementById("labs");
+  body.innerHTML = "";
+  const spot = state.spots[state.sel];
+  (spot ? spot.labels : []).forEach(l => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + (l.freq / 100000).toFixed(3) + "</td><td>" + l.text + "</td>";
+    body.appendChild(tr);
+  });
+}
+function fill() {
+  const s = state.spots[state.sel];
+  if (!s) return;
+  name.value = s.name; lat.value = deg(s.lat); lon.value = deg(s.lon); radius.value = s.radius;
+}
+map.onclick = (e) => {
+  const r = map.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  const y = (e.clientY - r.top) / r.height;
+  const v = view();
+  lon.value = ((v.lon - v.span) + x * 2 * v.span).toFixed(5);
+  lat.value = ((v.lat + v.span) - y * 2 * v.span).toFixed(5);
+  const s = state.spots[state.sel];
+  if (s) { s.lat = toE7(lat.value); s.lon = toE7(lon.value); draw(); }
+};
+document.getElementById("citygo").onclick = () => {
+  const city = document.getElementById("city").value.trim();
+  const hit = CITIES[city.toLowerCase()];
+  if (!hit) return setStatus("City not in the offline list. Click the map or type the coordinates.");
+  lat.value = hit[0].toFixed(5);
+  lon.value = hit[1].toFixed(5);
+  if (!document.getElementById("name").value) document.getElementById("name").value = city.slice(0, 16);
+  const s = state.spots[state.sel];
+  if (s) { s.lat = toE7(lat.value); s.lon = toE7(lon.value); s.name = document.getElementById("name").value.slice(0, 16); draw(); }
+};
+document.getElementById("add").onclick = () => {
+  if (state.spots.length >= CAP) return setStatus("Eight locations is the limit.");
+  const city = document.getElementById("city").value.trim();
+  state.spots.push({
+    name: (document.getElementById("name").value || city || "Location").slice(0, 16),
+    lat: toE7(lat.value || "0"), lon: toE7(lon.value || "0"),
+    radius: parseInt(radius.value || "25000", 10), labels: []
+  });
+  state.sel = state.spots.length - 1;
+  draw();
+};
+document.getElementById("addlab").onclick = () => {
+  const s = state.spots[state.sel];
+  if (!s) return;
+  if (s.labels.length >= LABEL_CAP) return setStatus("32 labels is the limit.");
+  const mhz = parseFloat(document.getElementById("freq").value);
+  if (!mhz) return;
+  s.labels.push({ freq: Math.round(mhz * 100000), text: document.getElementById("label").value.slice(0, 16) });
+  draw();
+};
+document.getElementById("export").onclick = () => {
+  const blob = new Blob([JSON.stringify({ schema: "lookout.locations.v1", locations: state.spots }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "lookout-locations.json";
+  a.click();
+};
+document.getElementById("file").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  if (f.name.endsWith(".json") || text.trim().startsWith("{")) {
+    const doc = JSON.parse(text);
+    state.spots = (doc.locations || []).slice(0, CAP);
+  } else {
+    importCsv(text);
+  }
+  state.sel = 0; fill(); draw();
+};
+function csvCells(line) {
+  const out = [];
+  let cur = "", q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (q && line[i + 1] === '"') { cur += '"'; i++; }
+      else q = !q;
+    } else if (c === "," && !q) { out.push(cur.trim()); cur = ""; }
+    else cur += c;
+  }
+  out.push(cur.trim());
+  return out;
+}
+function importCsv(text) {
+  const lines = text.split(/\r?\n/).filter(Boolean);
+  const cols = csvCells(lines[0]).map(s => s.toLowerCase());
+  const fi = cols.findIndex(c => c.includes("frequency output") || c === "frequency" || c.includes("output"));
+  const ni = cols.findIndex(c => c.includes("callsign") || c === "call" || c === "name" || c === "comment");
+  if (!state.spots[state.sel]) document.getElementById("add").click();
+  const s = state.spots[state.sel];
+  for (const line of lines.slice(1)) {
+    if (s.labels.length >= LABEL_CAP) break;
+    const cells = csvCells(line);
+    const mhz = parseFloat(cells[fi]);
+    if (!mhz) continue;
+    s.labels.push({ freq: Math.round(mhz * 100000), text: (cells[ni] || "").slice(0, 16) });
+  }
+}
+
+function crc16(bytes) {
+  let c = 0xffff;
+  for (const b of bytes) {
+    c ^= b << 8;
+    for (let i = 0; i < 8; i++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+  }
+  return c;
+}
+function cobs(data) {
+  const out = [0];
+  let codeIdx = 0, code = 1;
+  for (const b of data) {
+    if (b === 0) { out[codeIdx] = code; codeIdx = out.length; out.push(0); code = 1; }
+    else { out.push(b); code++; if (code === 0xff) { out[codeIdx] = code; codeIdx = out.length; out.push(0); code = 1; } }
+  }
+  out[codeIdx] = code;
+  out.push(0);
+  return new Uint8Array(out);
+}
+function frame(type, payload) {
+  const body = new Uint8Array(2 + payload.length);
+  body[0] = type; body[1] = state.seq++ & 0xff; body.set(payload, 2);
+  const crc = crc16(body);
+  const raw = new Uint8Array(body.length + 2);
+  raw.set(body); raw[body.length] = crc & 0xff; raw[body.length + 1] = crc >> 8;
+  return cobs(raw);
+}
+function pullForm() {
+  const s = state.spots[state.sel];
+  if (!s) return;
+  s.name = document.getElementById("name").value.slice(0, 16);
+  s.lat = toE7(document.getElementById("lat").value || "0");
+  s.lon = toE7(document.getElementById("lon").value || "0");
+  s.radius = parseInt(document.getElementById("radius").value || "0", 10);
+}
+async function send(bytes) {
+  if (state.writer) { await state.writer.write(bytes); return; }
+  if (state.ws && state.ws.readyState === 1) { state.ws.send(bytes); return; }
+  if (state.bt) {
+    for (let i = 0; i < bytes.length; i += 20) {
+      await state.bt.writeValueWithoutResponse(bytes.slice(i, i + 20));
+      await new Promise(r => setTimeout(r, 25));
+    }
+  }
+}
+async function ask(type, payload) {
+  await send(frame(type, payload));
+  const start = Date.now();
+  while (Date.now() - start < 2000) {
+    const ans = take();
+    if (ans && ans[0] !== 0x51) return ans;
+    await new Promise(r => setTimeout(r, 20));
+  }
+  throw new Error("no answer");
+}
+function take() {
+  const z = state.buf.indexOf(0);
+  if (z < 0) return null;
+  const enc = state.buf.slice(0, z);
+  state.buf = state.buf.slice(z + 1);
+  const raw = [];
+  let i = 0;
+  while (i < enc.length) {
+    const code = enc[i++];
+    for (let k = 1; k < code && i < enc.length; k++) raw.push(enc[i++]);
+    if (code < 0xff && i < enc.length) raw.push(0);
+  }
+  if (raw.length && raw[raw.length - 1] === 0) raw.pop();
+  return raw;
+}
+async function pumpSerial() {
+  while (state.reader) {
+    const { value, done } = await state.reader.read();
+    if (done) break;
+    const next = new Uint8Array(state.buf.length + value.length);
+    next.set(state.buf); next.set(value, state.buf.length);
+    state.buf = next;
+  }
+}
+async function askSpot(payload) {
+  for (let n = 0; n < 40; n++) {
+    const ans = await ask(0x67, payload);
+    if (ans[2] !== 7) return ans;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  throw new Error("location write stayed busy");
+}
+async function hello() {
+  await send(new Uint8Array([0]));
+  const ans = await ask(0x01, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0x6c, 0x6f]));
+  if (ans[2] !== 0) throw new Error("HELLO refused");
+  if (ans[5] === 0) {
+    const pin = document.getElementById("pin").value;
+    const digits = Uint8Array.from(pin, c => c.charCodeAt(0));
+    const auth = await ask(0x04, digits);
+    if (auth[2] !== 0) throw new Error("PIN refused");
+  }
+}
+document.getElementById("cable").onclick = async () => {
+  try {
+    state.port = await navigator.serial.requestPort();
+    await state.port.open({ baudRate: 115200 });
+    state.writer = state.port.writable.getWriter();
+    state.reader = state.port.readable.getReader();
+    pumpSerial();
+    await hello();
+    await readRadio();
+    setStatus("Cable connected.");
+  } catch (e) { setStatus(String(e)); }
+};
+document.getElementById("bt").onclick = async () => {
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0xffe0] }] });
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(0xffe0);
+    state.bt = await svc.getCharacteristic(0xffe1);
+    await state.bt.startNotifications();
+    state.bt.addEventListener("characteristicvaluechanged", (ev) => {
+      const value = new Uint8Array(ev.target.value.buffer);
+      const next = new Uint8Array(state.buf.length + value.length);
+      next.set(state.buf); next.set(value, state.buf.length);
+      state.buf = next;
+    });
+    await hello();
+    await readRadio();
+    setStatus("Bluetooth connected.");
+  } catch (e) { setStatus(String(e)); }
+};
+async function readRadio() {
+  state.spots = [];
+  for (let i = 0; i < CAP; i++) {
+    const ans = await ask(0x66, new Uint8Array([i + 1]));
+    if (ans[2] !== 0 || ans[3] !== 1) continue;
+    const name = String.fromCharCode(...ans.slice(5, 5 + ans[4])).replace(/\0/g, "");
+    const lat = ans[21] | ans[22] << 8 | ans[23] << 16 | ans[24] << 24;
+    const lon = ans[25] | ans[26] << 8 | ans[27] << 16 | ans[28] << 24;
+    const radius = (ans[29] | ans[30] << 8 | ans[31] << 16 | ans[32] << 24) >>> 0;
+    const spot = { name, lat, lon, radius, labels: [], slot: i };
+    let start = 0;
+    while (start < 32) {
+      const labs = await ask(0x66, new Uint8Array([9 + i, start]));
+      if (labs[2] !== 0) break;
+      const n = labs[3];
+      let at = 4;
+      let got = 0;
+      while (got < 4 && start + got < n && at + 21 <= labs.length) {
+        const freq = (labs[at] | labs[at + 1] << 8 | labs[at + 2] << 16 | labs[at + 3] << 24) >>> 0;
+        const ln = labs[at + 4];
+        const text = String.fromCharCode(...labs.slice(at + 5, at + 5 + ln));
+        spot.labels.push({ freq, text });
+        at += 21;
+        got++;
+      }
+      if (got === 0) break;
+      start += got;
+      if (start >= n) break;
+    }
+    state.spots.push(spot);
+  }
+  state.sel = 0; fill(); draw();
+}
+document.getElementById("del").onclick = () => {
+  if (!state.spots.length) return;
+  state.spots.splice(state.sel, 1);
+  state.sel = Math.max(0, state.sel - 1);
+  fill(); draw();
+};
+document.getElementById("read").onclick = async () => {
+  try { await readRadio(); setStatus("Locations read."); }
+  catch (e) { setStatus(String(e)); }
+};
+document.getElementById("sim").onclick = () => {
+  state.ws = new WebSocket("ws://127.0.0.1:8765");
+  state.ws.binaryType = "arraybuffer";
+  state.ws.onmessage = ev => {
+    const value = new Uint8Array(ev.data);
+    const next = new Uint8Array(state.buf.length + value.length);
+    next.set(state.buf); next.set(value, state.buf.length); state.buf = next;
+  };
+  state.ws.onopen = async () => {
+    try { await hello(); await readRadio(); setStatus("Simulator connected."); }
+    catch (e) { setStatus(String(e)); }
+  };
+};
+document.getElementById("save").onclick = async () => {
+  try {
+    pullForm();
+    for (let i = 0; i < CAP; i++) {
+      const s = state.spots[i];
+      const p = new Uint8Array(1 + 31);
+      p[0] = 1; p[1] = i; p[2] = s ? 1 : 0;
+      if (s) {
+        const nm = new TextEncoder().encode(s.name.slice(0, 16));
+        p[3] = nm.length; p.set(nm, 4);
+        const dv = new DataView(p.buffer);
+        dv.setInt32(20, s.lat, true); dv.setInt32(24, s.lon, true); dv.setUint32(28, s.radius, true);
+      }
+      const ans = await askSpot(p);
+      if (ans[2] !== 0) throw new Error("location write refused");
+      if (!s) continue;
+      for (let k = 0; k < s.labels.length; k++) {
+        const lab = new Uint8Array(1 + 23);
+        lab[0] = 2; lab[1] = i; lab[2] = k;
+        new DataView(lab.buffer).setUint32(3, s.labels[k].freq, true);
+        const t = new TextEncoder().encode(s.labels[k].text.slice(0, 16));
+        lab[7] = t.length; lab.set(t, 8);
+        const wrote = await askSpot(lab);
+        if (wrote[2] !== 0) throw new Error("label write refused");
+      }
+    }
+    setStatus("Locations written. TX settings were not changed.");
+  } catch (e) { setStatus(String(e)); }
+};
+draw();
+</script>
+</body>
+</html>

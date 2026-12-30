@@ -153,6 +153,11 @@ const PLACES: &[Place] = &[
     ("a new channel's name", |t| text(t, TextFor::SaveName)),
     ("a contact's name", |t| text(t, TextFor::ContactName)),
     ("who auto reply answers", |t| text(t, TextFor::ReplyTo)),
+    ("a location name", |t| text(t, TextFor::SpotName(0))),
+    ("a location latitude", |t| text(t, TextFor::SpotLat(0))),
+    ("a location longitude", |t| text(t, TextFor::SpotLon(0))),
+    ("a location radius", |t| text(t, TextFor::SpotRadius(0))),
+    ("a location label", |t| text(t, TextFor::SpotLabel(0, 0))),
 ];
 
 const HEARD: &str = "the scope's trigger heard";

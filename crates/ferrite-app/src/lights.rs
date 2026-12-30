@@ -166,6 +166,9 @@ impl App {
         if live.tx.keyed {
             return Leds { red: true, ..Leds::default() };
         }
+        if crate::screens::unattended::led_blink(self.now) {
+            return Leds { green: true, ..Leds::default() };
+        }
         if live.slots.iter().any(|s| s.carrier) {
             // SQL-13.1: a carrier lights it, not level 0's always-open or monitor
             return Leds { green: true, ..Leds::default() };
@@ -298,7 +301,8 @@ impl App {
             self.lock_keys(false); // always Keypad, with no toast
         }
         let off = AUTO_OFF_TIMES[self.set.auto_off as usize % AUTO_OFF_TIMES.len()] as u32 * 60_000;
-        let idle = now.wrapping_sub(if after(self.awake, self.seen) { self.awake } else { self.seen });
+        // (the shorter of the two: which came later can't be told once one is 24.8 days old, and a radio in use went off)
+        let idle = now.wrapping_sub(self.awake).min(now.wrapping_sub(self.seen));
         if off != 0 {
             if idle >= off {
                 self.lit |= WANT_OFF;

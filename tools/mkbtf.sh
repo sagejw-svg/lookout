@@ -22,8 +22,10 @@
 # features turn it on (firmware/Cargo.toml). The receive and tx images leave them out; their terminal says "not in
 # this build: a bench build has it".
 #
-# Each Ferrite build also packs target/NAME.ffw (decision 335): the .btf and its SPI parts (text pack, logo, words,
-# name fonts, airline table), unsigned. Flash with: python3 tools/flash.py PORT target/ferrite-tx.ffw --backup flash.bin --dev-unsigned
+# Each Ferrite build also packs target/NAME.ffw (decision 335): the .btf and, except for bring-up, its SPI parts
+# (text pack, logo, words, name fonts, airline table), unsigned. Bring-up packs the .btf alone: that image never
+# mounts the store, and Console skips the parts step when the .ffw has no spi/ files.
+# Flash with: python3 tools/flash.py PORT target/ferrite-tx.ffw --backup flash.bin --dev-unsigned
 set -e
 cd "$(dirname "$0")/.."
 tools/target-trim.sh # the host build cache, capped (it grew to 211 GB)
@@ -32,12 +34,12 @@ build="fw"
 elf=ferrite
 case "$1" in
     "") ;;
-    bringup) name=ferrite-bringup build="fw-bringup" ;;
+    bringup) name=ferrite-bringup build="fw-bringup" bringup=1 ;;
     tx) name=ferrite-tx build="fw --features tx" ;;
     tx-bench) name=ferrite-txbench build="fw --features tx-bench" ;; # tx + bench, Dry TX on at power-on
     reader) name=ferrite-reader build="fw-reader" elf=ferrite-reader ;;
     restorer) name=ferrite-restorer build="fw-restorer" elf=ferrite-restorer ;; # Back to stock without Ferrite (BACKUP-13)
-    *) echo "usage: $0 [bringup | tx | tx-bench | reader | restorer] [clock-24 | clock-48 | clock-96 | clock-144 | clock-192 | clock-240 | bench-extra | xl]" >&2; exit 2 ;;
+    *) echo "usage: $0 [bringup | tx | tx-bench | reader | restorer] [public] [clock-24 | clock-48 | clock-96 | clock-144 | clock-192 | clock-240 | bench-extra | xl]" >&2; exit 2 ;;
 esac
 [ $# -gt 0 ] && shift # the variants after the build (POSIX sh: CI runs it under dash)
 for v in "$@"; do
@@ -55,6 +57,10 @@ case "$v" in
         # TERM-38.1: a bench build with the tests no tool calls (fsk, synthfsk); may not fit in 948 KB
         name="$name-extra"
         case "$build" in *--features*) build="$build,bench-extra" ;; *) build="$build --features bench-extra" ;; esac ;;
+    public)
+        # Lookout public image: default callsign NOCALL. The output name keeps it beside the other build.
+        name="$name-public"
+        case "$build" in *--features*) build="$build,public" ;; *) build="$build --features public" ;; esac ;;
     *) echo "unknown clock or variant: $v" >&2; exit 2 ;;
 esac
 done
@@ -102,7 +108,9 @@ shasum -a 256 "target/$name.btf"
 if [ "$elf" = ferrite ]; then
     bid=$(python3 tools/ffw.py build-id "target/$name.bin")
     rm -rf "target/parts/$name"
-    if [ -n "${xl:-}" ]; then
+    if [ -n "${bringup:-}" ]; then
+        : # bring-up .ffw files carry no SPI parts
+    elif [ -n "${xl:-}" ]; then
         # (the XL parts: its text pack's wordings; its own target directory, as `just test rt950xl`)
         CARGO_TARGET_DIR=target/rt950xl cargo run -q -p ferrite-sim --features ferrite-ui/ui-rt950xl,ferrite-sim/ui-rt950xl --bin ferrite-mkparts -- --build "$bid" "target/parts/$name" > /dev/null
         # its own boot logo (ferrite#672, UPD-37): the fatter ring with "XL" on it, only in this part
@@ -110,12 +118,17 @@ if [ "$elf" = ferrite ]; then
     else
         cargo run -q -p ferrite-sim --bin ferrite-mkparts -- --build "$bid" "target/parts/$name" > /dev/null
     fi
-    kind=${name#ferrite}; kind=${kind#-xl}; kind=${kind#-}
+    kind=${name#ferrite}; kind=${kind#-xl}; kind=${kind#-}; kind=${kind%-public}
     if [ -n "${xl:-}" ]; then
         # UPD-37: a flavour is its own format 2 file, its entry naming the flavour (ui xl); the standard file stays
         # as every Console reads it
         python3 tools/ffw.py combine "target/$name.ffw" --model rt950 "target/$name.btf" "target/parts/$name" \
             "${kind:-rx}" --release "$bid" --version "$ver" --ui xl > /dev/null
+    elif [ -n "${bringup:-}" ]; then
+        # Bring-up never mounts the store (firmware READ_ONLY), so a raw SPI CRC read answers "not found".
+        # Console skips the parts step when the .ffw has no spi/ files. TX packaging still includes the parts.
+        python3 tools/ffw.py pack "target/$name.ffw" --btf "target/$name.btf" \
+            --kind "${kind:-rx}" --build "$bid" --version "$ver"
     else
         python3 tools/ffw.py pack "target/$name.ffw" --btf "target/$name.btf" --parts "target/parts/$name" \
             --kind "${kind:-rx}" --build "$bid" --version "$ver"

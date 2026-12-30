@@ -100,16 +100,31 @@ pub struct Sub {
     screen_at: u32,
     /// LINK-80.2: the screen as pixels, not commands.
     pixels: bool,
+    /// Lookout live view: this session asked for the compact Lookout events, and is read only.
+    lookout: bool,
+    /// When the last Lookout status went.
+    lookout_at: u32,
+    /// Hits already sent from the RAM log, and the newest hit's fingerprint.
+    lookout_n: u16,
+    lookout_hit: u32,
+    /// RDS stations already sent, and triangulation readings already sent.
+    lookout_rds: u8,
+    lookout_tri: u8,
 }
 
 impl Sub {
     pub const fn new() -> Self {
-        Sub { mask: 0, gap_ms: 0, budget: 0, at: 0, seq: 0, ver: 0, dirty: false, heard: 0, msgs: [(0, 0); WATCHED], msgs_n: 0, log: 0, ui_at: 0, ui_frames: 0, ui_input: 0, ui_more: false, ui_start: false, texts: false, symbols: false, state: [0; 4], state_at: 0, state_all: false, lists: [0; 3], lists_seen: [0; 3], lists_at: 0, fid: 1, foff: 0, acars: 0, seen: 0, screen_at: 0, pixels: false }
+        Sub { mask: 0, gap_ms: 0, budget: 0, at: 0, seq: 0, ver: 0, dirty: false, heard: 0, msgs: [(0, 0); WATCHED], msgs_n: 0, log: 0, ui_at: 0, ui_frames: 0, ui_input: 0, ui_more: false, ui_start: false, texts: false, symbols: false, state: [0; 4], state_at: 0, state_all: false, lists: [0; 3], lists_seen: [0; 3], lists_at: 0, fid: 1, foff: 0, acars: 0, seen: 0, screen_at: 0, pixels: false, lookout: false, lookout_at: 0, lookout_n: 0, lookout_hit: 0, lookout_rds: 0, lookout_tri: 0 }
     }
 
     /// LINK-83: this session subscribed to frames, so the app is the APRS engine.
     pub(super) fn frames(&self) -> bool {
         self.mask & ev::SUB_FRAMES != 0
+    }
+
+    /// Lookout live view: this session is read only.
+    pub(super) fn lookout(&self) -> bool {
+        self.lookout
     }
 }
 
@@ -136,6 +151,192 @@ fn state_byte(s: MsgState) -> (u8, u8) {
 fn msg_id(m: &Message) -> u16 {
     let h = fnv(fnv(fnv(FNV0, &[m.inbound as u8]), m.peer.as_bytes()), m.text.as_bytes());
     (h ^ h >> 16) as u16
+}
+
+fn put_u16(p: &mut [u8], at: usize, v: u16) {
+    p[at..at + 2].copy_from_slice(&v.to_le_bytes());
+}
+
+fn put_u32(p: &mut [u8], at: usize, v: u32) {
+    p[at..at + 4].copy_from_slice(&v.to_le_bytes());
+}
+
+fn put_i16(p: &mut [u8], at: usize, v: i16) {
+    p[at..at + 2].copy_from_slice(&v.to_le_bytes());
+}
+
+fn put_i32(p: &mut [u8], at: usize, v: i32) {
+    p[at..at + 4].copy_from_slice(&v.to_le_bytes());
+}
+
+fn pack_hit(p: &mut [u8], h: &ferrite_core::sigint::Hit, pack: u8) -> usize {
+    use ferrite_core::link::lookout as lk;
+    p[0] = ev::LOOKOUT_EV;
+    p[1] = lk::HIT;
+    let mut o = 2;
+    put_u32(p, o, h.freq);
+    o += 4;
+    put_u16(p, o, h.count);
+    o += 2;
+    put_i16(p, o, h.rssi);
+    o += 2;
+    put_u16(p, o, h.tone);
+    o += 2;
+    p[o] = h.dtmf_n;
+    o += 1;
+    p[o..o + 8].copy_from_slice(&h.dtmf);
+    o += 8;
+    p[o] = ((h.fresh as u8) * lk::FRESH) | ((h.gps as u8) * lk::HIT_GPS) | ((h.close as u8) * lk::HIT_CLOSE);
+    o += 1;
+    put_i32(p, o, h.lat);
+    o += 4;
+    put_i32(p, o, h.lon);
+    o += 4;
+    put_u32(p, o, h.last_s);
+    o += 4;
+    let shown = ferrite_core::places::shown(pack, h.freq);
+    let tag = shown.as_bytes();
+    let n = tag.len().min(8);
+    p[o..o + 8].fill(0);
+    p[o..o + n].copy_from_slice(&tag[..n]);
+    o + 8
+}
+
+fn pack_rds(p: &mut [u8], st: &ferrite_core::lookout5::Station) -> usize {
+    p[0] = ev::LOOKOUT_EV;
+    p[1] = ferrite_core::link::lookout::RDS;
+    let mut o = 2;
+    put_u16(p, o, st.freq);
+    o += 2;
+    put_u16(p, o, st.pi);
+    o += 2;
+    p[o] = st.pty;
+    p[o + 1] = st.rssi;
+    p[o + 2] = (st.hd as u8) | (st.gps as u8) << 1;
+    o += 3;
+    p[o..o + 8].copy_from_slice(&st.ps);
+    o += 8;
+    p[o..o + 18].copy_from_slice(&st.rt);
+    o += 18;
+    put_i32(p, o, st.lat);
+    o += 4;
+    put_i32(p, o, st.lon);
+    o + 4
+}
+
+fn pack_tri(p: &mut [u8], v5: &ferrite_core::lookout5::Ram) -> usize {
+    p[0] = ev::LOOKOUT_EV;
+    p[1] = ferrite_core::link::lookout::TRI;
+    let mut o = 2;
+    put_u32(p, o, v5.tri_freq);
+    o += 4;
+    p[o] = v5.read_n;
+    o += 1;
+    let reads = &v5.reads[..v5.read_n as usize];
+    let (lat, lon, radius) = ferrite_core::lookout5::estimate(reads).unwrap_or((0, 0, 0));
+    put_i32(p, o, lat);
+    o += 4;
+    put_i32(p, o, lon);
+    o += 4;
+    put_u32(p, o, radius);
+    o += 4;
+    let last = reads.last().copied().unwrap_or(ferrite_core::lookout5::Reading { lat: 0, lon: 0, rssi: -127 });
+    put_i32(p, o, last.lat);
+    o += 4;
+    put_i32(p, o, last.lon);
+    o += 4;
+    put_i16(p, o, last.rssi);
+    o + 2
+}
+
+fn pack_status(p: &mut [u8], app: &App, live: &LiveAll) -> usize {
+    use ferrite_core::link::lookout as lk;
+    use ferrite_core::sigint::{self, Band};
+    p[0] = ev::LOOKOUT_EV;
+    p[1] = lk::STATUS;
+    let slot = app.active as usize;
+    let lv = live.slots.get(slot).copied().unwrap_or_default();
+    let mut flags = 0u8;
+    let mut at = 0u16;
+    let mut hold = 0u32;
+    let mut hold_rssi = lv.rssi_raw;
+    let mut paused = false;
+    let mut close_freq = 0u32;
+    let mut close_rssi = -127i16;
+    let mut scanning = lv.scanning;
+    if let crate::Screen::ScanSig(s) = app.screen() {
+        at = s.at;
+        hold = s.hold;
+        hold_rssi = s.rssi;
+        paused = s.paused;
+        scanning = scanning || matches!(s.page, 0 | 1 | 4 | 21 | 23);
+        if s.page == 23 && s.hold != 0 {
+            flags |= lk::CLOSE_LOCK;
+            close_freq = s.hold;
+            close_rssi = s.rssi;
+        }
+        if s.hold != 0 {
+            flags |= lk::HOLD;
+        }
+    }
+    if scanning && !paused {
+        flags |= lk::SCANNING;
+    }
+    if paused {
+        flags |= lk::PAUSED;
+    }
+    if app.gps_ok {
+        flags |= lk::GPS_FIX;
+    }
+    let profile = sigint::Profile::from_id(app.sigint.profile);
+    let mut o = 2;
+    p[o] = flags;
+    o += 1;
+    put_u16(p, o, at);
+    o += 2;
+    put_u16(p, o, sigint::profile_len_wx(profile, app.prefs.scan_wx));
+    o += 2;
+    put_u32(p, o, if hold != 0 { hold } else { lv.freq });
+    o += 4;
+    put_i16(p, o, if hold != 0 { hold_rssi } else { lv.rssi_raw });
+    o += 2;
+    put_u32(p, o, hold);
+    o += 4;
+    put_i16(p, o, hold_rssi);
+    o += 2;
+    p[o] = app.sigint_dev.3;
+    o += 1;
+    put_u16(p, o, app.sigint_dev.2);
+    o += 2;
+    p[o] = app.gps_sats;
+    o += 1;
+    put_i32(p, o, if app.gps_ok { app.gps_lat } else { 0 });
+    o += 4;
+    put_i32(p, o, if app.gps_ok { app.gps_lon } else { 0 });
+    o += 4;
+    put_u32(p, o, close_freq);
+    o += 4;
+    put_i16(p, o, close_rssi);
+    o += 2;
+    put_u16(p, o, app.sigint.len() as u16);
+    o += 2;
+    p[o] = app.sigint.profile;
+    o += 1;
+    const BANDS: [Band; 12] = [
+        Band::Noaa, Band::Marine, Band::Gmrs, Band::Murs, Band::Ham2m, Band::Ham125, Band::Ham70, Band::Air, Band::Ham6, Band::Public, Band::Wide, Band::Ism,
+    ];
+    for b in BANDS {
+        put_u16(p, o, app.sigint.band_hits(b));
+        o += 2;
+    }
+    let mut name = [0u8; 16];
+    let shown = ferrite_core::spots::active_bytes(app.prefs.pack, &mut name);
+    let n = shown.len().min(16);
+    p[o] = n as u8;
+    o += 1;
+    p[o..o + 16].fill(0);
+    p[o..o + n].copy_from_slice(&shown[..n]);
+    o + 16
 }
 
 /// The event log's next sequence number (the newest's + 1; 0 when empty), as `LOG_READ` gives it (LINK-42).
@@ -182,14 +383,15 @@ impl Session {
         } else {
             app.link_frames.release(self.by); // it let them go: the other session may have them
         }
-        if mask == 0 {
+        let lookout = p.get(2).is_some_and(|f| f & ev::LOOKOUT != 0);
+        if mask == 0 && !lookout {
             app.link_scope_end(self.by); // LINK-84.4: no events: the scope they were for ends too
             self.scope.on = false;
         }
         let texts = p.get(2).is_some_and(|f| f & ev::TEXTS != 0);
         let symbols = p.get(2).is_some_and(|f| f & ev::SYMBOLS != 0);
         let pixels = p.get(2).is_some_and(|f| f & ev::PIXELS != 0);
-        let renew = p.get(2).is_some_and(|f| f & ev::RENEW != 0) && mask == self.sub.mask && texts == self.sub.texts && pixels == self.sub.pixels;
+        let renew = p.get(2).is_some_and(|f| f & ev::RENEW != 0) && mask == self.sub.mask && texts == self.sub.texts && pixels == self.sub.pixels && lookout == self.sub.lookout;
         let gap = match p.get(1) {
             Some(&g) if g > 0 => g as u32 * 100,
             _ if self.trusted => ev::UI_GAP_CABLE_MS,
@@ -199,7 +401,7 @@ impl Session {
             let d = st.data();
             let (msgs, msgs_n) = watched(d);
             let ui_start = mask & ev::SUB_UI != 0;
-            self.sub = Sub { mask, gap_ms: gap, at: now, seq: self.sub.seq, ver: d.version(), heard: heard_sig(d), msgs, msgs_n, log: log_top(d), ui_at: now, ui_start, texts, pixels, state_all: mask & ev::SUB_STATE != 0, lists: st.lists_versions(), lists_seen: st.lists_versions(), fid: self.sub.fid, foff: self.sub.foff, seen: self.sub.seq, ..Sub::new() };
+            self.sub = Sub { mask, gap_ms: gap, at: now, seq: self.sub.seq, ver: d.version(), heard: heard_sig(d), msgs, msgs_n, log: log_top(d), ui_at: now, ui_start, texts, pixels, lookout, lookout_at: now.wrapping_sub(ev::LOOKOUT_GAP_BT_MS), state_all: mask & ev::SUB_STATE != 0, lists: st.lists_versions(), lists_seen: st.lists_versions(), fid: self.sub.fid, foff: self.sub.foff, seen: self.sub.seq, ..Sub::new() };
         } else if let Some(&s) = p.get(3) {
             self.sub.seen = s.wrapping_add(1);
         }
@@ -234,7 +436,7 @@ impl Session {
     /// Events wait to go (the rest of a cut UI update, a message event, the whole state, the rest of a frame): poll
     /// again soon.
     pub fn events_waiting(&self) -> bool {
-        self.sub.mask != 0 && (self.sub.ui_more || self.sub.dirty || self.sub.ui_start || self.sub.state_all || self.sub.foff != 0)
+        (self.sub.mask != 0 || self.sub.lookout) && (self.sub.ui_more || self.sub.dirty || self.sub.ui_start || self.sub.state_all || self.sub.foff != 0 || self.sub.lookout)
     }
 
     /// The subscription ends (a new `HELLO`, a new connection).
@@ -249,7 +451,7 @@ impl Session {
     #[allow(clippy::too_many_arguments)]
     #[inline(never)] // its buffers in its own frame, not stacked on the session's answer (SBAR-23)
     pub fn events<S: ChannelStore>(&mut self, app: &mut App, st: &S, dev: &Device, live: &LiveAll, now: u32, ui: Option<&mut Track>, out: &mut dyn Sink) {
-        if self.sub.mask == 0 && !self.scope.on {
+        if self.sub.mask == 0 && !self.scope.on && !self.sub.lookout {
             return;
         }
         if !self.seen || now.wrapping_sub(self.last) >= ev::QUIET_MS || !self.authorised(app) {
@@ -312,6 +514,9 @@ impl Session {
         }
         if self.scope.on && self.sub.budget >= 0 {
             self.scope_event(app, live, now, out); // LINK-84.2
+        }
+        if self.sub.lookout && self.sub.budget >= 0 && !self.have {
+            self.lookout_event(app, live, now, out);
         }
         #[cfg(all(feature = "pixel-mirror", not(feature = "screen-readback")))]
         let _ = ui; // LINK-80: the pixels instead (`screen_event`)
@@ -564,6 +769,53 @@ impl Session {
         }
         if self.emit(&p[..n], out) {
             (self.sub.state, self.sub.state_all) = (sig, false);
+        }
+    }
+
+    /// One Lookout live record, if one is due. At most one a call, inside the event byte rate.
+    #[inline(never)]
+    fn lookout_event(&mut self, app: &App, live: &LiveAll, now: u32, out: &mut dyn Sink) {
+        let mut p = [0u8; 96];
+        let n = app.sigint.len() as u16;
+        let newest = app.sigint.get(0);
+        let fp = newest.map_or(0, |h| h.freq ^ (h.count as u32) << 16 ^ h.last_s);
+        if n != self.sub.lookout_n || (newest.is_some() && fp != self.sub.lookout_hit) {
+            if let Some(h) = newest {
+                let len = pack_hit(&mut p, &h, app.prefs.pack);
+                if self.emit(&p[..len], out) {
+                    self.sub.lookout_n = n;
+                    self.sub.lookout_hit = fp;
+                }
+                return;
+            }
+            self.sub.lookout_n = n;
+        }
+        let rds_n = app.v5.station_n;
+        if rds_n > self.sub.lookout_rds {
+            let i = self.sub.lookout_rds as usize;
+            if let Some(st) = app.v5.stations.get(i).filter(|_| i < rds_n as usize) {
+                let len = pack_rds(&mut p, st);
+                if self.emit(&p[..len], out) {
+                    self.sub.lookout_rds = self.sub.lookout_rds.saturating_add(1);
+                }
+                return;
+            }
+        }
+        let tri_n = app.v5.read_n;
+        if tri_n != self.sub.lookout_tri {
+            let len = pack_tri(&mut p, &app.v5);
+            if self.emit(&p[..len], out) {
+                self.sub.lookout_tri = tri_n;
+            }
+            return;
+        }
+        let gap = if self.by == crate::remote::BY_CABLE { ev::LOOKOUT_GAP_CABLE_MS } else { ev::LOOKOUT_GAP_BT_MS };
+        if now.wrapping_sub(self.sub.lookout_at) < gap {
+            return;
+        }
+        let len = pack_status(&mut p, app, live);
+        if self.emit(&p[..len], out) {
+            self.sub.lookout_at = now;
         }
     }
 

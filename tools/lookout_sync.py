@@ -2,7 +2,7 @@
 """Pull Lookout's log read-only and drop radtel.v1 JSON for the console.
 
     python3 tools/lookout_sync.py
-    python3 tools/lookout_sync.py --out /var/lib/lookout/radtel_events.json
+    python3 tools/lookout_sync.py --out /var/lib/piconsole/cache/radtel_events.json
     python3 tools/lookout_sync.py --from-dump flash.bin --out /tmp/radtel_events.json
     python3 tools/lookout_sync.py --watch
     python3 tools/lookout_sync.py --self-test
@@ -31,13 +31,30 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 SCHEMA = "radtel.v1"
 STATUS_SCHEMA = "radtel_status.v1"
-DEFAULT_OUT = "/var/lib/lookout/radtel_events.json"
+DEFAULT_OUT = "/var/lib/piconsole/cache/radtel_events.json"
 EVENT_CAP = 2000
 DEFAULT_CALL = "NOCALL"
 RING = 0x0D6000
 RING_BYTES = 8 * 4096
 EV = 32
 REC = 56
+LOC_A = 0x0D4000
+LOC_B = 0x0D2000
+LOC_LEN = 8192
+SPOT_NAMES = {}
+
+
+def location_name(place):
+    if place in SPOT_NAMES:
+        return SPOT_NAMES[place]
+    return {
+        1: "San Diego",
+        2: "Phoenix",
+        3: "Bradley, CA",
+        4: "Labels off",
+        5: "Morgan Hill",
+        6: "All packs",
+    }.get(place, f"location {place}")
 SIGINT_READ = 0x65
 READ_MAX = 232
 BY_ID = "/dev/serial/by-id/*1a86*7523*"
@@ -162,6 +179,9 @@ def decode_hit(rec, serial, generated):
     if close:
         ev["tags"].append("CLOSE_CALL")
     ev["extra"] = {"boot_first_s": first_s, "boot_last_s": last_s}
+    place = rec[43] if len(rec) > 43 else 0
+    if place:
+        ev["location"] = location_name(place)
     return ev
 
 
@@ -189,6 +209,8 @@ def decode_ring(blob, serial, generated, skip_hits=False):
             ev["lon"] = lon / 1e7
             ev["gps_time"] = None
         ev["extra"] = {"boot_s": at_s, "seq": seq, "kind": b[0]}
+        if b[0] in (1, 2) and b[24]:
+            ev["location"] = location_name(b[24])
         if tag:
             ev["tags"].append(tag)
         if b[0] == 7:
@@ -279,6 +301,47 @@ def find_device():
     return found[0] if found else None
 
 
+def names_from_copy(blob):
+    """Fill SPOT_NAMES from one LK06 copy. A bad copy is ignored."""
+    if len(blob) < LOC_LEN or blob[:4] != b"LK06":
+        return None
+    gen = struct.unpack_from("<H", blob, 4)[0]
+    loc = 32 + 32 * 21
+    found = {}
+    for i in range(8):
+        at = 16 + i * loc
+        if blob[at] != 1:
+            continue
+        n = min(blob[at + 1], 16)
+        found[7 + i] = blob[at + 2:at + 2 + n].decode("ascii", "replace")
+    return gen, found
+
+
+def load_names(read):
+    best = None
+    for addr in (LOC_B, LOC_A):
+        blob = read(addr)
+        got = names_from_copy(blob) if blob else None
+        if got and (best is None or got[0] >= best[0]):
+            best = got
+    SPOT_NAMES.clear()
+    if best:
+        SPOT_NAMES.update(best[1])
+
+
+def read_copy(link, addr):
+    blob = bytearray()
+    end = addr + LOC_LEN
+    while addr < end:
+        n = min(READ_MAX, end - addr)
+        chunk = link.data_read(addr, n)
+        if len(chunk) != n:
+            return b""
+        blob.extend(chunk)
+        addr += n
+    return bytes(blob)
+
+
 def read_ring(link):
     blob = bytearray()
     addr = RING
@@ -310,6 +373,20 @@ def read_hits(link):
             break
         start += n
     return rows
+
+
+def read_ram_events(link, serial, generated):
+    """Bring-up keeps events in RAM. SIGINT_READ 0xFDFF is the count, 0xFD00|i one packed record."""
+    status, ans = link.ask(SIGINT_READ, struct.pack("<H", 0xFDFF))
+    if status != 0 or not ans:
+        return []
+    blob = bytearray()
+    for i in range(ans[0]):
+        status, rec = link.ask(SIGINT_READ, struct.pack("<H", 0xFD00 | i))
+        if status != 0 or len(rec) < EV:
+            break
+        blob.extend(rec[:EV])
+    return decode_ring(bytes(blob), serial, generated, skip_hits=False)
 
 
 def read_stations(link, serial):
@@ -344,8 +421,13 @@ def pull_radio(port, pin):
         info = ferrite_link.read_info(radio.link)
         serial = (info.get("callsign") or "").strip() or DEFAULT_CALL
         fw = info.get("version") or ""
+        load_names(lambda addr: read_copy(radio.link, addr))
         hits = [decode_hit(rec, serial, generated) for rec in read_hits(radio.link)]
-        ring = decode_ring(read_ring(radio.link), serial, generated, skip_hits=bool(hits))
+        try:
+            ring = decode_ring(read_ring(radio.link), serial, generated, skip_hits=bool(hits))
+        except Exception:
+            # Bring-up does not mount the store, so DATA_READ answers not found. The RAM list is still there.
+            ring = read_ram_events(radio.link, serial, generated)
         stations = read_stations(radio.link, serial)
     return pack_doc(generated, fw, serial, hits + ring + stations), fw, serial
 
@@ -356,6 +438,7 @@ def pull_dump(path):
     serial = DEFAULT_CALL
     if len(data) < RING + RING_BYTES:
         raise RuntimeError(f"{path}: shorter than the Lookout event ring")
+    load_names(lambda addr: data[addr:addr + LOC_LEN] if len(data) >= addr + LOC_LEN else b"")
     ring = decode_ring(data[RING:RING + RING_BYTES], serial, generated, skip_hits=False)
     return pack_doc(generated, "", serial, ring), "", serial
 
@@ -403,6 +486,9 @@ def self_test():
     assert lora_ev["tags"] == []
     dump_hits = decode_ring(blob, "SAMPLE", generated, skip_hits=False)
     assert any(e["extra"]["kind"] == 1 for e in dump_hits)
+    # The RAM dump uses the same 32-byte records as the flash ring.
+    ram = decode_ring(lora + dsc, "SAMPLE", generated, skip_hits=False)
+    assert {e["extra"]["kind"] for e in ram} == {11, 12}
 
     merged = merge_previous("/no/such/radtel_events.json", [ev] + ring)
     assert merged[0]["id"]

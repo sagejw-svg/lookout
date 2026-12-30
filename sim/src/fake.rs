@@ -88,8 +88,9 @@ const HF_STATIONS: [Freq10; 9] = [19_800, 90_900, 108_900, 502_500, 607_000, 733
 /// card falls back to the station name (BCR-26); 100.5 sends the full 64 characters.
 pub type Station = (u16, &'static str, [&'static str; 2], u8, u8, bool, u8);
 
-pub const STATIONS: [Station; 6] = [
+pub const STATIONS: [Station; 7] = [
     (8_890, "CBC R2", ["Tempo with Julie Nesrallah", "Tempo with Julie Nesrallah"], 38, 16, true, 15),
+    (9_030, "THE TOWN", ["Bradley survey station", "Bradley survey station"], 42, 18, true, 10),
     (9_150, "CBC R1", ["Ottawa Morning: traffic and weather on the hour", "Ottawa Morning: traffic and weather on the hour"], 41, 18, true, 2),
     (9_810, "JAZZ FM", ["Now playing: Take Five, Dave Brubeck Quartet", "Up next: So What, Miles Davis"], 36, 15, true, 14),
     (9_910, "CHEZ 99", ["", ""], 31, 11, false, 6),
@@ -154,6 +155,8 @@ pub struct FakeRadio {
     /// SCAN-20.4: the receive tone the carriers carry (as a channel's `rx_tone`, 0 none); None: whatever tone the
     /// stop wants, so a toned channel hears its own.
     pub air_tone: Option<u16>,
+    /// The receive tone of the stop each slot's channel scan is on.
+    stop_tone: [u16; 3],
     #[cfg(feature = "bench")]
     /// The two BK4829s' registers, for the terminal's `bk` (TERM-21).
     bk: [[u16; 128]; 2],
@@ -177,6 +180,8 @@ pub struct FakeRadio {
     /// The broadcast plays, tuned (or a seek landed) at this time (s): as [`Fake::Fm`], or beside home's strip
     /// (MODE-5), which then has the mode report.
     fm_t0: Option<f32>,
+    /// Last UI command, seconds. The broadcast lease runs out [`ferrite_core::lease::WINDOW_MS`] after this.
+    fm_lease: f32,
     /// The slot playing broadcast (BCR-23: no chip listens to it while FM plays) and the broadcast's turn on the
     /// speaker (BCR-24), as the Radio task keeps them.
     bcast: Option<u8>,
@@ -244,6 +249,7 @@ impl FakeRadio {
             sq0: 0,
             carrier_on: 0,
             air_tone: None,
+            stop_tone: [0; 3],
             #[cfg(feature = "bench")]
             bk: fake_bk(),
             #[cfg(feature = "bench")]
@@ -257,6 +263,7 @@ impl FakeRadio {
             slot_off: 0,
             fm: 9_810,
             fm_t0: None,
+            fm_lease: 0.0,
             bcast: None,
             bturn: BcastTurn::new(),
             now: 0.0,
@@ -326,6 +333,10 @@ impl FakeRadio {
     }
 
     pub fn cmd(&mut self, c: RadioCmd) {
+        // MODE-3: any UI command renews the broadcast lease. The input task's accessory reports do not.
+        if !matches!(c, RadioCmd::Accessory(_)) {
+            self.fm_lease = self.now;
+        }
         // Channel scans (SCAN-3, SCAN-12, SCAN-22, SCAN-24): the set, the start, the frequencies asked for.
         let now = self.ms();
         if let Some((i, f)) = self.chans.cmd(&c, &mut self.scans, now) {
@@ -404,9 +415,12 @@ impl FakeRadio {
             RadioCmd::Transmit { on: false, .. } | RadioCmd::TxCut { .. } => self.unkey(),
             RadioCmd::TransmitData { slot, on: true, .. } => self.key(slot, Kind::Data),
             RadioCmd::TransmitData { on: false, .. } => self.unkey(),
-            RadioCmd::ScanSkip { slot } => {
+            RadioCmd::ScanSkip { slot, hits } => {
                 let now = self.ms();
                 let i = slot as usize % 3;
+                if self.scans[i].hits != hits {
+                    return; // meant for the call before
+                }
                 let o = if self.chans.is_on(i) {
                     self.chans.skip_once(i, &mut self.scans[i], now)
                 } else {
@@ -685,7 +699,7 @@ impl FakeRadio {
             s.freq = f;
         }
         s.held = self.scans[i].on_hit();
-        s.chan = if self.chans.is_on(i) { self.chans.chan(&self.scans[i]) + 1 } else { 0 };
+        s.chan = if self.chans.is_on(i) { self.chans.shown(i, &self.scans[i]) + 1 } else { 0 };
         if o.hit.is_some() {
             s.hits = s.hits.saturating_add(1);
             s.last_hit = s.freq;
@@ -718,6 +732,13 @@ impl FakeRadio {
         self.last_step = t;
         self.same_step(t);
         self.now = t;
+        // The SI4732 drops when the UI stops renewing the lease, as the Radio task does.
+        if self.fm_t0.is_some() && (t - self.fm_lease) * 1000.0 >= ferrite_core::lease::WINDOW_MS as f32 {
+            self.fm_t0 = None;
+            if matches!(self.mode, Fake::Fm { .. }) {
+                self.set(Fake::Off);
+            }
+        }
         let now = self.ms();
         if active % 3 != self.active {
             self.active = active % 3;
@@ -787,7 +808,7 @@ impl FakeRadio {
             }
             _ => 0,
         };
-        let cfg = watch::Cfg { set: self.watch, active: self.active, freq: self.live.slots.map(|s| s.freq), muted: self.mute, off: off | self.slot_off, held: self.monitor, prio: self.prio, aprs: self.aprs_slot, scan: (0..3).filter(|&i| self.scans[i].running() && self.scans[i].fast).fold(0, |m, i| m | 1 << i) , first: watch::aprs_first(), swap: 0 };
+        let cfg = watch::Cfg { set: self.watch, active: self.active, freq: self.live.slots.map(|s| s.freq), muted: self.mute, off: off | self.slot_off, held: self.monitor, prio: self.prio, aprs: self.aprs_slot, scan: (0..3).filter(|&i| self.scans[i].running() && self.scans[i].fast).fold(0, |m, i| m | 1 << i) , steps: (0..3).filter(|&i| self.live.slots[i].scanning).fold(0, |m, i| m | 1 << i), first: watch::aprs_first(), swap: 0, both: false };
         let out = self.watcher.tick(now, &cfg, sq, self.live.tx.keyed);
         // BCR-24: the broadcast plays while no slot is heard, and 2 s after one goes quiet; a muted broadcast slot
         // never plays (HOME-15).
@@ -810,8 +831,12 @@ impl FakeRadio {
                         on
                     };
                 let o = if self.chans.is_on(i) {
-                    // SCAN-20.4: the stop's receive tone, heard when the carrier carries it
-                    let want = self.chans.look(i, &self.scans[i]).map_or(0, |l| l.rx_tone);
+                    // SCAN-20.4: the stop's receive tone, heard when the carrier
+                    // carries it; kept from the tune as the radio's receiver keeps it, the list sent again or not
+                    if let Some(l) = self.chans.look(i, &self.scans[i]) {
+                        self.stop_tone[i] = l.rx_tone;
+                    }
+                    let want = self.stop_tone[i];
                     let tone = Tone::of(want, open && self.air_tone.is_none_or(|a| a == want));
                     self.chans.tick(i, &mut self.scans[i], now, open, tone)
                 } else {
@@ -820,7 +845,7 @@ impl FakeRadio {
                 self.scan_out(i, o);
             }
         }
-        self.live.set_want(self.chans.want(&self.scans));
+        self.live.set_wants(self.chans.wants(&self.scans));
         self.on_chip = out.chip;
         let relay = |f: Freq10| Sel::rx(f).relay();
         let active_relay = relay(self.live.slots[self.active as usize].freq);

@@ -49,9 +49,19 @@ pub enum TextFor {
     ContactName,
     /// 0 5 9 9: who auto reply answers (APRS-57.1): capitals, digits and `-`, * typing the wildcard.
     ReplyTo,
+    /// A user location's name.
+    SpotName(u8),
+    /// Latitude, degrees, typed as `32.72000`.
+    SpotLat(u8),
+    /// Longitude, degrees, typed as `-117.16000`.
+    SpotLon(u8),
+    /// Radius in metres.
+    SpotRadius(u8),
+    /// One label: `146.520 NAME`.
+    SpotLabel(u8, u8),
 }
 
-crate::screens::shared::mix_variants!(TextFor { ChannelName, Channel(n), SaveName, Zone(z), Preset(n), Callsign, PowerOn, DtmfName(n), GridFixed, GridWaypoint, Capcode, Clock, AprsPath, ContactCall, ContactName, ReplyTo });
+crate::screens::shared::mix_variants!(TextFor { ChannelName, Channel(n), SaveName, Zone(z), Preset(n), Callsign, PowerOn, DtmfName(n), GridFixed, GridWaypoint, Capcode, Clock, AprsPath, ContactCall, ContactName, ReplyTo, SpotName(n), SpotLat(n), SpotLon(n), SpotRadius(n), SpotLabel(n, i) });
 
 /// What a text takes: any text, a channel name (the name set, CHAN-31), capitals and digits (a callsign, a grid
 /// square), digits only, or a path (capitals and digits with # typing the comma between entries).
@@ -82,6 +92,11 @@ impl TextFor {
             TextFor::ContactCall => "Contact callsign",
             TextFor::ContactName => "Contact name",
             TextFor::ReplyTo => "Reply to",
+            TextFor::SpotName(_) => "Location name",
+            TextFor::SpotLat(_) => "Latitude",
+            TextFor::SpotLon(_) => "Longitude",
+            TextFor::SpotRadius(_) => "Radius m",
+            TextFor::SpotLabel(_, _) => "Freq and label",
         }
     }
 
@@ -94,6 +109,8 @@ impl TextFor {
             TextFor::GridFixed | TextFor::GridWaypoint => 6,
             TextFor::Capcode => 7,
             TextFor::Clock => 12,
+            TextFor::SpotLon(_) => 11,
+            TextFor::SpotLat(_) | TextFor::SpotRadius(_) => 10,
             _ => 16,
         }
     }
@@ -122,13 +139,14 @@ impl TextFor {
             TextFor::ReplyTo => Buf::from(app.aprs_cfg().reply_to_text()),
             TextFor::ContactCall => Buf::from(app.contact_call.as_bytes()),
             TextFor::ContactName => store.data().contact_of(app.contact_call.as_bytes()).map_or(Buf::new(), |c| Buf::from(c.name.as_bytes())),
+            TextFor::SpotName(_) | TextFor::SpotLat(_) | TextFor::SpotLon(_) | TextFor::SpotRadius(_) | TextFor::SpotLabel(_, _) => super::spots::current(self),
         }
     }
 
     fn kind(self) -> Kind {
         match self {
             TextFor::Callsign | TextFor::GridFixed | TextFor::GridWaypoint | TextFor::ContactCall => Kind::Caps,
-            TextFor::Capcode | TextFor::Clock => Kind::Digits,
+            TextFor::Capcode | TextFor::Clock | TextFor::SpotRadius(_) => Kind::Digits,
             TextFor::AprsPath => Kind::Path,
             TextFor::ReplyTo => Kind::Pattern,
             TextFor::ChannelName | TextFor::Channel(_) | TextFor::SaveName | TextFor::ContactName => Kind::Name,
@@ -251,6 +269,8 @@ pub(crate) fn tap(b: &mut Buf<16>, max: usize, mode: u8, d: u8, last: u8, at: u3
         b.push(&[c]);
     } else if b.len() < max {
         b.push(&keys[..1]);
+    } else {
+        return (0, now); // full: refused, so the key again must not change the last character (KEY-12)
     }
     (d + 1, now)
 }
@@ -414,6 +434,11 @@ fn keep(to: TextFor, app: &mut App, store: &impl ChannelStore) {
         TextFor::ReplyTo => {
             // APRS-57.1: empty is everyone, as *
             app.set_aprs_reply_to(if t.is_empty() { b"*".as_slice() } else { t.as_bytes() });
+        }
+        TextFor::SpotName(_) | TextFor::SpotLat(_) | TextFor::SpotLon(_) | TextFor::SpotRadius(_) | TextFor::SpotLabel(_, _) => {
+            if !super::spots::typed(app, to, t.as_bytes()) {
+                return;
+            }
         }
         TextFor::AprsPath => {
             // APRS-26: up to 2 entries like WIDE2-1, chosen at once

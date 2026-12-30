@@ -572,6 +572,7 @@
   list Ui
   | screen Home "Home" title=""
   | state frame=0 ago=16600 dark=0 locked=0 active=B keyed=- remote=0 mode=off fm=0 leave=0 theme=0
+  | si4732 on=0 sent=0 tune=0
   | bar lock=0 scan=0 watch=0 inbox=0 alert=0 gps=off bt_on=0 bt=0 supply=7900 tier=2 dry=0 lpm=0 vox=0 spk=0 mcu=0 switches=0 held_us=0 why=0 clock=14:32 utc=0 call=""
   | card A active=0 head="VFO · VHF" state="off" freq=146.52000 name="" mode="AM" tone="D023I*" shift="SPLIT" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
   | card B active=1 head="VFO · UHF" state="idle" freq=443.47500 name="" mode="FM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
@@ -667,17 +668,18 @@
 > dump
   writes false
   dump
-  | # Ferrite dump v1, firmware 0.9.19
+  | # Ferrite dump v1, firmware 0.9.20
   | # One command per line, as typed after : in the terminal; :load reads it back. # starts a note.
   | # Channels and zones are merged by number: lines replace what they name, nothing else is deleted.
   | # Settings, by their numbers in the radio's menu
   | set 0 1 1 Off                     # Watch
   | set 0 1 2 5 s                     # Resume
   | set 0 1 3 Every 2 s               # Priority check
-  | set 0 1 6 1 1 min                 # Pause time
-  | set 0 1 6 2 Up                    # Direction
-  | set 0 1 6 3 Off                   # Scan inputs
-  | set 0 1 6 4 Last hit              # Return to
+  | set 0 1 6 Off                     # Dual scan
+  | set 0 1 7 1 1 min                 # Pause time
+  | set 0 1 7 2 Up                    # Direction
+  | set 0 1 7 3 Off                   # Scan inputs
+  | set 0 1 7 4 Last hit              # Return to
   | set 0 2 4 Name                    # Channel shows
   | set 0 2 5 50 km                   # Local zone
   | set 0 2 6 1 100 kHz               # Step
@@ -945,17 +947,18 @@
 > dump
   writes false
   dump
-  | # Ferrite dump v1, firmware 0.9.19
+  | # Ferrite dump v1, firmware 0.9.20
   | # One command per line, as typed after : in the terminal; :load reads it back. # starts a note.
   | # Channels and zones are merged by number: lines replace what they name, nothing else is deleted.
   | # Settings, by their numbers in the radio's menu
   | set 0 1 1 Off                     # Watch
   | set 0 1 2 5 s                     # Resume
   | set 0 1 3 Every 2 s               # Priority check
-  | set 0 1 6 1 1 min                 # Pause time
-  | set 0 1 6 2 Up                    # Direction
-  | set 0 1 6 3 Off                   # Scan inputs
-  | set 0 1 6 4 Last hit              # Return to
+  | set 0 1 6 Off                     # Dual scan
+  | set 0 1 7 1 1 min                 # Pause time
+  | set 0 1 7 2 Up                    # Direction
+  | set 0 1 7 3 Off                   # Scan inputs
+  | set 0 1 7 4 Last hit              # Return to
   | set 0 2 4 Name                    # Channel shows
   | set 0 2 5 50 km                   # Local zone
   | set 0 2 6 1 100 kHz               # Step

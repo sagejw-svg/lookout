@@ -114,6 +114,9 @@ impl App {
 
     /// The station the SI4732 plays (10 kHz): the broadcast slot's frequency, else the FM screen's last one.
     pub fn fm_freq(&self) -> u16 {
+        if self.v5.survey_on {
+            return crate::screens::lookout5::survey_khz(self);
+        }
         match self.radio.bcast {
             Some(s) => (self.tuned_freq(s) / 1000) as u16,
             None => self.set.fm_freq,
@@ -159,7 +162,10 @@ impl App {
         if self.radio.fm_on && self.radio.fm_seek_at.is_none() && f != self.radio.fm_sent {
             self.out.push(RadioCmd::Broadcast(BroadcastCmd::Fm(f)));
             self.radio.fm_sent = f;
-            self.set.fm_freq = f;
+            // The survey walks its own frequencies. The user's last FM station stays put.
+            if !self.v5.survey_on {
+                self.set.fm_freq = f;
+            }
         }
     }
 

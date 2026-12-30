@@ -517,15 +517,26 @@ pub async fn task() {
         let now = (boot::shows_card(&info), states);
         let ms = start.elapsed().as_millis() as u32;
         match shown {
-            Some((card_shown, _)) if card_shown == now.0 && shown != Some(now) => boot::update(&mut lcd, &info),
+            Some((card_shown, _)) if card_shown && card_shown == now.0 && shown != Some(now) => boot::update(&mut lcd, &info),
+            Some(_) if shown != Some(now) => {
+                let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
+                ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
+            }
             Some(_) if shown == Some(now) => {}
-            _ if animating => boot::draw_at(&mut lcd, &info, ms),
-            _ => boot::draw(&mut lcd, &info),
+            _ if animating => {
+                let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
+                ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
+            }
+            _ => {
+                let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
+                ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
+            }
         }
-        // BOOT-18: the next frame (the last one, at ANIM_MS or after, is the still screen's logo and wordmark).
+        // Lookout's sweep runs for the logo's 1.5 s. It does not lengthen the boot. The owner card stays Ferrite's.
         if animating && shown.is_some() {
-            boot::frame(&mut lcd, &info, ms);
-            animating = ms < boot::ANIM_MS;
+            let build = ferrite_ui::lookout_boot::build_line(cfg!(feature = "tx"), cfg!(feature = "bringup"));
+            ferrite_ui::lookout_boot::draw(&mut lcd, &info, ms, build.as_bytes());
+            animating = ms < boot::LOGO_MS;
         }
         shown = Some(now);
         let done = checks.iter().all(|c| c.state != State::Pending);
@@ -638,10 +649,13 @@ pub async fn task() {
 
     // Hand-off: the whole screen cleared, then the app draws everything once (HOME-2).
     lcd.0.fill(0, 0, W as u16, H as u16, BG);
-    // SAFE-8.3: made in a frame of its own and kept in a static (`emplace`), not built in this task's frame.
-    let app = super::emplace(cortex_m::singleton!(: core::mem::MaybeUninit<App> = core::mem::MaybeUninit::uninit()).unwrap(), || {
-        App::new(set, store::last_alert())
-    });
+    // SAFE-8.3: written field by field into its static, not built on this task's stack or in `emplace`.
+    let app = App::init_in(
+        cortex_m::singleton!(: core::mem::MaybeUninit<App> = core::mem::MaybeUninit::uninit()).unwrap(),
+        set,
+        store::last_alert(),
+    );
+    app.store_ro = cfg!(feature = "bringup");
     app.sat_attach(crate::sat::data(store)); // chapter 28a: the satellites (the store's, SAT-2) and their passes
     // The slots as they were saved (frequencies, VFO settings, the channel each is on, watch, Battery Save).
     store.restore(app);
@@ -665,6 +679,11 @@ pub async fn task() {
     if exit_held && !menu_held {
         app.safe_boot = true;
         app.notice(b"Safe boot", b"scanner and log off");
+    }
+    // After restore and power-on. Not from App::new, so simulator tests that wait past 3 s stay on home.
+    // A PIN, setup, safe boot, or a key already down leaves the radio in normal mode.
+    if !exit_held && !menu_held && !key_seen {
+        ferrite_app::screens::unattended::arm_countdown(app);
     }
     app.redraw_all();
     if cfg!(all(feature = "tx", feature = "bench")) {

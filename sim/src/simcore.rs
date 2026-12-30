@@ -534,6 +534,7 @@ impl SimCore {
     /// Bring-up: refuse every flash write. Reads still work.
     pub fn refuse_flash(&mut self) {
         self.store.nor().refuse = true;
+        self.app.store_ro = true;
     }
 
     /// The flash changed since the last call (time to save the image).
@@ -558,7 +559,8 @@ impl SimCore {
         // BOOT-18: the logo screen animates as on the radio (no sound: the simulator has no DAC).
         self.boot_anim = !boot::shows_card(&info);
         if self.boot_anim {
-            boot::draw_at(&mut self.lcd, &info, 0);
+            let build = ferrite_ui::lookout_boot::build_line(false, false);
+            ferrite_ui::lookout_boot::draw(&mut self.lcd, &info, 0, build.as_bytes());
         } else {
             boot::draw(&mut self.lcd, &info);
         }
@@ -570,8 +572,9 @@ impl SimCore {
         let t = self.now.saturating_sub(self.boot_end.saturating_sub(BOOT_MS));
         let set = *self.app.settings();
         let info = BootInfo { version: VERSION, callsign: set.boot_callsign(), line: set.boot_line(), owner: set.boot_owner(), checks: &CHECKS, note: None };
-        boot::frame(&mut self.lcd, &info, t);
-        self.boot_anim = t < boot::ANIM_MS;
+        let build = ferrite_ui::lookout_boot::build_line(false, false);
+        ferrite_ui::lookout_boot::draw(&mut self.lcd, &info, t, build.as_bytes());
+        self.boot_anim = t < boot::LOGO_MS;
     }
 
     /// The status bar clock: `utc_secs` is UTC now (seconds since 1970).
@@ -614,6 +617,15 @@ impl SimCore {
     /// Whether MENU is held, by key or mouse.
     fn menu_held(&self) -> bool {
         self.face.find(Key::Menu).is_some_and(|i| self.kb_held.contains(&i) || self.mouse == Some(i))
+    }
+
+    /// Start the personal power-up countdown after the boot screen. The web radio calls this.
+    /// Host simulator tests do not, so a test that waits past 3 s stays on the screen it opened.
+    pub fn arm_unattended_boot(&mut self) {
+        if self.booting || self.off || self.menu_held() {
+            return;
+        }
+        ferrite_app::screens::unattended::arm_countdown(&mut self.app);
     }
 
     /// Advance to `now_ms` (since start): boot and power-off timing, the fake radio following the app's commands,
@@ -661,6 +673,10 @@ impl SimCore {
             }
             radio.birdie_only = matches!(app.screen(), ferrite_app::Screen::ScanSig(s) if s.page == 13);
             radio.step(now as f32 / 1000.0, app.active());
+            // Match the radio: `audio made=` counts while a slot squelch is open, not only while the cable listens.
+            if radio.live.slots.iter().any(|s| s.squelch_open) {
+                dev.audio[0] = dev.audio[0].saturating_add(1);
+            }
             if let Some(t) = &self.twin {
                 t.live(&mut radio.live);
                 if t.dry && !app.dry_tx() {
@@ -671,8 +687,7 @@ impl SimCore {
             }
             if let Some(a) = radio.take_same() {
                 app.same_alert(&a.header, a.slot, a.freq); // WX-4: the decoder's alert, over any screen
-                let name = ferrite_core::same::event_name(&a.header.event).unwrap_or("Alert");
-                store.log(&log_event(Src::Same, a.slot, a.freq, name.as_bytes(), &a.header.event)); // INBOX-6
+                store.log(&ferrite_app::data::Event::same(&a)); // INBOX-6
             }
             // The pager decoder (DEC-4, DEC-18): the fake system's pages while a slot sits on 0 4 2's frequency.
             if let Some(p) = radio.take_page(app.pager_wanted(&radio.live)) {

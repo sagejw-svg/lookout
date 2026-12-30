@@ -2,12 +2,11 @@
 //! from public NOAA, FAA, harbor and repeater directories. Frequencies and tones change. A label
 //! names a frequency; it does not mean the station is on the air.
 //!
-//! The Bradley, CA pack is centered on Bradley, CA. Its display name is [`BRADLEY_NAME`], kept in one place
-//! so it can be renamed without touching the frequency list.
+//! The local pack is named Bradley, CA. Its display name is [`BRADLEY_NAME`].
 
 use crate::freq::{mhz, Freq10};
 
-/// Display name of the Bradley, CA pack. Change this string to rename the pack.
+/// Display name of the Bradley, CA pack.
 pub const BRADLEY_NAME: &str = "Bradley, CA";
 
 /// Pack ids stored in the scanner prefs. 0 is off. 6 is every pack.
@@ -80,17 +79,6 @@ const BRADLEY: &[(Freq10, &str)] = &[
     (mhz(460) + 15_000, "Sheriff 460.150"),
 ];
 
-const RAMONA: &[(Freq10, &str)] = &[
-    (mhz(162) + 40_000, "NOAA San Diego"),
-    (mhz(119) + 87_500, "RNM CTAF"),
-    (mhz(132) + 2_500, "RNM ATIS"),
-    (mhz(121) + 65_000, "RNM ground"),
-    (mhz(145) + 30_000, "KD6RSQ 2m"),
-    (mhz(445) + 76_000, "Ramona 70cm"),
-    (mhz(146) + 73_000, "W6NWG 2m"),
-    (mhz(145) + 71_000, "Ramona simplex"),
-];
-
 const MORGAN: &[(Freq10, &str)] = &[
     (mhz(162) + 40_000, "NOAA Bay"),
     (mhz(162) + 55_000, "NOAA SJ/Mtry"),
@@ -110,21 +98,51 @@ pub fn pack_name(pack: u8) -> &'static str {
     match pack {
         1 => "San Diego",
         2 => "Phoenix",
-        3 => BRADLEY_NAME,
-        4 => "Ramona, CA",
+        3 if preset_present(3) => BRADLEY_NAME,
         5 => "Morgan Hill",
         6 => "All packs",
         _ => "Labels off",
     }
 }
 
-/// Pack centers, degrees × 1e7. Public area centers only. Pack 3 is centered on Bradley, CA.
+/// Built-in pack `pack` is in this build. Pack 3 is Bradley, CA. Pack 4 is not in this tree.
+pub fn preset_present(pack: u8) -> bool {
+    match pack {
+        1 | 2 | 5 => true,
+        3 => true,
+        4 => false,
+        _ => false,
+    }
+}
+
+/// Radius used by Auto, metres. A fix inside this circle can select the pack.
+pub fn pack_radius(pack: u8) -> u32 {
+    match pack {
+        1 => 45_000,
+        2 => 40_000,
+        3 => 55_000,
+        4 => 20_000,
+        5 => 25_000,
+        _ => 0,
+    }
+}
+
+/// Rows of a built-in pack, for copying into a user location.
+pub fn pack_rows(pack: u8) -> &'static [(Freq10, &'static str)] {
+    match pack {
+        1 => SD,
+        2 => PHX,
+        3 if preset_present(3) => BRADLEY,
+        5 => MORGAN,
+        _ => &[],
+    }
+}
+
+/// Pack centers, degrees × 1e7. Public area centers only.
 pub fn pack_center(pack: u8) -> Option<(i32, i32)> {
     match pack {
         1 => Some((327_200_000, -1_171_700_000)),
         2 => Some((334_500_000, -1_120_700_000)),
-        3 => Some((358_600_000, -1_208_000_000)),
-        4 => Some((330_400_000, -1_168_700_000)),
         5 => Some((371_300_000, -1_216_500_000)),
         _ => None,
     }
@@ -134,6 +152,9 @@ pub fn pack_center(pack: u8) -> Option<(i32, i32)> {
 pub fn nearest_pack(lat: i32, lon: i32) -> (u8, u32, u16) {
     let mut best = (1u8, u32::MAX, 0u16);
     for pack in 1..=5 {
+        if !preset_present(pack) {
+            continue;
+        }
         let Some((plat, plon)) = pack_center(pack) else { continue };
         let (m, brg) = dist_bearing(lat, lon, plat, plon);
         if m < best.1 {
@@ -148,8 +169,6 @@ pub fn outline(pack: u8) -> &'static [(i16, i16)] {
     match pack {
         1 => &SD_LINE,
         2 => &PHX_LINE,
-        3 => &BRADLEY_LINE,
-        4 => &RAMONA_LINE,
         5 => &MORGAN_LINE,
         _ => &[],
     }
@@ -221,21 +240,6 @@ const PHX_LINE: [(i16, i16); 5] = [
     (3330, -11180),
     (3330, -11230),
 ];
-const BRADLEY_LINE: [(i16, i16); 6] = [
-    (3578, -12095),
-    (3594, -12090),
-    (3600, -12070),
-    (3588, -12055),
-    (3572, -12070),
-    (3578, -12095),
-];
-const RAMONA_LINE: [(i16, i16); 5] = [
-    (3296, -11695),
-    (3310, -11695),
-    (3310, -11678),
-    (3296, -11678),
-    (3296, -11695),
-];
 const MORGAN_LINE: [(i16, i16); 5] = [
     (3705, -12175),
     (3720, -12175),
@@ -249,21 +253,42 @@ pub fn label(pack: u8, f: Freq10) -> Option<&'static str> {
     match pack {
         1 => find(SD, f),
         2 => find(PHX, f),
-        3 => find(BRADLEY, f),
-        4 => find(RAMONA, f),
+        3 if preset_present(3) => find(BRADLEY, f),
         5 => find(MORGAN, f),
         6 => find(SD, f)
             .or_else(|| find(PHX, f))
-            .or_else(|| find(BRADLEY, f))
-            .or_else(|| find(RAMONA, f))
+            .or_else(|| if preset_present(3) { find(BRADLEY, f) } else { None })
             .or_else(|| find(MORGAN, f)),
         _ => None,
     }
 }
 
+/// A label ready to draw: a user label, a preset label, or the band-plan name.
+pub struct Shown {
+    buf: [u8; 20],
+    n: u8,
+    preset: Option<&'static str>,
+}
+
+impl Shown {
+    pub fn as_bytes(&self) -> &[u8] {
+        match self.preset {
+            Some(s) => s.as_bytes(),
+            None => &self.buf[..self.n as usize],
+        }
+    }
+}
+
 /// Pack label when one applies, otherwise the generic band-plan label.
-pub fn shown(pack: u8, f: Freq10) -> &'static str {
-    label(pack, f).unwrap_or_else(|| crate::bandplan::label(f))
+pub fn shown(pack: u8, f: Freq10) -> Shown {
+    if let Some(t) = crate::spots::label(pack, f) {
+        let mut buf = [0u8; 20];
+        let b = t.as_bytes();
+        let n = b.len().min(20);
+        buf[..n].copy_from_slice(&b[..n]);
+        return Shown { buf, n: n as u8, preset: None };
+    }
+    Shown { buf: [0; 20], n: 0, preset: Some(crate::bandplan::label(f)) }
 }
 
 fn find(list: &'static [(Freq10, &'static str)], f: Freq10) -> Option<&'static str> {
@@ -286,20 +311,24 @@ mod tests {
         assert_eq!(label(3, mhz(146) + 73_000), Some("W6FM 2m"));
         assert_eq!(label(3, mhz(154) + 2_500), Some("Sheriff 154.025"));
         assert_eq!(label(3, mhz(460) + 15_000), Some("Sheriff 460.150"));
-        assert_eq!(label(4, mhz(119) + 87_500), Some("RNM CTAF"));
+        assert_eq!(label(4, mhz(119) + 87_500), None);
         assert_eq!(label(5, mhz(124)), Some("SJC tower"));
         assert_eq!(label(0, mhz(162) + 40_000), None);
-        assert_eq!(shown(0, mhz(146) + 52_000), "2m calling");
+        assert_eq!(shown(0, mhz(146) + 52_000).as_bytes(), b"2m calling");
         assert_eq!(label(6, mhz(118) + 30_000), Some("SAN tower"));
-        let (pack, metres, _) = nearest_pack(358_600_000, -1_208_000_000);
-        assert_eq!(pack, 3);
-        assert!(metres < 2_000);
-        assert_eq!(pack_name(pack), BRADLEY_NAME);
+        let (pack, _, _) = nearest_pack(327_200_000, -1_171_700_000);
+        assert_eq!(pack, 1);
     }
 
     #[test]
-    fn bradley_pack_name_is_bradley_ca() {
+    fn bradley_name_is_the_local_pack() {
         assert_eq!(BRADLEY_NAME, "Bradley, CA");
-        assert!(BRADLEY.iter().all(|(_, s)| !s.contains("Bradley")));
+    }
+
+    #[test]
+    fn personal_packs_follow_the_build() {
+        assert!(preset_present(3));
+        assert!(!preset_present(4));
+        assert!(preset_present(1) && preset_present(2) && preset_present(5));
     }
 }

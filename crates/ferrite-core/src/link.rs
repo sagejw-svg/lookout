@@ -267,6 +267,10 @@ pub mod msg {
     /// Lookout activity log (unofficial): start index (u16). The answer is the total (u16), the start (u16),
     /// how many records follow (u8), then that many [`crate::sigint::REC`]-byte records. Read only.
     pub const SIGINT_READ: u8 = 0x65;
+    /// Lookout user locations, read. Payload: op (u8). 0 header, 1..=8 one location, 9..= labels of location op-9.
+    pub const SPOT_READ: u8 = 0x66;
+    /// Lookout user locations, write. Changes location data only: never TX settings, channels or prefs outside the picker mode.
+    pub const SPOT_WRITE: u8 = 0x67;
 }
 
 /// `DATA_READ` and `DATA_WRITE` (LINK-59 – LINK-62, decision 333): their ops and limits. Both refuse calibration
@@ -435,6 +439,16 @@ pub mod event {
     /// next bytes of the screen mirror's stream, as its USB reports carry it (`at32_usbd::screen`). An op can go on
     /// in the next event. A lost event: subscribe again without [`RENEW`], and the whole screen comes.
     pub const SCREEN: u8 = 11;
+    /// Lookout live view (unofficial). `EVENT` kind: a compact Lookout record. The first payload byte after
+    /// the kind is the record (`lookout::STATUS`, `HIT`, `RDS`, `TRI`). Read only.
+    pub const LOOKOUT_EV: u8 = 12;
+    /// `SUBSCRIBE`'s flags bit: this session wants Lookout live events. The session may press keypad
+    /// keys. `TUNE`, writes, and `KEY` payloads that transmit are refused. The mask may be 0.
+    pub const LOOKOUT: u8 = 16;
+    /// Lookout status gap: Bluetooth 500 ms, the cable 200 ms. Hits, RDS and triangulation go when they change,
+    /// still inside the event byte rate.
+    pub const LOOKOUT_GAP_BT_MS: u32 = 500;
+    pub const LOOKOUT_GAP_CABLE_MS: u32 = 200;
     /// [`SCREEN`]'s flag: the stream starts over here, from a SYNC; what was left of an op before it is void.
     pub const SCREEN_START: u8 = 1;
     /// [`SCREEN`] events on their way at most: more overfill the RM-08's module, which then loses bytes. The viewer
@@ -470,6 +484,41 @@ pub mod event {
     /// Events stop when the session has sent nothing for this long ([`super::msg::SUBSCRIBE`] with
     /// [`RENEW`] keeps them going).
     pub const QUIET_MS: u32 = 10_000;
+}
+
+/// Lookout live records (`EVENT` kind [`event::LOOKOUT_EV`]). Little-endian. A status record is 81 bytes:
+/// the 33 cm bar added two bytes, and two a second plus a hit can wait for the next Bluetooth second.
+pub mod lookout {
+    /// Scan position, frequency, RSSI, Close Call lock, GPS, battery, and the twelve band-bar counts.
+    pub const STATUS: u8 = 0;
+    /// One hit as it is logged: frequency, count, RSSI, tone, DTMF, tags, GPS.
+    pub const HIT: u8 = 1;
+    /// One RDS survey station.
+    pub const RDS: u8 = 2;
+    /// Drive-around triangulation: frequency, reading count, estimate, radius, newest reading.
+    pub const TRI: u8 = 3;
+    /// Band bars, in this order: NOAA, Marine, GMRS, MURS, 2 m, 1.25 m, 70 cm, Air, 6 m, Public, 700/800, 33 cm.
+    pub const BANDS: usize = 12;
+    /// Status payload after the kind and record bytes. The last 17 bytes are the active location name.
+    pub const STATUS_LEN: usize = 1 + 2 + 2 + 4 + 2 + 4 + 2 + 1 + 2 + 1 + 4 + 4 + 4 + 2 + 2 + 1 + BANDS * 2 + 1 + 16;
+    /// Hit payload after the kind and record bytes. The last 8 bytes are the frequency label, zero padded.
+    pub const HIT_LEN: usize = 4 + 2 + 2 + 2 + 1 + 8 + 1 + 4 + 4 + 4 + 8;
+    /// RDS payload after the kind and record bytes.
+    pub const RDS_LEN: usize = 2 + 2 + 1 + 1 + 1 + 8 + 18 + 4 + 4;
+    /// Triangulation payload after the kind and record bytes.
+    pub const TRI_LEN: usize = 4 + 1 + 4 + 4 + 4 + 4 + 4 + 2;
+
+    /// Status flags.
+    pub const SCANNING: u8 = 1;
+    pub const CLOSE_LOCK: u8 = 2;
+    pub const GPS_FIX: u8 = 4;
+    pub const PAUSED: u8 = 8;
+    pub const HOLD: u8 = 16;
+
+    /// Hit flags.
+    pub const FRESH: u8 = 1;
+    pub const HIT_GPS: u8 = 2;
+    pub const HIT_CLOSE: u8 = 4;
 }
 
 /// A `LOG_READ` record's fixed part (LINK-42): sequence number (u32), seconds ago (u32), source (u8), slot (u8),
@@ -1321,6 +1370,19 @@ mod tests {
     #[test]
     fn crc_check_value() {
         assert_eq!(crc16(b"123456789"), 0x29B1, "CRC-16/CCITT-FALSE's check value");
+    }
+
+    #[test]
+    fn lookout_records_fit_the_bluetooth_budget() {
+        // Kind + record + payload. Two status records a second, plus a hit, stay under RATE_BT.
+        let status = 2 + lookout::STATUS_LEN;
+        let hit = 2 + lookout::HIT_LEN;
+        assert!(status <= 82, "status {status}");
+        assert!(hit <= 48, "hit {hit}");
+        // Two 81-byte statuses and a hit are 204 bytes. The Bluetooth limiter holds the extra 4 for the next second.
+        assert!(status + hit <= event::RATE_BT as usize, "one status and a hit fit one Bluetooth second");
+        assert_eq!(event::LOOKOUT_EV, 12);
+        assert_eq!(event::LOOKOUT, 16);
     }
 
     #[test]

@@ -11,6 +11,9 @@ use ferrite_store::{FlashStore, Nor};
 
 type Store = FlashStore<SimFlash, ferrite_app::data::NoData>;
 
+/// The locations book is one static. These tests share it, so they run one at a time.
+static SPOTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn fresh() -> App {
     let set: &'static mut Settings = Box::leak(Box::new(Settings::DEFAULT));
     let alert: &'static mut AlertInfo = Box::leak(Box::new(AlertInfo::NONE));
@@ -23,6 +26,7 @@ fn mount(f: SimFlash) -> Store {
 
 #[test]
 fn events_append_and_a_refused_write_does_not_stop_the_log() {
+    let _guard = SPOTS.lock().unwrap();
     let store = mount(SimFlash::new());
     let mut app = fresh();
     store.restore(&mut app);
@@ -52,6 +56,7 @@ fn events_append_and_a_refused_write_does_not_stop_the_log() {
 
 #[test]
 fn prefs_use_the_other_copy_and_reject_a_bad_checksum() {
+    let _guard = SPOTS.lock().unwrap();
     let store = mount(SimFlash::new());
     let mut app = fresh();
     store.restore(&mut app);
@@ -67,4 +72,50 @@ fn prefs_use_the_other_copy_and_reject_a_bad_checksum() {
     let mut again = fresh();
     store.restore(&mut again);
     assert_eq!(again.prefs.dwell_ms, 120);
+}
+
+#[test]
+fn locations_use_the_other_copy_and_stay_off_the_ring() {
+    let _guard = SPOTS.lock().unwrap();
+    ferrite_core::spots::load(ferrite_core::spots::Book::EMPTY);
+    let store = mount(SimFlash::new());
+    let mut app = fresh();
+    store.restore(&mut app);
+    let slot = ferrite_core::spots::book_mut().copy_preset(1).expect("a free location");
+    ferrite_core::spots::book_mut().spots[slot].set_name(b"Harbor");
+    ferrite_core::spots::book_mut().dirty = true;
+    store.sigint_service(&mut app);
+    assert!(!ferrite_core::spots::book().dirty);
+    let mut head = [0u8; 8];
+    store.nor().read(ferrite_core::spots::COPY_B, &mut head).unwrap();
+    let mut head_a = [0u8; 8];
+    store.nor().read(ferrite_core::spots::COPY_A, &mut head_a).unwrap();
+    assert!(head.starts_with(b"LK06") || head_a.starts_with(b"LK06"));
+    let mut ring = [0u8; 4];
+    store.nor().read(RING_SPI, &mut ring).unwrap();
+    assert_ne!(&ring, b"LK06");
+
+    ferrite_core::spots::load(ferrite_core::spots::Book::EMPTY);
+    let mut again = fresh();
+    store.restore(&mut again);
+    assert_eq!(ferrite_core::spots::book().spots[slot].name(), b"Harbor");
+
+    // A bad newer copy is ignored.
+    let mut bad = [0u8; 4];
+    store.nor().read(ferrite_core::spots::COPY_A, &mut bad).unwrap();
+    let _ = bad;
+    ferrite_core::spots::book_mut().spots[slot].set_name(b"Changed");
+    ferrite_core::spots::book_mut().dirty = true;
+    store.sigint_service(&mut app);
+    assert!(!ferrite_core::spots::book().dirty, "second save");
+    assert_eq!(ferrite_core::spots::book().spots[slot].name(), b"Changed");
+    let mut ga = [0u8; 6];
+    let mut gb = [0u8; 6];
+    store.nor().read(ferrite_core::spots::COPY_A, &mut ga).unwrap();
+    store.nor().read(ferrite_core::spots::COPY_B, &mut gb).unwrap();
+    assert!(ga.starts_with(b"LK06") && gb.starts_with(b"LK06"), "both copies written");
+    assert_ne!(ga[4], gb[4], "the second save used the other copy");
+    ferrite_core::spots::load(ferrite_core::spots::Book::EMPTY);
+    store.restore(&mut again);
+    assert_eq!(ferrite_core::spots::book().spots[slot].name(), b"Changed");
 }

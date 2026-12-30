@@ -81,9 +81,8 @@ pub fn take() -> [u32; N] {
 /// The draw table (bench builds, Dec 16, 2026): each screen's redraws, its first one after a change of screen apart
 /// from its live updates: count, longest and total in microseconds, for the terminal's `draws`. Kept by name (the
 /// screen's `&'static str`), [`DRAW_SCREENS`] of them (a screen past the last isn't counted); the UI task is the
-/// only writer. 48 rows (1.5 KB of RAM): at 64, Ferrite XL's bench build was 176 B over its stack budget
-/// (tools/stackcheck.py).
-pub const DRAW_SCREENS: usize = 48;
+/// only writer. 12 rows: the bring-up stack needs the RAM for user locations. A screen past the twelfth is not counted.
+pub const DRAW_SCREENS: usize = 12;
 struct DrawRow {
     name: core::sync::atomic::AtomicPtr<u8>,
     len: AtomicU32,

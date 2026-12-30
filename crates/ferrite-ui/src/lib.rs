@@ -32,6 +32,7 @@ pub mod aprs_sym;
 pub mod assets;
 pub mod boot;
 pub mod bootanim;
+pub mod lookout_boot;
 pub mod canvas;
 #[cfg(feature = "clipcheck")]
 pub mod clipcheck;

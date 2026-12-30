@@ -4,5 +4,5 @@ Description=Pull Lookout events into the console drop file
 [Service]
 Type=oneshot
 # Edit the path to this checkout. The drop path defaults to
-# /var/lib/lookout/radtel_events.json and must be writable by this user.
+# /var/lib/piconsole/cache/radtel_events.json and must be writable by this user.
 ExecStart=/usr/bin/python3 %h/lookout/tools/lookout_sync.py --watch

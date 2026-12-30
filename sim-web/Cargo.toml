@@ -13,6 +13,8 @@ crate-type = ["cdylib"]
 [features]
 # The RM-08 (ferrite_core::model): the web sim for its 320 x 240 screen.
 radio-rm08 = ["ferrite-sim/radio-rm08"]
+# Public Lookout simulator, matching the public images.
+public = ["ferrite-sim/public"]
 
 [dependencies]
 ferrite-core.workspace = true

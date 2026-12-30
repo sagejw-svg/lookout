@@ -16,7 +16,7 @@ use ferrite_ui::text::Buf;
 use ferrite_ui::widgets as w;
 use ufmt::uwrite;
 
-const TOOLS: [&[u8]; 8] = [
+const TOOLS: [&[u8]; 10] = [
     b"RDS survey",
     b"Triangulate",
     b"Yagi bearing",
@@ -25,7 +25,13 @@ const TOOLS: [&[u8]; 8] = [
     b"Overnight",
     b"Morning summary",
     b"LoRa watch",
+    b"Close Call",
+    b"Unattended",
 ];
+
+/// Page each tools row opens. The rows and the page numbers are not the same sequence.
+/// Unattended opens its settings. The rotation itself is started from that page.
+const TOOL_PAGE: [u8; 10] = [25, 26, 27, 29, 30, 31, 32, 33, 21, 38];
 
 /// Handle a key on a v5 page. Returns the updated scan state.
 pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -> SigScan {
@@ -35,15 +41,72 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
             s.page = 32;
         }
         Key::Exit if s.page == 24 => s.page = 0,
+        Key::Exit if s.page == 38 => {
+            s.seg = 0;
+            s.at = 0;
+            s.page = 24;
+        }
         Key::Exit => {
             stop_tools(app);
             s.page = 24;
         }
-        Key::Up if s.page == 24 => s.sel = s.sel.saturating_sub(1),
-        Key::Down if s.page == 24 => s.sel = (s.sel + 1).min(TOOLS.len() as u16 - 1),
-        Key::Up if s.page == 25 && app.v5.station_n > 0 => s.sel = s.sel.saturating_sub(1),
-        Key::Down if s.page == 25 && app.v5.station_n > 0 => s.sel = (s.sel + 1).min(app.v5.station_n as u16 - 1),
-        Key::Menu if s.page == 24 => s.page = 25 + s.sel.min(7) as u8,
+        Key::Up if s.page == 24 => s.sel = (s.sel + 1).min(TOOLS.len() as u16 - 1),
+        Key::Down if s.page == 24 => s.sel = s.sel.saturating_sub(1),
+        Key::Up if s.page == 38 => s.sel = (s.sel + 1).min(6),
+        Key::Down if s.page == 38 => s.sel = s.sel.saturating_sub(1),
+        Key::Menu if s.page == 38 && s.sel == 0 => {
+            super::unattended::start(app);
+            return match app.screen {
+                Screen::ScanSig(s) => s,
+                _ => s,
+            };
+        }
+        Key::Menu | Key::Left | Key::Right if s.page == 38 => {
+            unattended_change(app, s.sel, key != Key::Left);
+        }
+        Key::Left if s.page == 33 => {
+            app.v5.lora_sel = app.v5.lora_sel.checked_sub(1).unwrap_or(lookout5::LORA_PRESETS.len() as u8 - 1);
+            app.v5.lora_heard = false;
+            app.sigint_tuned = false;
+        }
+        Key::Right if s.page == 33 => {
+            app.v5.lora_sel = (app.v5.lora_sel + 1) % lookout5::LORA_PRESETS.len() as u8;
+            app.v5.lora_heard = false;
+            app.sigint_tuned = false;
+        }
+        Key::Up if s.page == 25 => s.sel = (s.sel + 1).min(app.v5.station_n as u16),
+        Key::Down if s.page == 25 => s.sel = s.sel.saturating_sub(1),
+        Key::Up | Key::Menu if s.page == 33 => {
+            app.v5.lora_sel = (app.v5.lora_sel + 1) % lookout5::LORA_PRESETS.len() as u8;
+            app.v5.lora_heard = false;
+            app.sigint_tuned = false;
+        }
+        Key::Menu if s.page == 29 => {
+            app.v5.dsc_heard = false;
+            app.sigint_tuned = false;
+        }
+        Key::Up | Key::Menu if matches!(s.page, 26 | 32) => {
+            stop_tools(app);
+            s.page = 24;
+        }
+        Key::Up if matches!(s.page, 27..=31) => {
+            stop_tools(app);
+            s.page = 24;
+        }
+        Key::Menu if s.page == 24 => {
+            let page = TOOL_PAGE[s.sel.min(9) as usize];
+            if page == 21 {
+                app.v5.close_from = 24;
+                s.hold = 0;
+                s.close_look = false;
+                s.seg = 0;
+                app.sigint_tuned = false;
+            }
+            s.page = page;
+            if page == 38 {
+                s.sel = 0;
+            }
+        }
         Key::Menu if s.page == 25 => {
             if app.v5.survey_on {
                 app.v5.survey_on = false;
@@ -134,8 +197,14 @@ fn survey_tick(app: &mut App, live: &LiveAll) {
         app.v5.sweep_at = app.now;
         return;
     }
-    let ModeLive::Fm { freq, ps, rt, rssi, pty, pi, .. } = live.mode else { return };
+    // The chip can drop out when the lease is not renewed, or when the slot is not on broadcast.
+    // Either way the survey tunes again instead of waiting on a mode that is no longer FM.
+    let ModeLive::Fm { freq, ps, rt, rssi, pty, pi, .. } = live.mode else {
+        app.sigint_tuned = false;
+        return;
+    };
     if freq != tune_khz(app) {
+        app.sigint_tuned = false;
         return;
     }
     let waited = app.now.wrapping_sub(app.v5.sweep_at);
@@ -203,6 +272,11 @@ fn survey_tick(app: &mut App, live: &LiveAll) {
 }
 
 fn tune_khz(app: &App) -> u16 {
+    survey_khz(app)
+}
+
+/// FM frequency the survey wants now, in 10 kHz units.
+pub fn survey_khz(app: &App) -> u16 {
     match app.v5.survey_phase {
         2 => app.v5.survey_khz.saturating_sub(15),
         3 => app.v5.survey_khz.saturating_add(15),
@@ -302,10 +376,11 @@ fn watch_tick(app: &mut App, live: &LiveAll, freq: Freq10, kind: u8) {
 }
 
 fn lora_tick(app: &mut App, live: &LiveAll) {
-    if !ferrite_core::freq::receivable(lookout5::LORA_FREQ) {
+    let (_, freq) = lookout5::lora_preset(app.v5.lora_sel);
+    if !ferrite_core::freq::receivable(freq) {
         return;
     }
-    watch_tick(app, live, lookout5::LORA_FREQ, sigint::KIND_LORA);
+    watch_tick(app, live, freq, sigint::KIND_LORA);
 }
 
 fn night_tick(app: &mut App, live: &LiveAll) {
@@ -384,6 +459,7 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, live: &LiveAll) {
         31 => draw_night(app, lcd),
         32 => draw_morning(app, lcd),
         33 => draw_lora(app, lcd, live),
+        38 => draw_unattended(app, lcd, s.sel),
         _ => {}
     }
 }
@@ -398,10 +474,58 @@ fn line(lcd: &mut impl Panel, y: i32, text: &[u8]) {
 
 fn draw_tools(lcd: &mut impl Panel, s: SigScan) {
     title(lcd, b"Lookout tools");
-    for (i, name) in TOOLS.iter().enumerate() {
-        let y = 52 + i as i32 * 22;
-        let color = if i as u16 == s.sel { BLUE } else { TEXT };
+    let visible = 8usize;
+    let first = (s.sel as usize).saturating_sub(visible - 1);
+    for (row, name) in TOOLS.iter().enumerate().skip(first).take(visible) {
+        let y = 48 + (row - first) as i32 * 22;
+        let color = if row as u16 == s.sel { BLUE } else { TEXT };
         w::field(lcd, 8, W - 16, y, y + 20, y + 16, name, &w::st(&BODY, color, BG, Align::Left));
+    }
+}
+
+fn unattended_change(app: &mut App, sel: u16, up: bool) {
+    match sel {
+        1 => app.prefs.scan_wx = !app.prefs.scan_wx,
+        2 => app.prefs.listen_dark = !app.prefs.listen_dark,
+        3 => app.prefs.unattended_boot = !app.prefs.unattended_boot,
+        4 => {
+            let v = app.prefs.unattended_dwell_s;
+            app.prefs.unattended_dwell_s = if up { (v + 5).min(120) } else { v.saturating_sub(5).max(5) };
+        }
+        5 => {
+            let v = app.prefs.unattended_batt;
+            app.prefs.unattended_batt = if up { (v + 5).min(50) } else { v.saturating_sub(5).max(5) };
+        }
+        6 => app.prefs.unattended_duty = !app.prefs.unattended_duty,
+        _ => return,
+    }
+    app.prefs.dirty = true;
+}
+
+fn draw_unattended(app: &App, lcd: &mut impl Panel, sel: u16) {
+    title(lcd, b"Unattended");
+    let mut dwell = Buf::<8>::new();
+    let _ = uwrite!(dwell, "{} s", app.prefs.unattended_dwell_s);
+    let mut batt = Buf::<8>::new();
+    let _ = uwrite!(batt, "{}%", app.prefs.unattended_batt);
+    let rows = [
+        (b"Start".as_slice(), b"OK".as_slice()),
+        (b"Scan WX".as_slice(), if app.prefs.scan_wx { b"On".as_slice() } else { b"Off".as_slice() }),
+        (b"Listen dark".as_slice(), if app.prefs.listen_dark { b"On".as_slice() } else { b"Off".as_slice() }),
+        (b"Power-up".as_slice(), if app.prefs.unattended_boot { b"On".as_slice() } else { b"Off".as_slice() }),
+        (b"Dwell".as_slice(), dwell.as_bytes()),
+        (b"Stop at".as_slice(), batt.as_bytes()),
+        (b"Duty".as_slice(), if app.prefs.unattended_duty { b"On".as_slice() } else { b"Off".as_slice() }),
+    ];
+    for (i, (name, val)) in rows.iter().enumerate() {
+        let y = 46 + i as i32 * 28;
+        let color = if sel as usize == i { BLUE } else { TEXT };
+        w::field(lcd, 8, 140, y, y + 22, y + 16, name, &w::st(&BODY, color, BG, Align::Left));
+        w::field(lcd, 148, 84, y, y + 22, y + 16, val, &w::st(&BODY, color, BG, Align::Left));
+    }
+    line(lcd, 250, b"Long BACK ends the watch");
+    if app.store_ro {
+        line(lcd, 270, b"Bring-up: not saved");
     }
 }
 
@@ -545,14 +669,19 @@ fn draw_morning(app: &App, lcd: &mut impl Panel) {
 
 fn draw_lora(app: &App, lcd: &mut impl Panel, live: &LiveAll) {
     title(lcd, b"LoRa watch");
-    if !ferrite_core::freq::receivable(lookout5::LORA_FREQ) {
+    let (name, freq) = lookout5::lora_preset(app.v5.lora_sel);
+    if !ferrite_core::freq::receivable(freq) {
         line(lcd, 56, b"Cannot hear 902-928");
         line(lcd, 80, b"Watch skipped");
         return;
     }
-    line(lcd, 52, b"906.875 activity only");
-    line(lcd, 76, b"902-928 PLL range");
-    line(lcd, 100, b"Analog path untested");
+    let mut preset = Buf::<28>::new();
+    let mhz = freq / 100_000;
+    let khz = (freq / 100) % 1000;
+    let _ = uwrite!(preset, "{} {}.{}", name, mhz, khz);
+    line(lcd, 52, preset.as_bytes());
+    line(lcd, 76, b"Left/Right preset");
+    line(lcd, 100, b"Activity only, untested");
     let rssi = live.slots[app.active as usize].rssi_raw;
     let mut b = Buf::<28>::new();
     let _ = uwrite!(b, "RSSI {}", rssi);
