@@ -452,7 +452,7 @@ fn text_entry_names_a_channel() {
     assert_eq!(t.app.screen(), Screen::ChEdit(ChEdit::slot(1)));
     assert_eq!(t.app.slot(0).ch.unwrap().name(), b"Hi ");
     assert!(matches!(t.writes()[..], [ChanWrite::Put { ch, from: None }] if ch.name() == b"Hi "));
-    assert!(t.app.callsign().is_empty(), "a channel name is never the callsign");
+    assert_eq!(t.app.callsign(), b"NOCALL", "a channel name is never the callsign");
 }
 
 /// Text entry for the callsign (Dest::Text(Callsign)) sets only the callsign; for Save as channel's name, the
@@ -985,13 +985,13 @@ fn region_start_off_us_frequencies() {
         (Region::Us, 14_652_000, 44_347_500),
         (Region::Canada, 14_652_000, 44_347_500),
         (Region::Australia, 14_652_000, 44_347_500),
-        (Region::Uk, 14_550_000, 43_350_000),
-        (Region::Europe, 14_550_000, 43_350_000),
-        (Region::Japan, 14_550_000, 43_350_000),
-        (Region::NewZealand, 14_652_000, 43_350_000),
-        (Region::Other, 14_550_000, 43_350_000),
-        (Region::LatinAmerica, 14_652_000, 43_350_000),
-        (Region::Philippines, 14_550_000, 43_350_000),
+        (Region::Uk, 14_652_000, 44_347_500),
+        (Region::Europe, 14_652_000, 44_347_500),
+        (Region::Japan, 14_652_000, 44_347_500),
+        (Region::NewZealand, 14_652_000, 44_347_500),
+        (Region::Other, 14_652_000, 44_347_500),
+        (Region::LatinAmerica, 14_652_000, 44_347_500),
+        (Region::Philippines, 14_652_000, 44_347_500),
     ] {
         let mut t = T::new();
         t.app.settings_mut().set_region(Some(r));

@@ -28,6 +28,7 @@ fn toast_head(t: &T) -> std::string::String {
 #[test]
 fn setup_runs_and_writes_settings() {
     let mut t = T::new();
+    t.app.set.set_callsign(b"");
     menu0(&mut t, &[9, 7, 1]);
     assert!(matches!(t.app.screen(), Screen::Setup(Setup { page: 0, .. })));
     t.tap(Key::Menu); // page 2: callsign
@@ -110,17 +111,10 @@ fn extend_tx_warns_once() {
     t.tap(Key::Digit(4));
     assert_eq!(t.app.screen(), Screen::Group(Group { g: 8, sub: 8, row: 3 }));
     t.knob(1);
-    assert!(matches!(t.app.screen(), Screen::ExtendTx(_)));
-    t.tap(Key::Exit); // keep off
-    assert!(!t.app.settings().extend_tx);
-    assert_eq!(t.app.screen(), Screen::Group(Group { g: 8, sub: 8, row: 3 }));
-    t.knob(1);
-    t.tap(Key::Menu); // turn on
-    assert!(t.app.settings().extend_tx);
-    t.knob(1); // off
-    t.knob(1); // on again: no warning the second time
-    assert!(t.app.settings().extend_tx);
+    assert!(!t.app.settings().extend_tx, "Lookout keeps Extend TX off");
     assert!(matches!(t.app.screen(), Screen::Group(_)));
+    t.knob(1);
+    assert!(!t.app.settings().extend_tx);
 }
 
 /// TX-48, SBAR-22: Dry TX (0 8 8 5) turns on and off on the radio's menu, at once (no warning), shows "DRY" in the

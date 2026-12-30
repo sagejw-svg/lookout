@@ -329,6 +329,8 @@ struct Radio {
     /// Each chip's noise floor (dBm), a slow average of its RSSI with the squelch closed (the fast pass's
     /// reference).
     floor: [i16; 2],
+    /// Fast-pass margin above [`Self::floor`], dB. Ferrite's default is 10; Lookout can set 6–20.
+    scan_margin: i16,
     /// Monitor latched, a bit per slot (SQL-2).
     monitor: u8,
     /// SQL-13.1: each slot's carrier as the squelch last decided it (not level 0's open, not monitor).
@@ -1034,6 +1036,7 @@ fn make(slot: &'static mut core::mem::MaybeUninit<Radio>, bus: I2c) -> &'static 
             keep: 0,
             aprs_slots: 0,
             floor: [-125; 2],
+            scan_margin: FAST_MARGIN_DB,
             monitor: 0,
             carrier: 0,
             user_mute: 0,

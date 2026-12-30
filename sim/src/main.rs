@@ -438,6 +438,97 @@ fn main() {
     app.open(ferrite_app::screens::nav::Dest::Counter);
     shot!(2500, "counter");
     home(&mut app, &mut t);
+    // Activity scan: MENU 0 4 9, receive only.
+    app.open(ferrite_app::screens::nav::Dest::ActivityScan);
+    shot!(800, "activity-scan");
+    for (i, (mhz, dbm, n)) in [(146.520, -72, 6), (156.800, -81, 3), (162.400, -90, 1), (446.000, -68, 4), (121.500, -95, 1)].iter().enumerate() {
+        let freq = (*mhz * 100_000.0) as u32;
+        for k in 0..*n {
+            let hit = ferrite_core::sigint::Hit::heard(freq, 10 + i as u32 * 20 + k, 8 * 60 + i as u16 * 40, *dbm + k as i16, 1000, *b"\0\0\0\0\0\0\0\0", 0);
+            app.sigint.note(hit);
+        }
+    }
+    press(&mut app, Key::Digit(5), 400, &mut t);
+    shot!(400, "activity-bands");
+    press(&mut app, Key::Digit(5), 400, &mut t);
+    shot!(400, "activity-busiest");
+    press(&mut app, Key::Digit(5), 400, &mut t);
+    shot!(400, "activity-hours");
+    press(&mut app, Key::Digit(2), 400, &mut t);
+    shot!(400, "activity-log");
+    press(&mut app, Key::Menu, 400, &mut t);
+    shot!(400, "activity-hit");
+    press(&mut app, Key::Exit, 400, &mut t);
+    press(&mut app, Key::Digit(4), 400, &mut t);
+    shot!(400, "activity-profiles");
+    press(&mut app, Key::Exit, 400, &mut t);
+    press(&mut app, Key::Digit(6), 400, &mut t);
+    shot!(400, "activity-settings");
+    home(&mut app, &mut t);
+    app.open_scan_page(15);
+    shot!(400, "activity-packs");
+    home(&mut app, &mut t);
+    app.open_scan_page(11);
+    shot!(400, "activity-selftest");
+    home(&mut app, &mut t);
+    app.open_scan_page(12);
+    shot!(400, "activity-birdie");
+    app.open_scan_page(13);
+    shot!(400, "activity-birdie-search");
+    app.prefs.birdie_note(ferrite_core::freq::mhz(145), -68);
+    app.prefs.birdie_note(ferrite_core::freq::mhz(440), -68);
+    app.open_scan_page(14);
+    shot!(400, "activity-birdie-list");
+    home(&mut app, &mut t);
+    app.open_scan_page(17);
+    shot!(1200, "activity-gps");
+    app.open_scan_page(18);
+    shot!(800, "activity-gps-map");
+    app.open_scan_page(19);
+    shot!(800, "activity-gps-sats");
+    app.open_scan_page(20);
+    // The shot harness uses the fake radio, not the window simulator, so the sample sentences are fed here.
+    app.note_nmea(b"$GNGGA,183205.00,4525.2900,N,07541.8320,W,1,09,0.9,74.0,M,-34.0,M,,*00");
+    app.note_nmea(b"$GNRMC,183205.00,A,4525.2900,N,07541.8320,W,0.0,0.0,291226,,,A*00");
+    app.note_nmea(b"$GNGSA,A,3,02,05,12,13,15,20,21,24,29,,,,1.4,0.9,1.1*00");
+    app.note_nmea(b"$GPGSV,2,1,08,02,61,045,42,05,38,120,38,06,22,250,22,12,71,310,44*00");
+    shot!(400, "activity-gps-nmea");
+    app.open_scan_page(22);
+    shot!(400, "activity-closecall-set");
+    app.open_scan_page(23);
+    app.show_close_alert(ferrite_core::freq::mhz(146) + 52_000, -48);
+    shot!(400, "activity-closecall");
+    home(&mut app, &mut t);
+    app.open_scan_page(24);
+    shot!(400, "v5-tools");
+    let mut st = ferrite_core::lookout5::Station::EMPTY;
+    st.freq = 10_050;
+    st.ps = *b"LOOKOUT ";
+    st.rt[..8].copy_from_slice(b"HD HINT ");
+    st.pi = 0x1234;
+    st.pty = 10;
+    st.rssi = 48;
+    st.hd = true;
+    app.v5.note_station(st);
+    app.open_scan_page(25);
+    shot!(400, "v5-rds");
+    app.open_scan_page(26);
+    shot!(400, "v5-rds-station");
+    app.open_scan_page(27);
+    shot!(400, "v5-triangulate");
+    app.open_scan_page(28);
+    shot!(400, "v5-bearing");
+    app.open_scan_page(29);
+    shot!(600, "v5-dsc");
+    app.open_scan_page(30);
+    shot!(400, "v5-repeater");
+    app.open_scan_page(31);
+    shot!(400, "v5-overnight");
+    app.open_scan_page(32);
+    shot!(400, "v5-morning");
+    app.open_scan_page(33);
+    shot!(600, "v5-lora");
+    home(&mut app, &mut t);
     // FM broadcast and HF mode: group D's shots.
     // The alert: group D's shot, as in the mock-up.
     // Squelch: SIDE1 held, the knob turned.

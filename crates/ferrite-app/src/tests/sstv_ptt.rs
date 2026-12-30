@@ -14,9 +14,7 @@ fn sending() -> T {
     let mut t = T::new();
     t.app.radio.tx_built = true;
     t.app.set_region(Some(Region::Us), false);
-    for &b in b"VE7GPL" {
-        t.app.set.callsign.push(b);
-    }
+    t.app.set.set_callsign(b"VE7GPL");
     t.open(Dest::Sstv);
     assert!(matches!(t.app.screen(), Screen::Sstv(_)));
     t.app.sstv_send(8, TEST_CARD);

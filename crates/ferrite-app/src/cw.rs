@@ -31,6 +31,7 @@ impl App {
             return None;
         }
         self.cw_logged = (h, now.max(1));
+        self.lookout_hear(ferrite_core::sigint::KIND_CW, d.freq, -80);
         Some(Event { part: 0, src: Src::Cw, ago_s: 0, freq: d.freq, slot: d.slot, unread: false, id: 0, x: 0, y: 0, pos: None, name: Buf::from(call), text: Buf::from(text.as_bytes()) })
     }
 }

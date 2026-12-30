@@ -609,7 +609,7 @@ mod tests {
         assert_eq!(c.keyed_retune(up + 1_000, Region::Canada, false, 2), Ok(()), "a Doppler step");
         assert_eq!(c.keyed_retune(0, Region::Canada, false, 2), Err(Refusal::OutOfBand), "a receive-only transponder");
         assert_eq!(c.keyed_retune(mhz(1268), Region::Canada, false, 2), Err(Refusal::OutOfBand), "23 cm");
-        assert_eq!(c.keyed_retune(mhz(406) + 2_500, Region::Canada, true, 2), Err(Refusal::Emergency), "406 MHz, even with Extend TX");
+        assert_eq!(c.keyed_retune(mhz(406) + 2_500, Region::Canada, true, 2), Err(Refusal::OutOfBand), "406 MHz is outside the US amateur bands");
         assert_eq!(c.keyed_retune(mhz(160), Region::Canada, false, 2), Err(Refusal::OutOfBand), "outside the plan");
     }
 
@@ -632,7 +632,7 @@ mod tests {
         let c = TxCal::read(&sector(GAUGE_DEFAULT)).expect("valid");
         assert_eq!(c.keyed_retune(mhz(435), Region::Uk, true, 2), Ok(()));
         assert!(c.keyed_retune(mhz(600), Region::Uk, true, 2).is_err(), "past the hardware");
-        assert_eq!(c.keyed_retune(mhz(600), Region::Uk, true, 2), Err(Refusal::NotCalibrated));
+        assert_eq!(c.keyed_retune(mhz(600), Region::Uk, true, 2), Err(Refusal::OutOfBand));
     }
 
     /// SAT-8.1: every power level has its row on 70 cm: the retune is checked at the key-up's level, whichever.

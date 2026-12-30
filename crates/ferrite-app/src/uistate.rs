@@ -1719,6 +1719,7 @@ pub fn id(s: Screen) -> &'static str {
         Screen::Sstv(_) => "Sstv",
         Screen::Acars(_) => "Acars",
         Screen::Fox(_) => "Fox",
+        Screen::ScanSig(_) => "ScanSig",
         Screen::Text(_) => "Text",
         Screen::Save(_) => "Save",
         Screen::Confirm(_) => "Confirm",

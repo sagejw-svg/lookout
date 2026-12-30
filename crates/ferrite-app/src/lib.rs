@@ -632,6 +632,41 @@ pub struct App {
     pub(crate) link_frames: frames::Frames,
     /// Fox hunt (MENU 0 4 7): the level's history and its short window.
     pub(crate) fox: screens::fox::FoxState,
+    /// Activity scanner hit log (MENU 0 4 9). Header in the free config sector, records in free SPI.
+    pub sigint: ferrite_core::sigint::Log,
+    /// Slot, frequency and mode to put back when the scanner stops holding the receiver.
+    pub(crate) sigint_hold: Option<(u8, Freq10, u8)>,
+    /// Last Battery Save hold from the scanner, app ms.
+    pub(crate) sigint_awake: u32,
+    /// The scanner has tuned the point in `SigScan::at` and is listening.
+    pub(crate) sigint_tuned: bool,
+    /// Scanner settings, ignore list, birdie candidates and the last self-test.
+    pub prefs: ferrite_core::sigint::Prefs,
+    /// Lookout v5 survey, triangulation and watch state. On the radio the rows live in a static.
+    pub v5: ferrite_core::lookout5::Ram,
+    /// EXIT held at power-on: scanner and log writes stay off until the next normal boot.
+    pub safe_boot: bool,
+    /// Last device snapshot the scanner screens use: chips, SI4732, battery mV and percent.
+    pub sigint_dev: (u8, bool, u16, u8),
+    /// Last real GPS fix copied for the scanner: lat, lon, sats in view, sats used. `gps_ok` is false without a fix.
+    pub gps_lat: i32,
+    pub gps_lon: i32,
+    pub gps_ok: bool,
+    pub gps_sats: u8,
+    pub gps_used: u8,
+    /// NMEA sentences seen since power-on, and the last four lines.
+    pub gps_nmea_n: u32,
+    pub nmea: [[u8; 72]; 4],
+    pub nmea_len: [u8; 4],
+    pub nmea_i: u8,
+    /// Milliseconds when the GPS search started, and seconds to the first fix. 0 means not yet.
+    pub gps_search_ms: u32,
+    pub gps_ttff_s: u16,
+    /// Recent fixes for the map trail.
+    pub trail: [(i32, i32); 8],
+    pub trail_n: u8,
+    /// Next Close Call point while a normal scan is running.
+    pub cc_at: u16,
 }
 
 /// Screens remembered for BACK: menu, group, item and one more.
@@ -776,6 +811,28 @@ impl App {
             card: screens::msgcard::Card::NONE,
             link_frames: frames::Frames::new(),
             fox: screens::fox::FoxState::default(),
+            sigint: ferrite_core::sigint::Log::default(),
+            sigint_hold: None,
+            sigint_awake: 0,
+            sigint_tuned: false,
+            prefs: ferrite_core::sigint::Prefs::default(),
+            v5: ferrite_core::lookout5::Ram::new(),
+            safe_boot: false,
+            sigint_dev: (0, false, 0, 0),
+            gps_lat: 0,
+            gps_lon: 0,
+            gps_ok: false,
+            gps_sats: 0,
+            gps_used: 0,
+            gps_nmea_n: 0,
+            nmea: [[0; 72]; 4],
+            nmea_len: [0; 4],
+            nmea_i: 0,
+            gps_search_ms: 0,
+            gps_ttff_s: 0,
+            trail: [(0, 0); 8],
+            trail_n: 0,
+            cc_at: 0,
         };
         app.region_steps(); // VFO-18: the region's step on 2 m and 1.25 m (saved slots bring their own)
         for s in 0..SLOTS as u8 {
@@ -790,6 +847,105 @@ impl App {
 
     pub fn screen(&self) -> Screen {
         self.screen
+    }
+
+    /// The activity scan is stepping. The radio UI ticks faster than the idle 250 ms so a 70 ms step lands on time.
+    /// Open an activity-scanner page. Used by the menu and by the simulator shots.
+    pub fn open_scan_page(&mut self, page: u8) {
+        if let Some(s) = screens::sigint::open_checked(self, page) {
+            self.open_screen(s);
+        }
+    }
+
+    pub fn sigint_fast(&self) -> bool {
+        matches!(self.screen, Screen::ScanSig(s) if (s.page == 13) || (s.page == 21) || (s.page == 11 && s.paused) || matches!(s.page, 27 | 29 | 31 | 33) || (!s.paused && matches!(s.page, 0 | 1 | 4 | 6 | 7 | 8)))
+    }
+
+    /// Show a Close Call alert, for the simulator shot.
+    pub fn show_close_alert(&mut self, freq: ferrite_core::freq::Freq10, rssi: i16) {
+        if let Screen::ScanSig(s) = &mut self.screen {
+            s.page = 23;
+            s.hold = freq;
+            s.rssi = rssi;
+        }
+    }
+
+    /// Record a Ferrite decode in the Lookout log: SAME, APRS, CW ID, or the frequency counter.
+    pub fn lookout_hear(&mut self, kind: u8, freq: ferrite_core::freq::Freq10, rssi: i16) {
+        if self.safe_boot || freq == 0 {
+            return;
+        }
+        let clock = self.radio.minute.0.unwrap_or(0xFFFF);
+        let mut hit = ferrite_core::sigint::Hit::heard(freq, self.now / 1000, clock, rssi, 0, [0; 8], 0);
+        hit.close = kind == ferrite_core::sigint::KIND_COUNTER;
+        if self.prefs.gps_log && self.gps_ok {
+            hit.gps = true;
+            hit.lat = self.gps_lat;
+            hit.lon = self.gps_lon;
+        }
+        self.sigint.note(hit);
+        if let Some(ev) = self.sigint.pending.get_mut(self.sigint.pending_n.saturating_sub(1) as usize) {
+            ev.kind = kind;
+        }
+    }
+
+    /// Keep one raw NMEA line for the Lookout NMEA page.
+    pub fn note_nmea(&mut self, line: &[u8]) {
+        if line.is_empty() {
+            return;
+        }
+        let i = self.nmea_i as usize % 4;
+        let n = line.len().min(72);
+        self.nmea[i] = [0; 72];
+        self.nmea[i][..n].copy_from_slice(&line[..n]);
+        self.nmea_len[i] = n as u8;
+        self.nmea_i = self.nmea_i.wrapping_add(1);
+        self.gps_nmea_n = self.gps_nmea_n.saturating_add(1);
+    }
+
+    /// Copy the store's GPS fix into the scanner snapshot, the trail, and time to first fix.
+    pub fn note_gps(&mut self, store: &impl chan::ChannelStore) {
+        let data = store.data();
+        self.gps_sats = data.sats();
+        self.gps_used = 0;
+        for i in 0..self.gps_sats {
+            if data.sat(i).is_some_and(|s| s.used) {
+                self.gps_used = self.gps_used.saturating_add(1);
+            }
+        }
+        let fix = data.fix().filter(|f| f.age_s != gpsdata::FIXED_AGE && !f.phone);
+        if let Some(f) = fix {
+            self.gps_ok = true;
+            self.gps_lat = f.pos.lat;
+            self.gps_lon = f.pos.lon;
+            self.gps_used = f.used.max(self.gps_used);
+            if self.gps_ttff_s == 0 && self.gps_search_ms != 0 {
+                let s = self.now.wrapping_sub(self.gps_search_ms) / 1000;
+                self.gps_ttff_s = s.min(u16::MAX as u32) as u16;
+            }
+            let last = if self.trail_n == 0 {
+                None
+            } else {
+                Some(self.trail[(self.trail_n as usize - 1) % 8])
+            };
+            if last != Some((f.pos.lat, f.pos.lon)) {
+                let i = self.trail_n as usize % 8;
+                self.trail[i] = (f.pos.lat, f.pos.lon);
+                self.trail_n = self.trail_n.saturating_add(1);
+            }
+            if self.prefs.auto_pack {
+                let (pack, metres, _) = ferrite_core::places::nearest_pack(f.pos.lat, f.pos.lon);
+                if metres <= 80_000 && self.prefs.pack != pack {
+                    self.prefs.pack = pack;
+                    self.prefs.dirty = true;
+                }
+            }
+        } else {
+            self.gps_ok = false;
+            if self.gps_search_ms == 0 {
+                self.gps_search_ms = self.now.max(1);
+            }
+        }
     }
 
     /// The page the content area shows, as a hash that changes when a screen turns its page (HF's loading page,
@@ -1089,6 +1245,10 @@ impl App {
     }
 
     fn scan_ptt(&mut self, slot: u8, store: &impl ChannelStore) {
+        // The activity scan refuses PTT on its own screen. Stopping its range scan here would drop the sweep.
+        if matches!(self.screen, Screen::ScanSig(_)) {
+            return;
+        }
         if self.scan_mask & 1 << slot == 0 {
             return;
         }
@@ -1343,6 +1503,7 @@ impl App {
         if !self.set.same_on() {
             return false;
         }
+        self.lookout_hear(ferrite_core::sigint::KIND_SAME, freq, -80);
         let mut name = Buf::<30>::new();
         match same::event_name(&h.event) {
             Some(n) => name.set(n.as_bytes()),
@@ -1454,6 +1615,11 @@ impl App {
     }
 
     /// The battery reached empty (PWR-16): the empty-battery screen, modal, before the firmware switches off.
+    /// Battery percent last given to Low Power Mode, or 255 when there is no settled reading.
+    pub fn batt_pct(&self) -> u8 {
+        self.batt
+    }
+
     pub fn battery_empty(&mut self) {
         self.set.resume_tool = self.tool_open(); // BOOT-19, as at power off
         self.go_home();
@@ -1852,6 +2018,10 @@ impl App {
         self.aprs_tick(store.data());
         self.radio_tick(live);
         self.sat_tick(); // SAT-6, SAT-8, SAT-12
+        if !matches!(self.screen, Screen::ScanSig(_)) {
+            screens::sigint::leave(self);
+        }
+        self.note_gps(store);
         self.screen.tick(self, live);
         self.remote_tick(now, store); // LINK-20: after the screen's own unkeys (TX-30, the Radio task's stops)
         self.remote_keys_tick(now, store); // LINK-19: a remote long press let go on time
@@ -2039,7 +2209,7 @@ impl App {
         // counter's: ferrite#142), broadcast, HF mode, crossband (two VFOs) or satellite mode (both chips awake, and
         // no GPS: ferrite#133): nothing that keeps a receiver sweeping or listening; menus and editing stay.
         if self.low_power()
-            && matches!(dest, Dest::Scan | Dest::BandScope | Dest::Counter | Dest::ToneSearch | Dest::HfMode | Dest::Crossband | Dest::Satellites)
+            && matches!(dest, Dest::Scan | Dest::BandScope | Dest::Counter | Dest::ToneSearch | Dest::HfMode | Dest::Crossband | Dest::Satellites | Dest::ActivityScan)
         {
             return self.lpm_refuse();
         }

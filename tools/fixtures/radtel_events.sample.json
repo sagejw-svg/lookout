@@ -1,0 +1,54 @@
+{
+  "schema": "radtel.v1",
+  "generated_at": "2026-01-01T00:00:00+00:00",
+  "source": {
+    "fw": "sample",
+    "serial_id": "NOCALL"
+  },
+  "events": [
+    {
+      "id": "NOCALL:146520000",
+      "freq_hz": 146520000,
+      "label": "2 m",
+      "rssi_dbm": -72,
+      "tone": "100.0",
+      "dtmf": "",
+      "first_seen": "2026-01-01T00:10:00+00:00",
+      "last_seen": "2026-01-01T00:12:00+00:00",
+      "count": 3,
+      "rssi_hist": [-80, -76, -72],
+      "lat": 0.0,
+      "lon": 0.0,
+      "gps_time": "2026-01-01T00:12:00+00:00",
+      "tags": [],
+      "extra": {
+        "boot_first_s": 10,
+        "boot_last_s": 40
+      }
+    },
+    {
+      "id": "NOCALL:ring:4:7:100500000",
+      "freq_hz": 100500000,
+      "label": "FM broadcast",
+      "rssi_dbm": 48,
+      "tone": null,
+      "dtmf": "",
+      "first_seen": null,
+      "last_seen": null,
+      "count": 1,
+      "rssi_hist": [48],
+      "lat": null,
+      "lon": null,
+      "gps_time": null,
+      "tags": ["RDS", "HD"],
+      "extra": {
+        "boot_s": 50,
+        "seq": 4,
+        "kind": 7,
+        "pi": 4660,
+        "pty": 10,
+        "ps": "RDS"
+      }
+    }
+  ]
+}

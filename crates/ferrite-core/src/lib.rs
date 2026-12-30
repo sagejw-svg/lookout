@@ -16,6 +16,8 @@ pub mod acc;
 pub mod airlines;
 pub mod hangmark;
 pub mod inplace;
+pub mod bandplan;
+pub mod places;
 pub mod audio;
 #[cfg(feature = "cat")]
 pub mod cat;
@@ -78,6 +80,8 @@ pub mod same;
 pub mod same_rx;
 pub mod sat;
 pub mod scan;
+pub mod lookout5;
+pub mod sigint;
 pub mod settle;
 pub mod softsq;
 pub mod sstv;

@@ -137,6 +137,10 @@ pub const DRIVE_VIEWS: ferrite_core::strtab::List = ferrite_core::strtab::List("
 /// [`DRIVE_VIEWS`]' byte in [`Settings::spare_tokens`] (the Bluetooth group's take the first 27, `z_bluetooth`).
 pub const DRIVE_BYTE: usize = 29;
 
+/// Default callsign for public builds (10-byte null-padded ASCII).
+/// Replace with your own callsign before building, or set it on the radio at MENU 0 8 6 1.
+pub const DEFAULT_CALLSIGN: [u8; 10] = *b"NOCALL\0\0\0\0";
+
 impl Settings {
     /// 0 7 3 6's choice ([`DRIVE_VIEWS`]); a damaged byte reads Auto.
     pub fn drive(&self) -> u8 {
@@ -641,7 +645,8 @@ impl Settings {
     }
 
     pub const DEFAULT: Settings = Settings {
-        callsign: Text::EMPTY,
+        // Default callsign (one-line build constant DEFAULT_CALLSIGN below). Still edited in MENU 0 8 6 1. APRS adds SSID 7.
+        callsign: Text(DEFAULT_CALLSIGN),
         owner: [Text::EMPTY; 3],
         boot_card: 0,
         pon: 1,
@@ -859,6 +864,8 @@ impl Settings {
         if self.permit_vol > PERMIT_VOL_TOP {
             self.permit_vol = PERMIT_VOL_ZERO; // TONE-21.5
         }
+        // Lookout never transmits outside the US amateur bands, including a record saved with Extend TX on.
+        self.extend_tx = false;
     }
 
     /// TONE-21.5 (0 7 5 8): the talk permit's volume as steps from Beep volume (-5 to +5).
@@ -938,9 +945,9 @@ impl Settings {
         Region::ALL.get((self.region as usize).wrapping_sub(1)).copied()
     }
 
-    /// The region for the transmit plan: until one is set, the ITU common plan ("Other").
+    /// Lookout transmits only in the US amateur bands, whatever region is stored.
     pub fn tx_region(&self) -> Region {
-        self.region().unwrap_or(Region::Other)
+        Region::Us
     }
 
     pub fn set_region(&mut self, r: Option<Region>) {
@@ -1058,4 +1065,14 @@ pub const LPM_BELOW_DV_DEFAULT: u8 = 120;
 #[test]
 fn coord_format_list_matches() {
     assert!(COORD_FORMAT_LIST.iter().eq(COORD_FORMATS));
+}
+
+#[cfg(test)]
+#[test]
+fn default_callsign_is_nocall() {
+    assert_eq!(Settings::DEFAULT.callsign.as_bytes(), b"NOCALL");
+    assert_eq!(crate::aprs::SSID_DEFAULT, 7);
+    let mut s = Settings::DEFAULT;
+    s.set_callsign(b"n0call");
+    assert_eq!(s.callsign.as_bytes(), b"N0CALL");
 }

@@ -132,6 +132,8 @@ pub mod autoreply;
 pub mod smartbeacon;
 pub mod sat;
 pub mod scan;
+pub mod lookout5;
+pub mod sigint;
 pub mod scanlists;
 pub mod scope;
 pub mod setup;
@@ -248,6 +250,8 @@ pub enum Screen {
     Acars(acars::Acars),
     /// Fox hunt (MENU 0 4 7): the active slot's signal level, big, with its peak and history.
     Fox(fox::Fox),
+    /// Activity scanner (MENU 0 4 9): labeled receive-only sweep and hit log.
+    ScanSig(sigint::SigScan),
 }
 
 /// Runs `$e` with `$s` bound to the screen's state: the one place that lists every variant.
@@ -316,6 +320,7 @@ macro_rules! each {
             Screen::Sstv($s) => $e,
             Screen::Acars($s) => $e,
             Screen::Fox($s) => $e,
+            Screen::ScanSig($s) => $e,
         }
     };
 }

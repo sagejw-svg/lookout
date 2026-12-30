@@ -28,15 +28,14 @@ fn transmit_row() {
     t.reads("title=\"Freq\"");
     digits(&mut t, &[4, 6, 5, 2]);
     t.shows("Allowed");
-    t.app.screen = Screen::Entry(Entry::with_freq(EntryFor::Vfo, mhz(420) + 52_525));
+    t.app.screen = Screen::Entry(Entry::with_freq(EntryFor::Vfo, mhz(462) + 56_250));
     t.app.set_region(Some(Region::Canada), false);
     t.draw();
     t.shows("Not amateur");
-    t.shows("420.525");
-    t.shows("25");
+    t.shows("462.562");
     t.app.set_region(Some(Region::Canada), true);
     t.draw();
-    t.shows("Extend TX");
+    t.shows("Not amateur");
     t.app.set_region(None, false);
     t.draw();
     t.shows("Region not set");

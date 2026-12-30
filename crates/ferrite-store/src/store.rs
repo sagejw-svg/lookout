@@ -34,7 +34,29 @@ use ferrite_app::settings::Settings;
 use ferrite_app::App;
 use ferrite_core::freq::{mhz, Freq10};
 use ferrite_core::layout::{APRS, CHANNELS, CONTACTS, EVENT_LOG, HEARD, LAYOUT_HEADER, LAYOUT_MOVING, MESSAGES, MIGRATE_MARK, PAGER_NAMES, PRESETS, SATELLITES, SETTINGS, TRIMS, V2_HEADER, WAYPOINTS, ZONES};
+use ferrite_core::sigint::{
+    EV, EV_PER_SECTOR, HDR, LOG_SECTORS, LOG_SPI_OLD, MAGIC, MAGIC_V1, MAGIC_V2, PREFS_A, PREFS_B, PREFS_LEN,
+    PREFS_SPI_OLD, REC, REC_V2, RING_SECTORS, RING_SPI,
+};
 use ferrite_core::txplan::Region;
+
+/// CRC of the packed activity log, a page at a time.
+fn sigint_crc(log: &ferrite_core::sigint::Log) -> u32 {
+    let n = log.packed_len();
+    if n == 0 {
+        return 0;
+    }
+    let mut c = crate::Crc32::new();
+    let mut page = [0u8; 256];
+    let mut off = 0;
+    while off < n {
+        let take = (n - off).min(256);
+        log.pack_at(off, &mut page[..take]);
+        c.update(&page[..take]);
+        off += take;
+    }
+    c.get()
+}
 use ferrite_ui::text::Buf;
 
 /// The layout header (UPD-16): magic, layout version, 10 bytes the installer may fill (0xFF until then), CRC-32 of
@@ -135,6 +157,10 @@ pub enum Job {
     PicErase(u8),
     /// LINK-73: a step of the SSB patch's write over the link, in its own region (the store's own job, no update).
     Ssb(SsbWrite),
+    /// Lookout's activity-scan hit log. The rows are packed from the live log when the job runs.
+    SigintSave,
+    /// Lookout's scanner prefs, ignore list and self-test result. Packed from the live prefs when the job runs.
+    PrefsSave,
 }
 
 /// The APRS record: the settings (4), the quick messages (each a length, 0xFF for the factory text, and 67
@@ -266,6 +292,18 @@ pub struct FlashStore<N: Nor, D: Data> {
     boot0: Cell<u32>,
     /// Satellite mode's records (SAT-2, [`crate::sats`]).
     pub(crate) sats: crate::sats::SatState,
+    /// Live activity-scan log, set when a save is queued. The App that owns it outlives the queued write.
+    sigint_log: Cell<*const ferrite_core::sigint::Log>,
+    sigint_len: Cell<u16>,
+    /// CRC of the log last written, and when (ms). 0 crc means nothing saved yet.
+    sigint_crc: Cell<u32>,
+    sigint_at: Cell<u32>,
+    /// Live scanner prefs for [`Job::PrefsSave`]. Null when no save is queued.
+    prefs: Cell<*mut ferrite_core::sigint::Prefs>,
+    prefs_queued: Cell<bool>,
+    /// Next byte in the Lookout event ring, and the sequence last written.
+    ring_at: Cell<u32>,
+    ring_seq: Cell<u16>,
 }
 
 impl<N: Nor, D: Data> FlashStore<N, D> {
@@ -345,6 +383,14 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 utc: Cell::new(false),
                 boot0: Cell::new(TIME0),
                 sats: crate::sats::SatState::new(),
+                sigint_log: Cell::new(core::ptr::null()),
+                sigint_len: Cell::new(0),
+                sigint_crc: Cell::new(0),
+                sigint_at: Cell::new(0),
+                prefs: Cell::new(core::ptr::null_mut()),
+                prefs_queued: Cell::new(false),
+                ring_at: Cell::new(RING_SPI),
+                ring_seq: Cell::new(0),
             });
             slot.assume_init_mut()
         }
@@ -1011,6 +1057,8 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             }
             Job::PicRow { .. } => false, // above
             Job::Ssb(w) => self.ssb_job(w).is_ok(),
+            Job::SigintSave => self.sigint_write(),
+            Job::PrefsSave => self.prefs_write(),
             Job::PicErase(slot) => {
                 let mut ok = slot < ferrite_core::sstv::SLOTS;
                 let a = ferrite_core::sstv::slot_addr(slot);
@@ -1150,7 +1198,252 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         let pages = (0..self.events.len()).filter(|&i| self.event(i).is_some_and(|e| e.unread && e.src == ferrite_app::data::Src::Pocsag)).count();
         app.set_pages_unread(pages as u16);
         self.mark_saved(app);
+        self.sigint_load(app);
+        self.prefs_load(app);
         found
+    }
+
+    /// Load the activity-scan log from the append-only ring at the top of FREE. An older log at the bottom of
+    /// FREE, or a v1 log in the config sector, is replayed into RAM and left where it is. Calibration at
+    /// 0x00F000 is never read for this and never written.
+    fn sigint_load(&self, app: &mut App) {
+        if !self.ok() {
+            return;
+        }
+        let mut raw = [0u8; EV];
+        let mut best_seq = 0u16;
+        let mut best_at = RING_SPI;
+        let mut any = false;
+        let end = RING_SPI + RING_SECTORS * 4096;
+        let mut addr = RING_SPI;
+        while addr + EV as u32 <= end {
+            if self.f.read(addr, &mut raw).is_ok() {
+                if let Some(ev) = ferrite_core::sigint::Event::unpack(&raw) {
+                    any = true;
+                    if !any || ev.seq == best_seq || ev.seq.wrapping_sub(best_seq) < 0x8000 {
+                        best_seq = ev.seq;
+                        best_at = addr;
+                    }
+                }
+            }
+            addr += EV as u32;
+        }
+        if any {
+            let mut next = best_at + EV as u32;
+            if next >= end {
+                next = RING_SPI;
+            }
+            // Oldest record is the first valid one at or after the write cursor.
+            let mut at = next;
+            for _ in 0..(RING_SECTORS * EV_PER_SECTOR) {
+                if self.f.read(at, &mut raw).is_ok() {
+                    if let Some(ev) = ferrite_core::sigint::Event::unpack(&raw) {
+                        app.sigint.replay(ev);
+                        app.v5.replay(ev);
+                    }
+                }
+                at += EV as u32;
+                if at >= end {
+                    at = RING_SPI;
+                }
+                if at == next {
+                    break;
+                }
+            }
+            self.ring_at.set(next);
+            self.ring_seq.set(best_seq);
+            app.sigint.seq = best_seq.wrapping_add(1).max(1);
+            app.sigint.pending_n = 0;
+            app.sigint.dirty = false;
+        } else {
+            self.sigint_load_old(app);
+        }
+        self.sigint_crc.set(sigint_crc(&app.sigint));
+    }
+
+    /// Older Lookout logs, still read so a dump from before the ring can be replayed. Nothing is written back
+    /// to those sectors.
+    fn sigint_load_old(&self, app: &mut App) {
+        let mut head = [0u8; HDR];
+        if self.f.read(ferrite_core::layout::CONFIG_FREE.start, &mut head).is_err() {
+            return;
+        }
+        if head[..4] == MAGIC_V1 {
+            let mut v1 = [0u8; 4096];
+            if self.f.read(ferrite_core::layout::CONFIG_FREE.start, &mut v1).is_ok() {
+                app.sigint.unpack(&v1);
+            }
+        } else if head[..4] == MAGIC || head[..4] == MAGIC_V2 {
+            let rec_len = if head[..4] == MAGIC_V2 { REC_V2 } else { REC };
+            let n = u16::from_le_bytes([head[4], head[5]]) as usize;
+            let bytes = n.saturating_mul(rec_len);
+            if n <= ferrite_core::sigint::LOG_CAP && bytes <= LOG_SECTORS as usize * 4096 {
+                let mut packed = [0u8; HDR];
+                packed.copy_from_slice(&head);
+                app.sigint.unpack(&packed);
+                app.sigint.profile = head[6];
+                for i in 0..24 {
+                    app.sigint.hours[i] = u16::from_le_bytes([head[8 + i * 2], head[9 + i * 2]]);
+                }
+                let mut rec = [0u8; REC];
+                let mut ok = true;
+                for i in 0..n {
+                    if self.f.read(LOG_SPI_OLD + (i * rec_len) as u32, &mut rec[..rec_len]).is_err() {
+                        ok = false;
+                        break;
+                    }
+                    app.sigint.load_record(i, &rec[..rec_len]);
+                }
+                if ok {
+                    app.sigint.finish_load(n as u16);
+                }
+            }
+        }
+        app.sigint.pending_n = 0;
+        app.sigint.dirty = false;
+    }
+
+    fn prefs_load(&self, app: &mut App) {
+        if !self.ok() {
+            return;
+        }
+        let mut a = [0u8; PREFS_LEN];
+        let mut b = [0u8; PREFS_LEN];
+        let a_ok = self.f.read(PREFS_A, &mut a).is_ok() && ferrite_core::sigint::Prefs::prefs_ok(&a);
+        let b_ok = self.f.read(PREFS_B, &mut b).is_ok() && ferrite_core::sigint::Prefs::prefs_ok(&b);
+        let pick = match (a_ok, b_ok) {
+            (true, true) => {
+                let ga = u16::from_le_bytes([a[144], a[145]]);
+                let gb = u16::from_le_bytes([b[144], b[145]]);
+                if gb > ga { &b } else { &a }
+            }
+            (true, false) => &a,
+            (false, true) => &b,
+            (false, false) => {
+                let mut old = [0u8; PREFS_LEN];
+                if self.f.read(PREFS_SPI_OLD, &mut old).is_ok() {
+                    app.prefs.unpack_prefs(&old);
+                }
+                return;
+            }
+        };
+        app.prefs.unpack_prefs(pick);
+    }
+
+    /// Queue a prefs save, and arm the self-test log-sector check. The flash write runs as a store job,
+    /// never on the UI task (SAFE-8.6). Writes only the free prefs sector. Calibration at 0x00F000 is never written.
+    pub fn sigint_service(&self, app: &mut App) {
+        if !self.ok() || app.safe_boot {
+            app.prefs.probe = false;
+            return;
+        }
+        if app.prefs.probe {
+            app.prefs.probe_cycle = if app.prefs.cycle_seen { 1 } else { 2 };
+            app.prefs.token = ferrite_core::sigint::TOKEN_ARMED;
+            app.prefs.probe_rw = 0;
+            app.prefs.dirty = true;
+            app.prefs.probe = false;
+        }
+        self.sigint_save(app, false);
+        if app.prefs.dirty && !self.prefs_queued.get() {
+            self.prefs.set(core::ptr::from_mut(&mut app.prefs));
+            if self.submit(Job::PrefsSave) {
+                self.prefs_queued.set(!self.at_once());
+            } else if app.prefs.probe_cycle != 0 && app.prefs.probe_rw == 0 {
+                app.prefs.probe_rw = 2;
+            }
+        }
+    }
+
+    fn prefs_write(&self) -> bool {
+        self.prefs_queued.set(false);
+        let prefs = self.prefs.get();
+        if prefs.is_null() {
+            return false;
+        }
+        // SAFETY: the pointer was taken from the App that queued this write, and that App outlives the job.
+        let prefs = unsafe { &mut *prefs };
+        prefs.gen = prefs.gen.wrapping_add(1);
+        let mut buf = [0u8; PREFS_LEN];
+        prefs.pack_prefs(&mut buf);
+        // Write the copy that is not the newer one, so a cut leaves the previous copy intact.
+        let dest = if prefs.gen % 2 == 0 { PREFS_A } else { PREFS_B };
+        let wrote = self.f.erase(dest).is_ok() && self.f.program(dest, &buf).is_ok();
+        let mut back = [0u8; PREFS_LEN];
+        let read = wrote && self.f.read(dest, &mut back).is_ok() && back == buf && ferrite_core::sigint::Prefs::prefs_ok(&back);
+        if prefs.probe_cycle != 0 && prefs.probe_rw == 0 {
+            prefs.probe_rw = if read { 1 } else { 2 };
+        }
+        if !read {
+            prefs.dirty = true;
+        } else {
+            let mut now = [0u8; PREFS_LEN];
+            prefs.pack_prefs(&mut now);
+            prefs.dirty = now != buf;
+        }
+        read
+    }
+
+    /// Append waiting events. Each event is one program. A sector is erased only when the ring wraps onto it.
+    fn sigint_save(&self, app: &App, _force: bool) {
+        if !self.ok() || app.safe_boot {
+            return;
+        }
+        if app.sigint.pending_n == 0 {
+            return;
+        }
+        self.sigint_log.set(core::ptr::from_ref(&app.sigint));
+        let _ = self.submit(Job::SigintSave);
+    }
+
+    fn sigint_write(&self) -> bool {
+        let log = self.sigint_log.get();
+        if log.is_null() {
+            return false;
+        }
+        // SAFETY: the pointer was taken from the App that queued this write, and that App outlives the job.
+        let log = unsafe { &mut *log.cast_mut() };
+        let (pending, n) = log.take_pending();
+        let mut ok = true;
+        for ev in pending.iter().take(n as usize) {
+            if !self.ring_append(*ev) {
+                ok = false;
+                break;
+            }
+        }
+        if !ok {
+            log.flash_refused = true;
+            log.dirty = true;
+        } else {
+            log.dirty = false;
+        }
+        ok
+    }
+
+    fn ring_append(&self, ev: ferrite_core::sigint::Event) -> bool {
+        let mut at = self.ring_at.get();
+        let end = RING_SPI + RING_SECTORS * 4096;
+        if at < RING_SPI || at + EV as u32 > end {
+            at = RING_SPI;
+        }
+        if at % 4096 == 0 {
+            // Wrapping onto a sector drops the events that sector held.
+            if self.f.erase(at).is_err() {
+                return false;
+            }
+        }
+        let mut raw = [0u8; EV];
+        ev.pack(&mut raw);
+        if self.f.program(at, &raw).is_err() {
+            return false;
+        }
+        let mut back = [0u8; EV];
+        if self.f.read(at, &mut back).is_err() || back != raw {
+            return false;
+        }
+        self.ring_at.set(at + EV as u32);
+        self.ring_seq.set(ev.seq);
+        true
     }
 
     fn with_record(&self, f: &mut dyn FnMut(&mut dyn Source)) -> bool {
@@ -1185,6 +1478,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             self.aprs_changed.set(None);
         }
         self.sat_prefs_due(Some(now));
+        self.sigint_save(app, false);
         if self.checked_at.get().is_none_or(|t| now.wrapping_sub(t) >= SAVE_CHECK_MS) {
             self.checked_at.set(Some(now));
             let c = state_crc(app);
@@ -1211,6 +1505,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             self.aprs_changed.set(None);
         }
         self.sat_prefs_due(None);
+        self.sigint_save(app, true);
         let c = state_crc(app);
         self.seen.set(c);
         c != self.saved.get() && self.save(app)

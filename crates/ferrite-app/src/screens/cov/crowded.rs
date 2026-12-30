@@ -171,7 +171,7 @@ fn broadcast() {
             t.app.set.layout = layout;
             for (rssi, snr) in [(3, 0), (75, 45)] {
                 for pty in [0u8, 10, 21, 24, 31] {
-                    t.live.mode = ModeLive::Fm { freq: (f / 1000) as u16, ps: *b"Gypsy,Qj", rt, rssi, snr, stereo: snr > 0, pty, heard: true };
+                    t.live.mode = ModeLive::Fm { freq: (f / 1000) as u16, ps: *b"Gypsy,Qj", rt, rssi, snr, stereo: snr > 0, pty, heard: true , pi: 0 };
                     t.live.slots[a].freq = f;
                     t.live.slots[a].squelch_open = snr > 0;
                     t.wait(200);

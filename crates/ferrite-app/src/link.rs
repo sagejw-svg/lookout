@@ -633,6 +633,7 @@ impl Session {
                 data_read(st, p, &mut o)
             }
             msg::CLOCK => clock(app, p, &mut o), // LINK-65
+            msg::SIGINT_READ => sigint_read(app, p, &mut o),
             // LINK-60: raw writes from the cable only, not while the other port writes
             // BOOT-20.5: a boot picture too, with the reason
             msg::DATA_WRITE if self.by != crate::remote::BY_CABLE => {
@@ -1949,6 +1950,61 @@ fn read_many<S: ChannelStore>(st: &S, p: &[u8], o: &mut Out) -> Status {
         i += 1;
     }
     o.a[next..next + 2].copy_from_slice(&i.max(first).to_le_bytes());
+    Status::Ok
+}
+
+/// Lookout's activity log, a few records a frame. Read only: it never keys and never writes flash.
+fn sigint_read(app: &App, p: &[u8], o: &mut Out) -> Status {
+    let Some(b) = p.get(..2) else { return Status::BadArg };
+    let start = u16::from_le_bytes([b[0], b[1]]);
+    // 0xFFFF asks for the header: profile and the 24 hour bins. Records follow from start 0.
+    if start & 0xFF00 == 0xFE00 {
+        let i = (start & 0xFF) as usize;
+        o.put(&[app.v5.station_n]);
+        let Some(st) = app.v5.stations.get(i).filter(|_| i < app.v5.station_n as usize) else {
+            return Status::Ok;
+        };
+        o.put(&st.freq.to_le_bytes());
+        o.put(&st.ps);
+        o.put(&st.pi.to_le_bytes());
+        o.put(&[st.pty, st.rssi, st.hd as u8, st.gps as u8]);
+        o.put(&st.lat.to_le_bytes());
+        o.put(&st.lon.to_le_bytes());
+        // The cable row stays 24 bytes so an older reader still finds the text at the same offset.
+        let mut rt = [0u8; 24];
+        rt[..st.rt.len()].copy_from_slice(&st.rt);
+        o.put(&rt);
+        return Status::Ok;
+    }
+    if start == 0xFFFF {
+        o.put(&(app.sigint.len() as u16).to_le_bytes());
+        o.put(&[app.sigint.profile]);
+        for h in app.sigint.hours {
+            o.put(&h.to_le_bytes());
+        }
+        // v3: self-test bits, battery mV, pack, and the ignore list, so the cable export can save them.
+        o.put(&[app.prefs.self_bits]);
+        o.put(&app.prefs.self_mv.to_le_bytes());
+        o.put(&[app.prefs.pack, app.prefs.ignore_n]);
+        for &(freq, tag) in &app.prefs.ignore[..app.prefs.ignore_n as usize] {
+            o.put(&freq.to_le_bytes());
+            o.put(&[tag]);
+        }
+        return Status::Ok;
+    }
+    let start = start as usize;
+    let total = app.sigint.len();
+    let room = (ferrite_core::link::MAX_PAYLOAD - 1 - 5) / ferrite_core::sigint::REC;
+    let n = total.saturating_sub(start).min(room);
+    o.put(&(total as u16).to_le_bytes());
+    o.put(&(start as u16).to_le_bytes());
+    o.put(&[n as u8]);
+    for i in 0..n {
+        let Some(h) = app.sigint.get(start + i) else { break };
+        let mut rec = [0u8; ferrite_core::sigint::REC];
+        ferrite_core::sigint::pack_record(&h, &mut rec);
+        o.put(&rec);
+    }
     Status::Ok
 }
 

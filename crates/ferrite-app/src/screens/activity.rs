@@ -260,9 +260,9 @@ impl RadioUi {
 
 impl App {
     /// Region (setup, MENU 0 9 4) and Extend TX (MENU 0 8 8), from outside (the simulator's samples, tests).
-    pub fn set_region(&mut self, r: Option<Region>, extend_tx: bool) {
+    pub fn set_region(&mut self, r: Option<Region>, _extend_tx: bool) {
         self.set.set_region(r);
-        self.set.extend_tx = extend_tx;
+        self.set.extend_tx = false;
         self.region_steps();
     }
 
@@ -320,6 +320,8 @@ impl App {
                 Screen::Scope(_) | Screen::Probe(_) if self.low_power() => continue,
                 Screen::Scope(_) => Mode::Scope,
                 Screen::Probe(p) => if p.count { Mode::Counter } else { Mode::Tone },
+                // A scanner hit measures CTCSS/DCS with the same tone search, then goes back to sweeping.
+                Screen::ScanSig(s) if s.page == 4 => Mode::Tone,
                 Screen::Hf(_) | Screen::Crossband(_) | Screen::Sat(_) if self.low_power() => continue, // PWR-24.4 (ferrite#133)
                 Screen::Hf(_) => Mode::Hf,
                 Screen::Sat(_) => Mode::Sat,
@@ -513,6 +515,7 @@ impl App {
     fn screen_or_under_tone(&self) -> Option<u8> {
         core::iter::once(&self.screen).chain(self.back.iter().flatten()).find_map(|s| match s {
             Screen::Probe(p) if !p.count => Some(p.slot),
+            Screen::ScanSig(s) if s.page == 4 => Some(self.active),
             _ => None,
         })
     }

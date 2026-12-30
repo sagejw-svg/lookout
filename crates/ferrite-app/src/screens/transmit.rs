@@ -330,10 +330,9 @@ pub fn short(r: Refusal) -> &'static str {
 }
 
 /// The screen and menu path that fix a refusal (TX-20), if one does.
-pub(crate) fn fix(app: &App, r: Refusal) -> Option<(&'static str, &'static str, Dest)> {
+pub(crate) fn fix(_app: &App, r: Refusal) -> Option<(&'static str, &'static str, Dest)> {
     match r {
-        Refusal::OutOfBand if app.set.region().is_none() => Some(("MENU 0 9 4", "Region", Dest::Group(9))),
-        Refusal::OutOfBand => Some(("MENU 0 8 8 4", "Extend TX", Dest::Sub(8, 8))), // TX-10: the row itself, not 0 8 8
+        Refusal::OutOfBand => None,
         Refusal::NotCalibrated => Some(("MENU 0 9 9 2", "Calibration", Dest::Calibration)),
         Refusal::RxOnlyChannel => Some(("MENU 8", "Channel editor", Dest::ChannelEdit)),
         Refusal::Busy => Some(("MENU 0 8 7", "Busy lockout", Dest::Group(8))),
@@ -577,12 +576,7 @@ fn refused_text(app: &App, cx: &Cx<impl ChannelStore>, why: Refusal, f: Freq10) 
             band = b.name;
             mhz_text(b.lo, &mut lo);
             mhz_text(b.hi, &mut hi);
-            let more = if app.set.region().is_none() {
-                txt!("Region isn't set. To set it:")
-            } else {
-                txt!("To allow any band the radio is calibrated for:")
-            };
-            (txt!("{} MHz is outside the {} band in {} ({}-{})."), Some(more))
+            (txt!("{} MHz is outside the US amateur {} band ({}-{})."), None)
         }
         Refusal::NotCalibrated => (txt!("{} MHz is outside every band the radio is calibrated for."), Some(txt!("The calibration, read only:"))),
         Refusal::RxOnlyChannel => (txt!("This channel is receive only."), None),
@@ -639,7 +633,7 @@ fn refused_text(app: &App, cx: &Cx<impl ChannelStore>, why: Refusal, f: Freq10) 
         fn s(b: &[u8]) -> &str {
             ferrite_core::strtab::utf8(b).unwrap_or("")
         }
-        fmt_into(&mut a, t.as_str(), &[Arg::S(s(fq.as_bytes())), Arg::S(band), Arg::S(app.set.tx_region().name()), Arg::S(s(lo.as_bytes())), Arg::S(s(hi.as_bytes()))]);
+        fmt_into(&mut a, t.as_str(), &[Arg::S(s(fq.as_bytes())), Arg::S(band), Arg::S(s(lo.as_bytes())), Arg::S(s(hi.as_bytes()))]);
     } else {
         // the frequency (NotCalibrated) or the failed check (Locked), where the text has a {}
         let x = if why == Refusal::NotCalibrated { fq.as_bytes() } else { check.as_bytes() };

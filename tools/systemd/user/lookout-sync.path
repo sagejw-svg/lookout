@@ -1,0 +1,9 @@
+[Unit]
+Description=Start a Lookout sync when the CH340 cable appears
+
+[Path]
+PathExistsGlob=/dev/serial/by-id/*1a86*7523*
+Unit=lookout-sync.service
+
+[Install]
+WantedBy=default.target

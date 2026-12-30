@@ -10,7 +10,6 @@
 //! resets (MENU-18), BACK goes up keeping the place (MENU-24).
 
 use super::nav::{self, Dest};
-use super::setup::ExtendTx;
 use super::shared::*;
 use super::{Cx, Hints, View};
 use crate::aprs::AprsCfg;
@@ -199,6 +198,7 @@ const G4: Items = items!(
     "CW decode|Off|", txtc!("A repeater's Morse ID on the card. Uses more battery."),
     "Fox hunt||", txtc!("The signal level, big, with its peak and history."),
     "Message card|On|", txtc!("APRS messages to you: a card over home, or a 3 s toast."),
+    "Activity||", txtc!("Scan, self-test, birdies, settings and labels."),
 );
 const G5: Items = items!(
     "Heard||", txtc!("Stations heard, newest first."),
@@ -261,7 +261,18 @@ pub(crate) const GROUP_ITEMS: [Items; 9] = [G1, G2, G3, G4, G5, G6, G7, G8, G9];
 const SHORT: [&str; 9] = ["Scan", "Channels", "Tools", "Decoders", "APRS", "GPS", "Display", "Transmit", "System"];
 
 /// The third-level lists, by group and item.
-pub(crate) const SUBS: [((u8, u8), Items); 24 + cfg!(feature = "bt-audio") as usize] = [
+pub(crate) const SUBS: [((u8, u8), Items); 25 + cfg!(feature = "bt-audio") as usize] = [
+    ((4, 9), items!(
+        "Scan||", txtc!("Sweep and label activity. Receive only."),
+        "Self-test||", txtc!("Chips, RSSI, log sector, battery and GPS."),
+        "Birdie search||", txtc!("Find the radio's own carriers. Antenna off."),
+        "Scan settings||", txtc!("Fast-pass margin and priority interval."),
+        "Ignore list||", txtc!("Frequencies the scanner skips."),
+        "Label packs||", txtc!("Best-effort local names. Pick one pack."),
+        "GPS||", txtc!("Fix, satellites, map and raw NMEA."),
+        "Close Call||", txtc!("Jump to a strong nearby carrier."),
+        "Close Call set||", txtc!("Threshold, bands, priority and quiet."),
+    )),
     ((1, 6), items!(
         "Pause time|1 min|", txtc!("# on home pauses watch this long."),
         "Direction|Up|", txtc!("Scan up or down."),
@@ -390,7 +401,7 @@ pub(crate) const SUBS: [((u8, u8), Items); 24 + cfg!(feature = "bt-audio") as us
         "Subtone level|Normal|", txtc!("CTCSS/DCS strength: raise for a deaf repeater."),
         "Tail removal|Off|", txtc!("Receive, transmit or both."),
         "Phase|55 Hz|", txtc!("55 Hz or a phase shift."),
-        "Extend TX|Off|", txtc!("Transmit beyond the amateur bands."),
+        "Extend TX|Off|", txtc!("Stays off. Transmit is US amateur bands only."),
         "Dry TX|Off|", txtc!("Key with no RF out: bench tests."),
         "TX high-pass|On|", txtc!("300 Hz cut on transmit. Off: more bass (not with a tone)."),
         "Pre-emphasis|On|", txtc!("Treble lift on transmit, as FM expects. Off: flatter."),
@@ -1253,7 +1264,7 @@ pub(crate) fn wired(app: &App, dev: &Device, p: &[u8], b: &mut Buf<24>) -> Optio
         }
         [8, 6] | [8, 6, 1] => {
             b.set(if s.callsign.is_empty() { b"Empty".as_slice() } else { s.callsign.as_bytes() });
-            !s.callsign.is_empty()
+            s.callsign != crate::settings::Settings::DEFAULT.callsign
         }
         [8, 8, 4] => {
             pick(b, &ON_OFF, s.extend_tx as u8);
@@ -1753,13 +1764,11 @@ fn cycle(v: u8, d: i32, n: usize) -> u8 {
     (v as i32 + d).rem_euclid(n as i32) as u8
 }
 
-/// Extend TX: turning it on shows the warning first, once (SETUP-8, TX-2).
+/// Extend TX stays off: Lookout transmits only in the US amateur bands.
 pub(crate) fn set_extend(app: &mut App, on: bool) {
-    if on && !app.set.extend_warned {
-        app.open(Dest::ExtendTx);
-        app.screen = Screen::ExtendTx(ExtendTx);
-    } else {
-        app.set.extend_tx = on;
+    app.set.extend_tx = false;
+    if on {
+        app.show_toast(b"Extend TX", b"ham bands only", false);
     }
 }
 
@@ -1981,6 +1990,46 @@ pub(crate) fn open_path(app: &mut App, p: &[u8], name: &str, ok: bool) {
         #[cfg(feature = "bt-audio")]
         [3, 9, 4] => app.bt_ask(ferrite_core::rm08bt::Req::Disconnect, b"Disconnecting"),
         [4, 2, 3] => super::entry::open_setting(app, super::entry::FreqSet::Pager),
+        [4, 9, 2] => {
+            if let Some(s) = super::sigint::open_checked(app, 11) {
+                app.open_screen(s);
+            }
+        }
+        [4, 9, 3] => {
+            if let Some(s) = super::sigint::open_checked(app, 12) {
+                app.open_screen(s);
+            }
+        }
+        [4, 9, 4] => {
+            if let Some(s) = super::sigint::open_checked(app, 9) {
+                app.open_screen(s);
+            }
+        }
+        [4, 9, 5] => {
+            if let Some(s) = super::sigint::open_checked(app, 10) {
+                app.open_screen(s);
+            }
+        }
+        [4, 9, 6] => {
+            if let Some(s) = super::sigint::open_checked(app, 15) {
+                app.open_screen(s);
+            }
+        }
+        [4, 9, 7] => {
+            if let Some(s) = super::sigint::open_checked(app, 17) {
+                app.open_screen(s);
+            }
+        }
+        [4, 9, 8] => {
+            if let Some(s) = super::sigint::open_checked(app, 21) {
+                app.open_screen(s);
+            }
+        }
+        [4, 9, 9] => {
+            if let Some(s) = super::sigint::open_checked(app, 22) {
+                app.open_screen(s);
+            }
+        }
         _ => {
             if let Some(d) = nav::menu0(p) {
                 app.open(d);

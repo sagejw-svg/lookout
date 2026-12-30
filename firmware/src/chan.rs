@@ -91,6 +91,11 @@ pub static ACCESSORY: AtomicU8 = AtomicU8::new(ferrite_core::acc::CHANGING); // 
 /// GPS task writes it, the terminal's `gps` reads it. 88 B.
 pub static GGA: embassy_sync::blocking_mutex::Mutex<M, core::cell::RefCell<GgaCopy>> =
     embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(GgaCopy { data: [0; GGA_MAX], n: 0, at_ms: 0 }));
+/// Last NMEA sentence of any type, for Lookout's raw view. The GPS task writes it; the UI task copies it.
+pub static NMEA: embassy_sync::blocking_mutex::Mutex<M, core::cell::RefCell<GgaCopy>> =
+    embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(GgaCopy { data: [0; GGA_MAX], n: 0, at_ms: 0 }));
+/// NMEA sentences accepted since boot.
+pub static NMEA_N: AtomicU32 = AtomicU32::new(0);
 
 /// TERM-36: a CASIC sentence for the GPS task to send (`$PCAS<id>,<arg>` and the quiet flag, already passed by
 /// `ferrite_core::gpspower::casic_refused`), from the UI task's terminal; and the GPS task's answer, which the UI task

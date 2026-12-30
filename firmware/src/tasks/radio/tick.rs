@@ -374,6 +374,7 @@ impl Radio {
             if !decided {
                 *fl += (rssi - *fl) / 8; // a slow average of the quiet RSSI
             }
+            let floor = *fl;
             sq[n as usize] = open;
             heard[n as usize] = true;
             // TSRCH-12: while the tone hint probes, the detectors scan: their reading, not a match, so the audio
@@ -388,7 +389,7 @@ impl Radio {
             sl.rssi = if open || self.monitor & 1 << s != 0 { rssi } else { rssi.min(-121) };
             sl.rssi_raw = rssi; // SQL-12.1
             scan_open[s as usize] = match self.scans[s as usize].check() {
-                Check::Rssi => rssi > *fl + FAST_MARGIN_DB,
+                Check::Rssi => rssi > floor + self.scan_margin,
                 Check::Squelch => open,
             };
             // SCAN-20.4 (decision 585): a channel scan's stop with a receive tone hits only once the chip hears it;

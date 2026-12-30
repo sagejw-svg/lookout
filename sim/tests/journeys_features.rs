@@ -30,8 +30,12 @@ fn setup_has_no_licence_or_arming() {
 fn setup_without_a_callsign() {
     let mut r = Radio::blank();
     let n = if ferrite_core::model::MODEL.id == 2 { 7 } else { 8 }; // the RM-08: no Battery Save page
-    r.press(Key::Menu); // page 2: the callsign, left empty
-    r.expect_text(&format!("2 of {n}")).press(Key::Menu);
+    r.press(Key::Menu); // page 2: the default callsign, cleared so it is left empty
+    r.expect_text(&format!("2 of {n}")).expect_text("NOCALL");
+    for _ in 0..6 {
+        r.press(Key::Left);
+    }
+    r.press(Key::Menu);
     r.expect_text(&format!("3 of {n}"));
     for _ in 3..=n {
         r.press(Key::Menu);
@@ -340,6 +344,11 @@ fn cw_id_setting() {
     for _ in 0..8 {
         b.press(Key::Menu);
     }
+    b.run("menu 0 8 6 1");
+    for _ in 0..6 {
+        b.press(Key::Left); // clear the default NOCALL
+    }
+    b.press(Key::Menu);
     b.run("menu 0 8 6; press 2; knob 1; expect text \"CW ID Off\"");
     let t = b.text().to_lowercase();
     assert!(t.contains("callsign"), "says why:\n{t}");

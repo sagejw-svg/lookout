@@ -63,6 +63,7 @@ impl Radio {
             stereo: q.is_some_and(|q| q.stereo),
             pty: fm.rds.pty, // BCR-26.8
             heard: self.si_heard,
+            pi: fm.rds.pi,
         };
     }
 

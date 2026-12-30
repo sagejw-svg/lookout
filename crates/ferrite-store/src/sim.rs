@@ -12,7 +12,7 @@
 //! refuses writes (a link's raw write there fails in the simulator).
 
 use crate::{Nor, NorError, Result, SECTOR};
-use ferrite_core::layout::{AIRLINES, BOOT_PICTURE, EVENT_LOG, LANGUAGES, MAILBOX, SCRATCH_RING, SCREENS, SSTV, WRITABLE};
+use ferrite_core::layout::{AIRLINES, BOOT_PICTURE, EVENT_LOG, FREE, LANGUAGES, MAILBOX, SCRATCH_RING, SCREENS, SSTV, WRITABLE};
 
 /// The low part: the chip from 0 to the end of the packet mailbox.
 pub const LOW: usize = MAILBOX.end as usize;
@@ -24,7 +24,10 @@ pub const PARTS: core::ops::Range<u32> = SCREENS.start..SCREENS.start + 0x1_0000
 const AIR_AT: usize = LOW + (HIGH.end - HIGH.start) as usize + (PARTS.end - PARTS.start) as usize;
 /// The language packs' region (UPD-35), after the airline table.
 const LANG_AT: usize = AIR_AT + (AIRLINES.end - AIRLINES.start) as usize;
-pub const SIZE: usize = LANG_AT + (LANGUAGES.end - LANGUAGES.start) as usize;
+/// Lookout's activity log, in the free region past the language packs. Kept out of [`IMAGE_LEN`] so an older
+/// saved simulator image still loads.
+const LOOKOUT_AT: usize = LANG_AT + (LANGUAGES.end - LANGUAGES.start) as usize;
+pub const SIZE: usize = LOOKOUT_AT + (FREE.end - FREE.start) as usize;
 /// What the simulator keeps between runs ([`SimFlash::image`]): the low part and the event log (not the scratch
 /// ring, empty whenever nothing is being written).
 pub const IMAGE_LEN: usize = LOW + (EVENT_LOG.end - EVENT_LOG.start) as usize;
@@ -49,6 +52,8 @@ pub struct SimFlash {
     pub read_bytes: u64,
     /// Program commands so far (a page each at most).
     pub programs: u64,
+    /// Bring-up: every program and erase is refused, and reads still work.
+    pub refuse: bool,
     rng: u64,
     /// SSTV-4: the picture slots, made the first time one is written (empty, they read erased): a megabyte the
     /// power-cut sweeps' copies don't carry.
@@ -66,6 +71,7 @@ impl SimFlash {
             a if PARTS.contains(&a) => Some(LOW + (HIGH.end - HIGH.start) as usize + (a - PARTS.start) as usize),
             a if AIRLINES.contains(&a) => Some(AIR_AT + (a - AIRLINES.start) as usize),
             a if LANGUAGES.contains(&a) => Some(LANG_AT + (a - LANGUAGES.start) as usize),
+            a if FREE.contains(&a) => Some(LOOKOUT_AT + (a - FREE.start) as usize),
             _ => None,
         }
     }
@@ -77,7 +83,7 @@ impl SimFlash {
 
     /// A blank chip, as after installing (only calibration, which this never touches, would be left).
     pub fn new() -> Self {
-        SimFlash { mem: vec![0xFF; SIZE], ops: 0, cut_at: None, dead: false, dirty: false, erases: vec![0; CHIP / SECTOR as usize], reads: 0, read_bytes: 0, programs: 0, rng: 0x9E37_79B9_7F4A_7C15, pics: Vec::new(), boot_pic: Vec::new() }
+        SimFlash { mem: vec![0xFF; SIZE], ops: 0, cut_at: None, dead: false, dirty: false, erases: vec![0; CHIP / SECTOR as usize], reads: 0, read_bytes: 0, programs: 0, refuse: false, rng: 0x9E37_79B9_7F4A_7C15, pics: Vec::new(), boot_pic: Vec::new() }
     }
 
     /// A chip holding `bytes` at chip address `at` (what the simulated chip holds of it), blank elsewhere.
@@ -193,7 +199,7 @@ impl Nor for SimFlash {
     }
 
     fn start_program(&mut self, addr: u32, data: &[u8]) -> Result {
-        if self.dead {
+        if self.dead || self.refuse {
             return Err(NorError);
         }
         assert!(addr / crate::PAGE == (addr + data.len() as u32 - 1) / crate::PAGE, "program at {addr:#x} crosses a page");
@@ -223,7 +229,7 @@ impl Nor for SimFlash {
     }
 
     fn start_erase(&mut self, addr: u32) -> Result {
-        if self.dead {
+        if self.dead || self.refuse {
             return Err(NorError);
         }
         assert_eq!(addr % SECTOR, 0, "erase at {addr:#x}: not a sector");
@@ -280,7 +286,7 @@ mod tests {
         assert!(SimFlash::from_image(&[0; 300]).mem.iter().all(|&b| b == 0xFF), "an image from another layout");
         let mut b = [0u8; 2];
         assert!(f.read(0x10_0000, &mut b).is_ok() && b == [0xFF; 2]);
-        assert!(f.start_erase(0x0D_0000).is_err() && f.start_program(0x0D_0000, &[0]).is_err());
+        assert!(f.start_erase(0x0B_8000).is_err() && f.start_program(0x0B_8000, &[0]).is_err());
     }
 
     /// UPD-35: the language packs' region is held (an installer's pack write is tested end to end): erased, written,
@@ -294,8 +300,9 @@ mod tests {
         let (mut a, mut b) = ([0u8; 4], [0u8; 4]);
         assert!(f.read(LANGUAGES.start, &mut a).is_ok() && f.read(LANGUAGES.end - 4, &mut b).is_ok());
         assert_eq!((&a, b), (b"FLNG", [1, 2, 3, 4]));
-        assert_eq!(SimFlash::at(LANGUAGES.end - 1) + 1, SIZE, "the last region held");
+        assert_eq!(SimFlash::at(FREE.end - 1) + 1, SIZE, "the last region held");
         assert_eq!(SimFlash::at(LANGUAGES.start), SimFlash::at(AIRLINES.end - 1) + 1);
+        assert_eq!(SimFlash::at(FREE.start), SimFlash::at(LANGUAGES.end - 1) + 1);
     }
 
     /// The power off: every call fails, nothing changes, until it is back on.

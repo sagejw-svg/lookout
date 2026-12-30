@@ -709,10 +709,11 @@ fn remote_ptt_never_on_an_emergency_frequency() {
     assert!(text(&a).starts_with("emergency frequency"));
     assert!(!pc.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. } | RadioCmd::TxPlan { .. })));
     assert!(!matches!(pc.app.screen(), Screen::Emergency(_)), "no prompt");
-    // A person's first PTT opens the prompt; a remote KEY on slot B doesn't confirm it.
+    // A person's PTT is refused too: 406 MHz is outside the US amateur bands.
     pc.app.key_down(Key::Ptt(PTT_A), pc.now, &pc.st);
     pc.app.key_up(Key::Ptt(PTT_A), pc.now + 100, &pc.st);
-    assert!(matches!(pc.app.screen(), Screen::Emergency(_)));
+    assert!(matches!(pc.app.screen(), Screen::TxRefused(_)));
+    assert!(!matches!(pc.app.screen(), Screen::Emergency(_)));
     assert_eq!(pc.ptt(Ptt::On(1)).0, Status::Invalid as u8);
     assert!(!pc.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. } | RadioCmd::TxPlan { .. })));
 }
@@ -1644,12 +1645,14 @@ fn xb_command_starts_and_stops_the_repeater() {
     assert!(pc.ui().contains("xb running=0"), "back on the start page");
     // XB-20.7, XB-1: nothing of it is kept in the settings (never on at power-up).
     assert_eq!(*pc.app.settings(), before);
-    // XB-2 through the command: refused with the start page's reason (here the region forbids transmitting).
-    pc.app.set_region(None, false);
+    // XB-2 through the command: refused with the start page's reason (here a side is outside the US amateur bands).
+    let b = pc.app.set.xb.side2 as usize;
+    pc.app.slots[b].vfo = ferrite_core::freq::mhz(156) + 80_000;
+    pc.app.slots[b].vfo_mode = true;
     let (s, why) = pc.cmd("xb start").unwrap_err();
     assert!(s == Status::Invalid as u8 && why.starts_with("xb start: can't start: "), "{why}");
     assert!(!pc.xb_running() && pc.app.take_xb_log().is_none(), "nothing started, nothing logged");
-    pc.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    pc.app.slots[b].vfo = ferrite_core::freq::mhz(443) + 47_500;
     // Not while transmitting (remote PTT here), nor in channel-only mode.
     pc.app.go_home();
     assert_eq!(pc.ptt(Ptt::On(key::ACTIVE)).0, 0);
@@ -1934,6 +1937,7 @@ fn settings_write_keeps_coord_format() {
 #[test]
 fn cw_id_without_callsign_says_why() {
     let mut pc = Pc::new(true);
+    pc.app.set.set_callsign(b"");
     assert!(pc.app.set.callsign.as_bytes().is_empty());
     let (s, a) = pc.ask(msg::CMD, b"set 0 8 6 2 On unkey");
     assert_eq!(s, Status::Invalid as u8);
@@ -2904,4 +2908,26 @@ fn streamed_heard_keeps_the_symbols() {
         }
     }
     assert!(stations >= 1);
+}
+
+/// Lookout's activity log is readable over the cable and never writes flash.
+#[test]
+fn sigint_read_returns_the_live_log() {
+    let mut pc = Pc::new(true);
+    let freq = ferrite_core::freq::mhz(146) + 52_000;
+    let hit = ferrite_core::sigint::Hit::heard(freq, 9, 14 * 60, -72, 1000, *b"123#\0\0\0\0", 4);
+    assert!(pc.app.sigint.note(hit));
+    let (status, ans) = pc.ask(msg::SIGINT_READ, &0u16.to_le_bytes());
+    assert_eq!(status, Status::Ok as u8);
+    assert_eq!(u16::from_le_bytes([ans[0], ans[1]]), 1);
+    assert_eq!(u16::from_le_bytes([ans[2], ans[3]]), 0);
+    assert_eq!(ans[4], 1);
+    assert_eq!(u32::from_le_bytes(ans[5..9].try_into().unwrap()), freq);
+    assert_eq!(u16::from_le_bytes(ans[9..11].try_into().unwrap()), 1);
+    assert_eq!(pc.ask(msg::SIGINT_READ, &[]).0, Status::BadArg as u8);
+    let (status, head) = pc.ask(msg::SIGINT_READ, &0xFFFFu16.to_le_bytes());
+    assert_eq!(status, Status::Ok as u8);
+    assert_eq!(u16::from_le_bytes([head[0], head[1]]), 1);
+    assert_eq!(head[2], 0);
+    assert_eq!(u16::from_le_bytes([head[3 + 14 * 2], head[4 + 14 * 2]]), 1);
 }

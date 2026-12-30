@@ -178,77 +178,71 @@ pub fn relay_ok(rx: Freq10, tx: Freq10) -> bool {
     crate::freq::needs_relay(rx) == crate::freq::needs_relay(tx)
 }
 
-/// Where transmit may go: the region's bands (TX-1) and its amateur bands in 18-64 MHz (TX-4), or, with Extend TX,
-/// any frequency the hardware covers as stock's windows draw it (TX-41): all of 18-64 MHz as stock's HF work mode,
-/// 136-174, 200-260 and 400-520 MHz. The calibration's own windows are intersected after this, in the Radio task's
-/// sequencer (`TxCal::in_window`, `txseq::Req::cal_window`): the UI doesn't read them.
-pub fn check(f: Freq10, region: Region, extend: bool) -> Result<(), Refusal> {
-    if extend {
-        // Calibration ∩ hardware: the TX chips' ranges; 18-64 MHz is stock's HF-mode window (CB included).
-        let hw = [(18, 64), (136, 174), (200, 260), (400, 520)].iter().any(|&(lo, hi)| (mhz(lo)..mhz(hi)).contains(&f));
-        return if hw { Ok(()) } else { Err(Refusal::NotCalibrated) };
-    }
-    if bands(region).iter().chain(hf(region)).any(|b| (b.lo..b.hi).contains(&f)) {
+/// Where transmit may go. Lookout locks transmit to the US amateur bands Ferrite already defines
+/// (17 m, 15 m, 12 m, 10 m, 6 m, 2 m, 1.25 m, 70 cm), whatever the region setting and whether Extend TX
+/// is on. The scanner never keys. The calibration windows are still applied after this check.
+pub fn check(f: Freq10, _region: Region, _extend: bool) -> Result<(), Refusal> {
+    if bands(Region::Us).iter().chain(hf(Region::Us)).any(|b| (b.lo..b.hi).contains(&f)) {
         Ok(())
     } else {
         Err(Refusal::OutOfBand)
     }
 }
 
-/// The region's band nearest f, for "outside the 70 cm band in Canada (430-450)".
-pub fn nearest(f: Freq10, region: Region) -> TxBand {
+/// The US amateur band nearest f, for the refused-transmit screen.
+pub fn nearest(f: Freq10, _region: Region) -> TxBand {
     let d = |b: &TxBand| if f < b.lo { b.lo - f } else { f.saturating_sub(b.hi) };
-    *bands(region).iter().chain(hf(region)).min_by_key(|b| d(b)).unwrap_or(&hf(region)[3])
+    *bands(Region::Us).iter().chain(hf(Region::Us)).min_by_key(|b| d(b)).unwrap_or(&hf(Region::Us)[3])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// TX-1.1: the region's band plan: inside it transmit is allowed, outside it refused.
+    /// Lookout: transmit follows the US amateur plan, whatever region is stored and whether Extend TX is asked for.
     #[test]
     fn region_plans() {
         assert_eq!(check(mhz(146) + 52_000, Region::Us, false), Ok(()));
-        assert_eq!(check(mhz(420) + 50_000, Region::Canada, false), Err(Refusal::OutOfBand));
+        assert_eq!(check(mhz(420) + 50_000, Region::Canada, false), Ok(()), "US 70 cm, even with Canada stored");
         assert_eq!(check(mhz(420) + 50_000, Region::Us, false), Ok(()));
-        assert_eq!(check(mhz(147), Region::Uk, false), Err(Refusal::OutOfBand));
+        assert_eq!(check(mhz(147), Region::Uk, false), Ok(()), "US 2 m, even with the UK stored");
         assert_eq!(check(mhz(28) + 40_000, Region::Japan, false), Ok(()));
-        assert_eq!(check(mhz(162) + 55_000, Region::Us, true), Ok(()));
+        assert_eq!(check(mhz(162) + 55_000, Region::Us, true), Err(Refusal::OutOfBand), "weather stays receive only");
+        assert_eq!(check(mhz(145), Region::Uk, false), Ok(()));
         assert_eq!(nearest(mhz(420) + 50_000, Region::Canada).name, "70 cm");
+        assert_eq!(nearest(mhz(146), Region::Uk).name, "2 m");
     }
 
-    /// TX-9, TX-10.4, TX-10.5, SAFE-12.4: 1.25 m transmits like any band where the region has it (the US 222-225,
-    /// Canada 219-225); Extend TX opens stock's 200-260 MHz window, 243.0 MHz included (its double PTT is TX-3's, in
-    /// the sequencer), and stops at 260 MHz.
+    /// 1.25 m transmits on the US allocation 222-225 MHz. Extend TX does not open 200-260 MHz or 243.0 MHz.
     #[test]
     fn band_125m_as_stock() {
         assert_eq!(check(mhz(223) + 50_000, Region::Us, false), Ok(()));
-        assert_eq!(check(mhz(219) + 50_000, Region::Canada, false), Ok(()));
+        assert_eq!(check(mhz(219) + 50_000, Region::Canada, false), Err(Refusal::OutOfBand));
         assert_eq!(check(mhz(219) + 50_000, Region::Us, false), Err(Refusal::OutOfBand));
-        assert_eq!(check(mhz(223) + 50_000, Region::Uk, false), Err(Refusal::OutOfBand), "no 1.25 m in the UK");
-        assert_eq!(check(mhz(243), Region::Us, true), Ok(()));
-        assert_eq!(check(mhz(200), Region::Uk, true), Ok(()));
-        assert_eq!(check(mhz(260), Region::Us, true), Err(Refusal::NotCalibrated), "stock's window ends at 260");
+        assert_eq!(check(mhz(223) + 50_000, Region::Uk, false), Ok(()), "the US 1.25 m lock, not the UK plan");
+        assert_eq!(check(mhz(243), Region::Us, true), Err(Refusal::OutOfBand));
+        assert_eq!(check(mhz(200), Region::Uk, true), Err(Refusal::OutOfBand));
+        assert_eq!(check(mhz(260), Region::Us, true), Err(Refusal::OutOfBand));
     }
 
-    /// TX-4, TX-41, SAFE-12.4: the region's amateur bands in 18-64 MHz (17 m to 6 m, 6 m by the region's allocation); with
-    /// Extend TX, all of 18-64 MHz as stock's HF work mode, CB included; below 18 MHz never.
+    /// US amateur HF: 17 m, 15 m, 12 m, 10 m and 6 m 50-54. CB, airband and the rest of 18-64 MHz stay refused,
+    /// including with Extend TX.
     #[test]
     fn hf_as_stock() {
         for f in [mhz(18) + 10_000, mhz(21) + 20_000, mhz(24) + 94_000, mhz(28) + 40_000, mhz(51)] {
             assert_eq!(check(f, Region::Uk, false), Ok(()), "{f}");
         }
         assert_eq!(check(mhz(52) + 52_500, Region::Us, false), Ok(()), "6 m: 50-54 in the US");
-        assert_eq!(check(mhz(53), Region::Japan, false), Ok(()), "and Japan");
-        assert_eq!(check(mhz(52) + 52_500, Region::Europe, false), Err(Refusal::OutOfBand), "50-52 in Europe");
-        assert_eq!(check(mhz(27) + 18_500, Region::Us, false), Err(Refusal::OutOfBand), "CB: Extend TX only");
+        assert_eq!(check(mhz(53), Region::Japan, false), Ok(()));
+        assert_eq!(check(mhz(52) + 52_500, Region::Europe, false), Ok(()), "US 6 m, even with Europe stored");
+        assert_eq!(check(mhz(27) + 18_500, Region::Us, false), Err(Refusal::OutOfBand), "CB");
         assert_eq!(check(mhz(21) + 45_000, Region::Us, false), Err(Refusal::OutOfBand), "15 m's top edge");
-        assert_eq!(check(mhz(27) + 18_500, Region::Us, true), Ok(()), "CB with Extend TX, as stock");
-        assert_eq!(check(mhz(18), Region::Us, true), Ok(()));
-        assert_eq!(check(mhz(64) - 1, Region::Us, true), Ok(()));
-        assert_eq!(check(mhz(18) - 1, Region::Us, true), Err(Refusal::NotCalibrated), "below 18 MHz: never");
-        assert_eq!(check(mhz(64), Region::Us, true), Err(Refusal::NotCalibrated), "64-136 MHz: never");
-        assert_eq!(check(mhz(121) + 50_000, Region::Us, true), Err(Refusal::NotCalibrated), "airband");
+        assert_eq!(check(mhz(27) + 18_500, Region::Us, true), Err(Refusal::OutOfBand), "CB stays refused");
+        assert_eq!(check(mhz(18), Region::Us, true), Err(Refusal::OutOfBand));
+        assert_eq!(check(mhz(64) - 1, Region::Us, true), Err(Refusal::OutOfBand));
+        assert_eq!(check(mhz(18) - 1, Region::Us, true), Err(Refusal::OutOfBand), "below 18 MHz");
+        assert_eq!(check(mhz(64), Region::Us, true), Err(Refusal::OutOfBand), "64-136 MHz");
+        assert_eq!(check(mhz(121) + 50_000, Region::Us, true), Err(Refusal::OutOfBand), "airband");
         assert_eq!(nearest(mhz(55), Region::Us).name, "6 m");
     }
 
@@ -288,11 +282,12 @@ mod tests {
         // China (decision 542): 2 m 144-148, 70 cm 430-440, 6 m 50-54.
         assert_eq!(plan(Region::China), [("2 m", mhz(144), mhz(148)), ("70 cm", mhz(430), mhz(440))]);
         assert_eq!(check(mhz(147), Region::China, false), Ok(()));
-        assert_eq!(check(mhz(440), Region::China, false), Err(Refusal::OutOfBand));
+        assert_eq!(check(mhz(440), Region::China, false), Ok(()), "US 70 cm runs to 450");
         assert_eq!(check(mhz(53), Region::China, false), Ok(()), "6 m: 50-54");
         assert_eq!(check(mhz(430), Region::NewZealand, false), Ok(()));
-        assert_eq!(check(mhz(440), Region::NewZealand, false), Err(Refusal::OutOfBand));
+        assert_eq!(check(mhz(440), Region::NewZealand, false), Ok(()), "US 70 cm, not New Zealand's 440 edge");
         assert_eq!(check(mhz(147), Region::Australia, false), Ok(()));
+        assert_eq!(check(mhz(450), Region::Us, false), Err(Refusal::OutOfBand), "70 cm's top edge");
         assert_eq!(nearest(mhz(1), Region::Other).name, "17 m", "below everything: the lowest band");
         assert_eq!(b("x", 1, 2), TxBand { name: "x", lo: 1, hi: 2 });
     }
@@ -312,17 +307,17 @@ mod tests {
             (mhz(144), true),
             (mhz(148) - 1, true),
             (mhz(148), false),
-            (mhz(220), true),
-            (mhz(220) - 1, false),
+            (mhz(222), true),
+            (mhz(222) - 1, false),
             (mhz(225) - 1, true),
             (mhz(225), false),
-            (mhz(430), true),
-            (mhz(430) - 1, false),
-            (mhz(440) - 1, true),
-            (mhz(440), false),
+            (mhz(420), true),
+            (mhz(420) - 1, false),
+            (mhz(450) - 1, true),
+            (mhz(450), false),
             (mhz(28) + 40_000, true),
         ] {
-            assert_eq!(check(f, la, false).is_ok(), ok, "Latin America {f}");
+            assert_eq!(check(f, la, false).is_ok(), ok, "US lock, Latin America stored {f}");
         }
         let ph = Region::Philippines;
         assert_eq!(plan(ph), [("2 m", mhz(144), mhz(146)), ("70 cm", mhz(430), mhz(440))]);
@@ -332,16 +327,16 @@ mod tests {
             (mhz(54), false),
             (mhz(144), true),
             (mhz(146) - 1, true),
-            (mhz(146), false),
-            (mhz(223) + 50_000, false),
-            (mhz(430), true),
-            (mhz(440) - 1, true),
-            (mhz(440), false),
+            (mhz(147), true),
+            (mhz(223) + 50_000, true),
+            (mhz(420), true),
+            (mhz(450) - 1, true),
+            (mhz(450), false),
             (mhz(21) + 20_000, true),
         ] {
-            assert_eq!(check(f, ph, false).is_ok(), ok, "Philippines {f}");
+            assert_eq!(check(f, ph, false).is_ok(), ok, "US lock, Philippines stored {f}");
         }
-        assert_eq!(nearest(mhz(223), ph).name, "2 m", "no 1.25 m: the nearest band");
+        assert_eq!(nearest(mhz(223), ph).name, "1.25 m");
     }
 
     /// SETUP-3 (decisions 542, 557): a region is stored as 1 + its index in `ALL`, so the order there never changes:

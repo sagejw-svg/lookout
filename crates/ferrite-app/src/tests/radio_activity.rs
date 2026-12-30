@@ -82,21 +82,22 @@ fn ptt_up_unkeys_wherever_the_screen_went() {
 fn out_of_band_is_refused_with_the_fix() {
     let mut t = ready();
     t.app.set_region(Some(Region::Canada), false);
-    tune(&mut t, mhz(420) + 50_000);
+    tune(&mut t, mhz(156) + 80_000);
     ptt(&mut t, true);
     assert_eq!(refused(&t), Some(Refusal::OutOfBand));
     assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })), "never keyed");
     ptt(&mut t, false);
     assert_eq!(refused(&t), Some(Refusal::OutOfBand), "stays until closed");
-    t.tap(Key::Menu);
-    assert_eq!(t.app.screen().name(), Dest::Group(8).name(), "OK: MENU 0 8 (Extend TX is 0 8 8)");
-    t.hold(Key::Exit);
-    // Extend TX on: allowed (the calibration windows are the Radio task's).
+    t.tap(Key::Exit);
+    // Extend TX cannot open a non-amateur frequency.
     t.app.set_region(Some(Region::Canada), true);
+    assert!(!t.app.settings().extend_tx);
     ptt(&mut t, true);
-    assert!(matches!(t.app.screen(), Screen::Transmit(_)));
+    assert_eq!(refused(&t), Some(Refusal::OutOfBand));
     ptt(&mut t, false);
+    t.tap(Key::Exit);
     // US: 420 is in band.
+    tune(&mut t, mhz(420) + 50_000);
     t.app.set_region(Some(Region::Us), false);
     ptt(&mut t, true);
     assert!(matches!(t.app.screen(), Screen::Transmit(_)));
@@ -224,30 +225,28 @@ fn timeout_follows_the_setting() {
     assert!(t.cmds().contains(&RadioCmd::Transmit { slot: 0, on: false }));
 }
 
-/// TX-3.1, TX-3.2: on an emergency frequency the first PTT only prompts; a second within 5 s transmits.
+/// Lookout: 121.5, 243 and 406 MHz are outside the US amateur bands, so PTT is refused and never keys.
 #[test]
 fn emergency_frequency_needs_ptt_twice() {
     let mut t = ready();
     t.app.set_region(Some(Region::Us), true);
     tune(&mut t, mhz(406) + 2_500); // EPIRB (243.0: band_125m_and_hf_key_as_stock)
     ptt(&mut t, true);
-    assert!(matches!(t.app.screen(), Screen::Emergency(_)));
+    assert_eq!(refused(&t), Some(Refusal::OutOfBand));
     assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })));
     ptt(&mut t, false);
-    assert!(matches!(t.app.screen(), Screen::Emergency(_)), "the first release does nothing");
-    t.wait(2000);
+    t.tap(Key::Exit);
+    tune(&mut t, mhz(243));
     ptt(&mut t, true);
-    assert!(matches!(t.app.screen(), Screen::Transmit(_)));
-    let c = t.cmds();
-    assert!(c.contains(&RadioCmd::Transmit { slot: 0, on: true }));
-    // TX-35.6, TX audit F11: the plan says a person confirmed it, for the Radio task's own check.
-    assert!(c.iter().any(|c| matches!(c, RadioCmd::TxPlan { confirmed: true, .. })));
+    assert_eq!(refused(&t), Some(Refusal::OutOfBand));
+    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })));
     ptt(&mut t, false);
-    // Unanswered: home after 5 s.
+    t.tap(Key::Exit);
+    tune(&mut t, mhz(121) + 50_000);
     ptt(&mut t, true);
+    assert_eq!(refused(&t), Some(Refusal::OutOfBand));
+    assert!(!matches!(t.app.screen(), Screen::Emergency(_)));
     ptt(&mut t, false);
-    t.wait(5200);
-    assert_eq!(t.app.screen(), Screen::Home);
 }
 
 /// APRS-21.3, TX-35.7, TX-3: while C is the APRS slot, voice PTT on A on the APRS frequency only prompts ("APRS frequency:
@@ -805,6 +804,7 @@ fn crossband_repeater() {
     let mut t = ready();
     assert_eq!(t.app.set.xb.flags & XbCfg::ID, 0, "ID off by default (decision 94)");
     t.app.set.xb.flags |= XbCfg::ID;
+    t.app.set.set_callsign(b"");
     t.app.open(Dest::Crossband);
     t.tap(Key::Hash);
     assert_ne!(t.app.radio.mode, Mode::Xb, "ID on with no callsign: refused");
@@ -978,14 +978,16 @@ fn band_125m_and_hf_key_as_stock() {
     assert_eq!(crate::screens::transmit::refusal(&t.app, 0), None);
     tune(&mut t, mhz(27) + 18_500);
     assert_eq!(crate::screens::transmit::refusal(&t.app, 0), Some(Refusal::OutOfBand));
-    // Extend TX: CB opens; 243.0 MHz prompts for the second PTT.
+    // Extend TX stays off: CB and 243.0 MHz stay refused.
     t.app.set_region(Some(Region::Us), true);
-    assert_eq!(crate::screens::transmit::refusal(&t.app, 0), None, "CB with Extend TX, as stock");
+    assert!(!t.app.settings().extend_tx);
+    tune(&mut t, mhz(27) + 18_500);
+    assert_eq!(crate::screens::transmit::refusal(&t.app, 0), Some(Refusal::OutOfBand), "CB stays refused");
     tune(&mut t, mhz(243));
     t.cmds();
     ptt(&mut t, true);
-    assert!(matches!(t.app.screen(), Screen::Emergency(_)), "{:?}", t.app.screen());
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })), "the first PTT only prompts");
+    assert_eq!(refused(&t), Some(Refusal::OutOfBand), "{:?}", t.app.screen());
+    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })), "never keyed");
     ptt(&mut t, false);
 }
 
@@ -2476,6 +2478,7 @@ fn bar_callsign_without_a_clock() {
     let t = ready();
     let none = Device::default();
     assert_eq!(none.clock_min, None);
+    t.app.set.set_callsign(b"");
     assert!(t.app.status_bar(&t.live, &none).call.is_empty(), "no callsign set: nothing");
     t.app.set.set_callsign(b"ve7abc");
     assert_eq!(t.app.status_bar(&t.live, &none).call.as_bytes(), b"VE7ABC");
@@ -3227,4 +3230,46 @@ fn scan_digits_add_zones_as_numbered() {
     t.tap(Key::Digit(3));
     assert_eq!(t.app.radio.zones, 1 << 9, "3 again: zone 3 removed");
     assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Zone 3 removed"));
+}
+
+/// Activity scan logs a hit with RSSI and tone, alerts once, and never keys.
+#[test]
+fn activity_scan_logs_a_hit_and_refuses_ptt() {
+    let mut t = ready();
+    t.open(Dest::ActivityScan);
+    assert!(matches!(t.app.screen(), Screen::ScanSig(_)));
+    // The sweep is the Radio task's range scan. The harness reports the hit the engine would.
+    t.wait(100);
+    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::Scan { on: true, .. })), "scan engine started");
+    let crate::screens::Screen::ScanSig(scan) = t.app.screen() else { panic!("scan screen") };
+    let f = ferrite_core::sigint::profile_segment(ferrite_core::sigint::Profile::from_id(scan.profile), scan.seg)
+        .expect("a range")
+        .lo;
+    t.live.slots[0].freq = f;
+    t.live.slots[0].scanning = true;
+    t.live.slots[0].held = true;
+    t.live.slots[0].carrier = true;
+    t.live.slots[0].squelch_open = true;
+    t.live.slots[0].rssi_raw = -72;
+    t.wait(400);
+    assert!(matches!(t.app.screen(), Screen::ScanSig(s) if s.page == 1), "dwelling");
+    t.wait(sigint_dwell());
+    assert!(matches!(t.app.screen(), Screen::ScanSig(s) if s.page == 4), "measuring the tone");
+    t.live.mode = ferrite_core::msg::ModeLive::Probe { freq: f, rssi: -72, tone: 1000 };
+    t.wait(200);
+    let hit = t.app.sigint.get(0).expect("logged");
+    assert_eq!((hit.freq, hit.rssi, hit.tone), (f, -72, 1000));
+    assert_eq!(hit.freq, f);
+    assert!(!hit.label().is_empty());
+    let _ = t.cmds();
+    ptt(&mut t, true);
+    let after = t.cmds();
+    assert!(!after.iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })));
+    assert!(!after.iter().any(|c| matches!(c, RadioCmd::Scan { on: false, .. })), "PTT left the sweep running");
+    assert!(matches!(t.app.screen(), Screen::ScanSig(_)));
+    ptt(&mut t, false);
+}
+
+fn sigint_dwell() -> u32 {
+    ferrite_core::sigint::DWELL_MS + 200
 }

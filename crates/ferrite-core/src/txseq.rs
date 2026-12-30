@@ -473,21 +473,20 @@ mod tests {
         assert_eq!(t.check(&Req { cal_window: false, ..req(mhz(162) + 55_000) }, &p, 0), Err(Refusal::OutOfBand), "the plan first");
         assert_eq!(t.check(&Req { batt_ok: false, ..ok }, &p, 0), Err(Refusal::Battery));
         assert_eq!(t.check(&req(mhz(162) + 55_000), &p, 0), Err(Refusal::OutOfBand));
-        assert_eq!(t.check(&Req { extend: true, ..req(mhz(162) + 55_000) }, &p, 0), Ok(()));
+        assert_eq!(t.check(&Req { extend: true, ..req(mhz(162) + 55_000) }, &p, 0), Err(Refusal::OutOfBand));
         assert_eq!(t.check(&req(mhz(223) + 50_000), &p, 0), Ok(()), "TX-10.4: 1.25 m as any band");
         assert_eq!(t.check(&req(mhz(52) + 52_500), &p, 0), Ok(()), "TX-4: 6 m");
-        assert_eq!(t.check(&Req { extend: true, ..req(mhz(27) + 18_500) }, &p, 0), Ok(()), "TX-41: CB with Extend TX");
+        assert_eq!(t.check(&Req { extend: true, ..req(mhz(27) + 18_500) }, &p, 0), Err(Refusal::OutOfBand), "CB stays refused");
         assert_eq!(t.check(&Req { rx: mhz(28) + 40_000, ..ok }, &p, 0), Err(Refusal::RelayMismatch));
         let sos = Req { extend: true, ..req(mhz(121) + 50_000) };
-        assert_eq!(t.check(&sos, &p, 0), Err(Refusal::NotCalibrated), "airband is outside the TX hardware");
+        assert_eq!(t.check(&sos, &p, 0), Err(Refusal::OutOfBand), "airband is outside the US amateur bands");
         let sos = Req { extend: true, ..req(mhz(406) + 2_500) };
-        assert_eq!(t.check(&sos, &p, 0), Err(Refusal::Emergency));
-        assert_eq!(t.check(&Req { confirmed: true, ..sos }, &p, 0), Ok(()));
-        assert_eq!(t.check(&Req { confirmed: true, person: false, ..sos }, &p, 0), Err(Refusal::Emergency), "TX-35");
-        // TX-3, TX-10.5: 243.0 MHz on the open 200-300 MHz path: the double PTT, as the other emergency frequencies.
+        assert_eq!(t.check(&sos, &p, 0), Err(Refusal::OutOfBand));
+        assert_eq!(t.check(&Req { confirmed: true, ..sos }, &p, 0), Err(Refusal::OutOfBand));
+        assert_eq!(t.check(&Req { confirmed: true, person: false, ..sos }, &p, 0), Err(Refusal::OutOfBand));
         let sos = Req { extend: true, ..req(mhz(243)) };
-        assert_eq!(t.check(&sos, &p, 0), Err(Refusal::Emergency));
-        assert_eq!(t.check(&Req { confirmed: true, ..sos }, &p, 0), Ok(()));
+        assert_eq!(t.check(&sos, &p, 0), Err(Refusal::OutOfBand));
+        assert_eq!(t.check(&Req { confirmed: true, ..sos }, &p, 0), Err(Refusal::OutOfBand));
     }
 
     #[test]

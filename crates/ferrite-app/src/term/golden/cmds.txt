@@ -784,6 +784,7 @@
   | set 0 9 5 Chip                    # Squelch
   | set 0 9 9 3 Dynamic               # MCU clock
   | # 0 9 4 Region: Not set (changes only on the radio)
+  | # 0 8 6 Callsign: NOCALL (set on the radio)
   | # Zones (a channel's zone=N is one of these)
   | zone 1 "Simplex" scan=off shown=on distance=off resume=radio dwell=radio
   | zone 2 "Repeaters" scan=on shown=on distance=off resume=radio dwell=radio pri1=12
@@ -1060,6 +1061,7 @@
   | set 0 9 5 Chip                    # Squelch
   | set 0 9 9 3 Dynamic               # MCU clock
   | # 0 9 4 Region: Not set (changes only on the radio)
+  | # 0 8 6 Callsign: NOCALL (set on the radio)
   | # Zones (a channel's zone=N is one of these)
   | zone 1 "Simplex" scan=off shown=on distance=off resume=radio dwell=radio
   | zone 2 "Repeaters" scan=on shown=on distance=off resume=radio dwell=radio pri1=12

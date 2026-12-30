@@ -97,7 +97,13 @@ fn back_on_the_first_page_leaves() {
 /// SETUP-12, SETUP-13: the callsign's tip changes with the * mode, and over 6 characters warns in amber.
 #[test]
 fn callsign_tips() {
-    let mut t = at(1);
+    let mut t = T::new();
+    t.app.set.set_callsign(b"");
+    t.open(Dest::Setup);
+    while page(&t) < 1 {
+        t.tap(Key::Menu);
+    }
+    assert_eq!(page(&t), 1);
     t.shows("digits type");
     t.tap(Key::Hash); // digits
     t.shows("digits \u{b7} # letters");
@@ -137,18 +143,11 @@ fn region_page_rows_and_extend_tx() {
     t.tap(Key::Up);
     t.reads("\"Extend TX\" \"Off\" sel");
     t.shows("Extend TX");
-    t.tap(Key::Menu); // OK on Extend TX: the warning first
-    assert!(matches!(t.screen(), Screen::ExtendTx(_)));
-    t.shows(crate::screens::setup::layout_setup::RESPONSIBLE);
-    t.shows("Emergency frequencies still ask for a second PTT.");
-    t.reads("hints \"OK\" \"Turn on\" \"BACK\" \"Keep off\"");
-    t.tap(Key::Digit(5)); // other keys do nothing
-    assert!(matches!(t.screen(), Screen::ExtendTx(_)));
-    t.tap(Key::Menu);
-    assert!(t.app.settings().extend_tx);
+    t.tap(Key::Menu); // Lookout refuses Extend TX
+    assert!(!t.app.settings().extend_tx);
     assert_eq!(page(&t), 2, "back on the region page");
-    t.reads("\"Extend TX\" \"On\"");
-    t.tap(Key::Left); // warned once: straight off
+    t.reads("\"Extend TX\" \"Off\"");
+    t.tap(Key::Left);
     assert!(!t.app.settings().extend_tx);
     assert!(matches!(t.screen(), Screen::Setup(_)));
     t.tap(Key::Down); // wraps to the first region: Canada (Canada first, then by name)
@@ -386,6 +385,7 @@ fn battery_page_moves_set_the_level() {
 fn summary_rows_and_note() {
     let mut t = at(7);
     t.app.set.clock_gps = true;
+    t.app.set.set_callsign(b"");
     t.draw();
     t.reads("\"Callsign\" \"none\"");
     // (the RM-08's note leaves it to the Callsign row, which says "none")
@@ -417,6 +417,7 @@ fn extend_tx_warning_back_keeps_off() {
     let mut t = T::new();
     t.open(Dest::ExtendTx);
     assert_eq!(t.screen(), Screen::ExtendTx(ExtendTx));
+    t.shows(crate::screens::setup::layout_setup::RESPONSIBLE);
     t.shows("This may be illegal where you are");
     t.tap(Key::Exit);
     assert!(!t.app.settings().extend_tx);

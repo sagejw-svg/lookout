@@ -80,10 +80,18 @@ pub fn needs(app: &crate::App, alarm: bool, phone_send: bool) -> Needs {
     Needs {
         // decision 442: the fixed position stands in; decision 549: so does a phone position beacons may send
         aprs: app.aprs_positions() && (c.mode() != 0 || c.after_voice) && !set.fixed_on && !phone_send,
-        screen: matches!(app.screen(), crate::Screen::Gps(_)),
+        screen: matches!(app.screen(), crate::Screen::Gps(_)) || lookout_gps(app),
         alarm,
         clock: set.clock_gps,
         sat: app.sat_open() && !set.fixed_on,
+    }
+}
+
+/// Lookout pages that need the GPS module: the diagnostic pages, the self-test, and a scan that logs positions.
+fn lookout_gps(app: &crate::App) -> bool {
+    match app.screen() {
+        crate::Screen::ScanSig(s) => matches!(s.page, 11 | 17 | 18 | 19 | 20) || app.prefs.gps_log,
+        _ => false,
     }
 }
 
@@ -147,8 +155,9 @@ pub fn auto_step(app: &mut crate::App, data: &dyn Data, alarm: bool, now: u32) {
 /// satellites page is open, the two that show satellites in view (from GSV and GSA).
 pub fn demand(app: &crate::App, data: &dyn Data, alarm: bool, now_ms: u32) -> GpsDemand {
     use crate::screens::gps::Page;
-    let mut watch = alarm || matches!(app.screen(), crate::Screen::Gps(_));
-    let sky = matches!(app.screen(), crate::Screen::Gps(g) if matches!(g.page, Page::Position | Page::Satellites));
+    let mut watch = alarm || matches!(app.screen(), crate::Screen::Gps(_)) || lookout_gps(app);
+    let sky = matches!(app.screen(), crate::Screen::Gps(g) if matches!(g.page, Page::Position | Page::Satellites))
+        || matches!(app.screen(), crate::Screen::ScanSig(s) if matches!(s.page, 17 | 19));
     let (mut track, mut beacon_at) = (false, None);
     if app.aprs_positions() {
         let c = data.aprs_cfg();

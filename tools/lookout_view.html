@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lookout log</title>
+<style>
+  body { font: 15px/1.4 sans-serif; margin: 24px; background: #111; color: #eee; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { color: #bbb; }
+  canvas { background: #1b1b1b; margin: 8px 12px 16px 0; }
+  table { border-collapse: collapse; }
+  td, th { text-align: left; padding: 3px 10px; border-bottom: 1px solid #333; }
+  .new { color: #f5c542; }
+</style>
+</head>
+<body>
+<h1>Lookout log</h1>
+<p>Open a CSV or JSON file exported by <code>tools/lookout_log.py</code>. Nothing is uploaded.</p>
+<input id="file" type="file" accept=".csv,.json,application/json,text/csv">
+<p id="status">No file loaded.</p>
+<canvas id="time" width="640" height="180"></canvas>
+<canvas id="band" width="420" height="220"></canvas>
+<canvas id="hour" width="420" height="360"></canvas>
+<canvas id="map" width="640" height="360"></canvas>
+<p id="mapnote">Hits with a GPS stamp are plotted below. The plot is a local sketch, not a street map.</p>
+<table>
+  <thead><tr><th>MHz</th><th>Hits</th><th>Peak dBm</th><th>Tone</th><th>DTMF</th></tr></thead>
+  <tbody id="busy"></tbody>
+</table>
+<script>
+const file = document.getElementById("file");
+file.addEventListener("change", async () => {
+  const f = file.files[0];
+  if (!f) return;
+  const text = await f.text();
+  const parsed = f.name.endsWith(".json") ? JSON.parse(text) : { hits: parseCsv(text) };
+  const hits = parsed.hits || [];
+  document.getElementById("status").textContent = hits.length + " frequencies from " + f.name;
+  drawTimeline(hits);
+  drawBars("band", countBy(hits, bandOf), "Hits by band");
+  drawBars("hour", hoursOf(hits, parsed.meta && parsed.meta.hours), "Hits by hour");
+  drawMap(hits);
+  const body = document.getElementById("busy");
+  body.replaceChildren();
+  [...hits].sort((a, b) => b.count - a.count).slice(0, 20).forEach(h => {
+    const tr = document.createElement("tr");
+    if (h.fresh) tr.className = "new";
+    tr.innerHTML = "<td>" + Number(h.mhz).toFixed(4) + "</td><td>" + h.count + "</td><td>" + h.peak_dbm + "</td><td>" + (h.tone || "") + "</td><td>" + (h.dtmf || "") + "</td>";
+    body.appendChild(tr);
+  });
+});
+
+function parseCsv(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const head = lines.shift().split(",");
+  return lines.filter(Boolean).map(line => {
+    const cols = line.split(",");
+    const row = {};
+    head.forEach((k, i) => row[k] = cols[i]);
+    row.mhz = Number(row.mhz);
+    row.count = Number(row.count);
+    row.last_s = Number(row.last_s);
+    row.last_clock = row.last_clock === "" || row.last_clock === "None" ? null : Number(row.last_clock);
+    row.peak_dbm = Number(row.peak_dbm);
+    row.fresh = row.fresh === "True" || row.fresh === "true";
+    return row;
+  });
+}
+
+function bandOf(mhz) {
+  if (mhz >= 162.4 && mhz <= 162.55) return "NOAA";
+  if (mhz >= 156 && mhz < 158) return "Marine";
+  if (mhz >= 462.5 && mhz < 468) return "GMRS";
+  if (mhz >= 144 && mhz < 148) return "2 m";
+  if (mhz >= 222 && mhz < 225) return "1.25 m";
+  if (mhz >= 420 && mhz < 450) return "70 cm";
+  if (mhz >= 108 && mhz < 137) return "Air";
+  if (mhz >= 50 && mhz < 54) return "6 m";
+  if (mhz >= 769 && mhz < 870) return "700/800";
+  return "Other";
+}
+
+function countBy(hits, key) {
+  const out = {};
+  hits.forEach(h => { const k = key(h.mhz); out[k] = (out[k] || 0) + h.count; });
+  return out;
+}
+
+function hoursOf(hits, saved) {
+  const out = {};
+  for (let h = 0; h < 24; h++) out[String(h)] = 0;
+  if (saved && saved.length === 24) {
+    saved.forEach((n, h) => { out[String(h)] = Number(n) || 0; });
+    return out;
+  }
+  hits.forEach(h => {
+    const hour = h.last_clock == null ? Math.floor(h.last_s / 3600) % 24 : Math.floor(h.last_clock / 60);
+    out[String(hour)] += h.count;
+  });
+  return out;
+}
+
+function drawTimeline(hits) {
+  const c = document.getElementById("time");
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = "#eee";
+  g.fillText("Last seen", 8, 16);
+  if (!hits.length) return;
+  const xs = hits.map(h => h.last_clock == null ? h.last_s : h.last_clock);
+  const min = Math.min(...xs), max = Math.max(...xs, min + 1);
+  hits.forEach(h => {
+    const x = 20 + ( (h.last_clock == null ? h.last_s : h.last_clock) - min) * (c.width - 40) / (max - min);
+    const y = c.height - 20 - Math.min(140, h.count * 8);
+    g.fillStyle = h.fresh ? "#f5c542" : "#4da3ff";
+    g.fillRect(x, y, 3, c.height - 20 - y);
+  });
+}
+
+function drawMap(hits) {
+  const c = document.getElementById("map");
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = "#eee";
+  g.fillText("Hits with a GPS stamp", 8, 16);
+  const pts = hits.filter(h => h.lat != null && h.lon != null && h.lat !== "" && h.lon !== "None");
+  document.getElementById("mapnote").textContent = pts.length
+    ? pts.length + " stamped hits. North is up. This is a local sketch, not a street map."
+    : "No GPS stamps in this file.";
+  if (!pts.length) return;
+  const lats = pts.map(h => Number(h.lat)), lons = pts.map(h => Number(h.lon));
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats, minLat + 0.001);
+  const minLon = Math.min(...lons), maxLon = Math.max(...lons, minLon + 0.001);
+  pts.forEach(h => {
+    const x = 20 + (Number(h.lon) - minLon) * (c.width - 40) / (maxLon - minLon);
+    const y = c.height - 20 - (Number(h.lat) - minLat) * (c.height - 40) / (maxLat - minLat);
+    g.fillStyle = "#f5c542";
+    g.beginPath();
+    g.arc(x, y, 4, 0, Math.PI * 2);
+    g.fill();
+  });
+}
+
+function drawBars(id, counts, title) {
+  const c = document.getElementById(id);
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = "#eee";
+  g.fillText(title, 8, 16);
+  const keys = Object.keys(counts);
+  const peak = Math.max(1, ...keys.map(k => counts[k]));
+  keys.forEach((k, i) => {
+    const step = keys.length > 12 ? 13 : 16;
+    const y = 28 + i * step;
+    if (y > c.height - 12) return;
+    g.fillStyle = "#9aa3ae";
+    g.fillText(k, 8, y + 10);
+    g.fillStyle = "#4da3ff";
+    g.fillRect(70, y, counts[k] * (c.width - 120) / peak, Math.max(8, step - 4));
+  });
+}
+</script>
+</body>
+</html>

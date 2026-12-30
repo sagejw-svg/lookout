@@ -74,6 +74,15 @@ fn now_ms() -> u32 {
     Instant::now().as_millis() as u32
 }
 
+/// EXIT pressed or released: whether it is held, for Lookout's safe boot.
+fn exit_state(i: &Input, held: &mut bool) {
+    if let Input::Key(keypad::Event::Press(c) | keypad::Event::Release(c)) = *i {
+        if keys::key(c) == Some(ferrite_core::keys::Key::Exit) {
+            *held = matches!(i, Input::Key(keypad::Event::Press(_)));
+        }
+    }
+}
+
 /// MENU pressed or released: whether it is held, for the settings reset at power on (BOOT-14).
 fn menu_state(i: &Input, held: &mut bool) {
     if let Input::Key(keypad::Event::Press(c) | keypad::Event::Release(c)) = *i {
@@ -459,7 +468,7 @@ pub async fn task() {
     // The logo for at least 1.5 s (the owner card 8 s, decision 531; any key skips it), until every check has
     // reported (at most 5 s: a check still pending then counts as failed): boot::ends. Only this screen waits: the
     // store is mounted and the other tasks run their checks meanwhile.
-    let (mut menu_held, mut skip) = (false, false);
+    let (mut menu_held, mut skip, mut exit_held) = (false, false, false);
     // Bring-up: a key pressed during the boot screen opens the key test (the key map isn't trusted yet).
     let mut key_seen = false;
     ferrite_ui::theme::set(set.theme); // the boot screen in the saved theme (0 7 1)
@@ -537,9 +546,14 @@ pub async fn task() {
                 key_seen |= front_key(&i);
                 log_input(&i);
                 menu_state(&i, &mut menu_held);
+                exit_state(&i, &mut exit_held);
             }
-        } else {
-            wait.await;
+        } else if let Either::First(i) = select(INPUT.receive(), wait).await {
+            // EXIT held through the logo is Lookout's safe boot. It does not skip the logo.
+            key_seen |= front_key(&i);
+            log_input(&i);
+            menu_state(&i, &mut menu_held);
+            exit_state(&i, &mut exit_held);
         }
     }
     for c in checks.iter_mut().filter(|c| c.state == State::Pending) {
@@ -557,6 +571,7 @@ pub async fn task() {
         key_seen |= front_key(&i);
         log_input(&i);
         menu_state(&i, &mut menu_held);
+        exit_state(&i, &mut exit_held);
     }
     // BOOT-14.6: MENU still down here may be a tap that skipped the owner card (OK is MENU), its release not in yet:
     // the boot screen ends as soon as its checks are done (ferrite#62: the tap opened the reset prompt). A hold from
@@ -646,6 +661,10 @@ pub async fn task() {
     } else {
         let failed = checks.iter().any(|c| c.state == State::Fail);
         app.power_on(!failed && crate::restart::RESTARTED.load(Relaxed) == 0);
+    }
+    if exit_held && !menu_held {
+        app.safe_boot = true;
+        app.notice(b"Safe boot", b"scanner and log off");
     }
     app.redraw_all();
     if cfg!(all(feature = "tx", feature = "bench")) {
@@ -1227,6 +1246,7 @@ pub async fn task() {
         }
         if house {
             store.autosave(now_ms(), app); // PWR-26.15: its 2 s delay doesn't need more
+            store.sigint_service(app);
         }
         // PWR-17: the power switch off (PE0 high, twice 50 ms apart): "Saving...", the radio off, the pending
         // writes, then the power hold released; if the switch is back on by then, a reset, as stock does.
@@ -1573,6 +1593,9 @@ pub async fn task() {
         }
         if app.sat_busy() {
             period = period.min(1); // SAT-6: the next slice of the prediction at once
+        }
+        if app.sigint_fast() {
+            period = period.min(20); // Lookout: a 70 ms scan step cannot wait for the 250 ms idle tick
         }
         #[cfg(feature = "bench")]
         if bt_q.is_some() {

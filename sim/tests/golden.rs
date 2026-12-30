@@ -103,11 +103,11 @@ fn shot_jump(i: usize) -> Vec<u32> {
     let name = jump_names().nth(i).unwrap();
     let is = |n: &str| name.split_once(' ').is_some_and(|(_, t)| t == n);
     if is("Emergency frequency") {
-        // simplex, and Extend TX on: a distress beacon's 406.025 asks instead of being refused as out of band
+        // Lookout locks transmit to the US amateur bands. 406.025 is refused, including with Extend TX asked for.
         r.run("hold 7; knob -2; press OK; wait 300ms");
         r.sim.app_mut().set_region(Some(ferrite_core::txplan::Region::Canada), true);
         r.sim.app_mut().set_vfo(0, 40_602_500);
-        r.run("home; wait 500ms; down PTT; wait 100ms; up PTT; wait 1s; expect screen \"Emergency frequency\"");
+        r.run("home; wait 500ms; down PTT; wait 100ms; up PTT; wait 1s; expect screen \"Transmit refused\"");
     } else if is("Squelch") {
         // B, idle: the noise floor read (with a station on it: `squelch_with_a_station_fits`)
         r.run("press SLOT; down SIDE1; wait 300ms; knob 1; wait 1s; expect screen \"Squelch\"");

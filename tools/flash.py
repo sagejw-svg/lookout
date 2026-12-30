@@ -21,7 +21,7 @@ manifest says). Then the MCU is flashed as below; once Ferrite is running, its S
 raw write (LINK-60, the cable only), each read back by CRC, and the layout stamped (LINK-62): the radio restarts.
 
 Ferrite images (they contain "Ferrite terminal") are refused without --backup: the whole SPI flash read with
-the hwtest image (tools/flashdump.py, in ../fw). The backup must look like this radio's chip (2, 4 or 8 MB,
+the reader image (tools/flashdump.py). The backup must look like this radio's chip (2, 4 or 8 MB,
 calibration present at 0xF000), and it must not hold a pending phone/Bluetooth update (magic 0xA55A at
 0x300000): the bootloader would flash that over Ferrite at the next power-on (roadmap 1b). Ferrite never
 writes the update area, not even to clear it, so restore stock and update it the normal way first.
@@ -29,7 +29,7 @@ writes the update area, not even to clear it, so restore stock and update it the
 The MCU's top 64 KB (0x080F0000, stock's marker sector: decision 338, BACKUP-12) holds one word only stock firmware
 writes (UV85 or BJ90, the model name on stock's info page); a Ferrite image past 948 KB would overwrite it, and is
 refused for now: a 960 KB one boot-looped on the radio (ferrite#523; btf.ferrite_size_errors). Its first 16
-bytes are recorded at backup time in `marker.bin` beside the backup (fw/tools/backup.py, read with the reader's or
+bytes are recorded at backup time in `marker.bin` beside the backup (tools/flashdump.py, read with the reader's or
 hwtest's `mdump 0x080F0000 16`; or `--marker FILE`). A stock image (neither Ferrite, the reader nor the restorer) goes padded with
 0xFF through 0x080F07FF, the bootloader erasing that page, and the recorded word put back when it is a stock marker;
 without a record the page is left erased (stock then shows its default model name). `--as-is` sends a file unchanged.
@@ -327,8 +327,8 @@ def main():
             if desc:
                 print(desc)
         elif not a.dry_run:
-            errs.append("a Ferrite image needs --backup: first read the whole SPI flash with the hwtest image "
-                        "(fw/tools/flashdump.py PORT flash.bin), keep it safe, and pass it here")
+            errs.append("a Ferrite image needs --backup: first read the whole SPI flash with "
+                        "tools/flashdump.py PORT flash.bin, keep it safe, and pass it here")
         else:
             print("note: flashing this Ferrite image will need --backup FLASH.BIN")
     if errs:

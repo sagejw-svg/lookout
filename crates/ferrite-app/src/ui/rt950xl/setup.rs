@@ -197,10 +197,10 @@ pub(super) fn render(this: Setup, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
 
 /// Extend TX's warning, in shorter words than the RT-950's so its four paragraphs fit the 16 px lines.
 const XL_WARNING: [(&str, u16); 4] = [
-    ("Transmit anywhere the radio can, not only on ham bands.", TEXT),
+    ("Lookout keeps transmit in the US amateur bands.", TEXT),
     ("This may be illegal where you are, and can disrupt services.", AMBER),
     ("Every transmission is yours.", TEXT),
-    ("Emergency frequencies still ask for a second PTT.", SUB),
+    ("121.5, 243 and 406 MHz stay receive only.", SUB),
 ];
 
 /// [`ExtendTx`]'s warning page.

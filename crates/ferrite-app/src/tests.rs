@@ -211,7 +211,13 @@ fn ram_is_small() {
     // The KISS port's decoder, whose buffer Hybrid mode's outgoing frame is joined in (KISS-6, LINK-83: 336 bytes for the
     // frame's 328): 8, and the APRS task holds none.
     // The boot picture (BOOT-20: the screen under it and its end): 16, 8 of it in what padding there was.
-    let most = 2664 + 680 + 240 + 160 + 8 + 8 + 8 + if cfg!(feature = "bt-audio") { 352 } else { 0 } + if ferrite_core::model::MODEL.id == 2 { 16 } else { 0 };
+    // Activity scan log (192 frequencies, counts, sparkline, hour bins) and the slot it puts back: 8536 bytes on the host.
+    // Lookout v3 prefs (settings, 24 ignores, 12 birdie candidates, self-test): kept with the activity log.
+    // Lookout v4: each hit holds a GPS position and a Close Call flag, and the App keeps a short NMEA ring and map trail.
+    // The event ring's pending queue and the learned noise floor add 64 bytes.
+    // Lookout v5 keeps the RDS survey, drive-around readings and bearings on the App on the host: 912 bytes.
+    // The radio keeps those rows in a static, so `App::new` does not build them on the UI task's stack.
+    let most = 2664 + 680 + 240 + 160 + 8 + 8 + 8 + 8584 + 512 + 1800 + 64 + 912 + if cfg!(feature = "bt-audio") { 352 } else { 0 } + if ferrite_core::model::MODEL.id == 2 { 16 } else { 0 };
     assert!(n <= most, "App is {n} bytes");
     let s = core::mem::size_of::<crate::settings::Settings>();
     std::println!("Settings: {s} bytes");
@@ -778,7 +784,7 @@ fn every_destination_draws() {
         }
     }
     let ids: std::collections::BTreeSet<_> = ALL.iter().map(|d| d.info().2).collect();
-    assert_eq!(ids.len(), 72, "one inventory ID per destination ((B27 fox hunt: MENU 0 4 7; P1 talk permit: TONE-21; B26 ACARS: decision 454; B25 SSTV: decision 403; B11 FM broadcast: decision 352; groups and lists share D3; B16 weather radio removed: decision 63; C7 sensor reader: decision 75; D18-D20 approvals: decision 104; C5a contacts: decision 226; C3a sent beacons: APRS-53; C3b traffic: APRS-59; C3c map: APRS-60; C19 FM presets: decision 258; D25 finish the update: decision 333; B22 satellites: chapter 28a; A16b auto reply: APRS-57; A16c smart beacon: APRS-24.2)");
+    assert_eq!(ids.len(), 73, "one inventory ID per destination ((B28 activity scan: MENU 0 4 9; B27 fox hunt: MENU 0 4 7; P1 talk permit: TONE-21; B26 ACARS: decision 454; B25 SSTV: decision 403; B11 FM broadcast: decision 352; groups and lists share D3; B16 weather radio removed: decision 63; C7 sensor reader: decision 75; D18-D20 approvals: decision 104; C5a contacts: decision 226; C3a sent beacons: APRS-53; C3b traffic: APRS-59; C3c map: APRS-60; C19 FM presets: decision 258; D25 finish the update: decision 333; B22 satellites: chapter 28a; A16b auto reply: APRS-57; A16c smart beacon: APRS-24.2)");
 }
 
 /// DISP-8: text contrast in every theme, as drawn (the harnesses' audit, its random walks and named states).

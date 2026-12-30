@@ -516,10 +516,10 @@ pub struct ExtendTx;
 // (the RM-08's 16 px: shorter, so all four fit above the hint bar)
 #[allow(dead_code)] // (Ferrite XL's drawing has its own, in shorter words)
 const WARNING: [(&str, u16); 4] = [
-    (by_radio!("Transmit wherever the radio can, not only on your region's amateur bands.", rm08 = "Transmit anywhere the radio can, not only on ham bands."), TEXT),
+    (by_radio!("Lookout keeps transmit in the US amateur bands.", rm08 = "Transmit stays on ham bands only."), TEXT),
     (by_radio!("This may be illegal where you are, and it can interfere with services people rely on.", rm08 = "This may be illegal where you are, and can disrupt services."), AMBER),
     (by_radio!("You are responsible for every transmission.", rm08 = "Every transmission is yours."), TEXT),
-    ("Emergency frequencies still ask for a second PTT.", SUB),
+    ("121.5, 243 and 406 MHz stay receive only.", SUB),
 ];
 
 impl View for ExtendTx {
@@ -530,9 +530,9 @@ impl View for ExtendTx {
     fn key(self, app: &mut App, e: KeyEvent, _: &impl ChannelStore) {
         match (e.key, e.press) {
             (Key::Menu, Press::Short) => {
-                (app.set.extend_tx, app.set.extend_warned) = (true, true);
+                app.set.extend_tx = false;
                 app.back();
-                app.show_toast(b"Extend TX", b"on", false);
+                app.show_toast(b"Extend TX", b"ham bands only", false);
             }
             (Key::Exit, Press::Short) => app.back(),
             _ => {}
@@ -544,7 +544,7 @@ impl View for ExtendTx {
     }
 
     fn hints(self, _: &App) -> Hints {
-        hints!("OK" "Turn on", "BACK" "Keep off")
+        hints!("OK" "Keep off", "BACK" "Back")
     }
 }
 

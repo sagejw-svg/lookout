@@ -284,7 +284,7 @@ fn mode(t: &mut T, loud: bool) {
         Screen::Crossband(_) => ModeLive::Xb(XbLive { state: if loud { 1 } else { 0 }, run_s: 359_999, pass_s: 9999, idle_s: 9999, last_dir: 2, passes: 65_535, busy_s: 65_535, duty: 100, next_id_s: 600, rssi, reduced: loud, stopped: 0, strip: [9; ferrite_core::msg::XB_COLS] }),
         Screen::Sat(_) => ModeLive::Sat { rssi, open: loud },
         Screen::Acars(_) => ModeLive::Acars { freq: mhz(131) + 55_000, rssi, open: loud },
-        _ if t.app.in_bcast_band(t.app.active) => ModeLive::Fm { freq: (f / 1000) as u16, ps: *b"Gypsy,Qj", rt: *b"Playing: Gypsy Queen, by Peggy Quigley (jazzy) [part 1/2], CJPQ!", rssi: if loud { 75 } else { 3 }, snr: loud as u8 * 45, stereo: loud, pty: 10, heard: true },
+        _ if t.app.in_bcast_band(t.app.active) => ModeLive::Fm { freq: (f / 1000) as u16, ps: *b"Gypsy,Qj", rt: *b"Playing: Gypsy Queen, by Peggy Quigley (jazzy) [part 1/2], CJPQ!", rssi: if loud { 75 } else { 3 }, snr: loud as u8 * 45, stereo: loud, pty: 10, heard: true, pi: 0 },
         _ => ModeLive::Off,
     };
 }

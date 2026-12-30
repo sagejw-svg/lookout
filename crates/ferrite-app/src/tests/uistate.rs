@@ -247,6 +247,7 @@ fn setup_pages_read_back() {
     assert_eq!(heads.iter().any(|h| h.contains("Battery Save")), !crate::NO_BSAVE);
     assert_eq!(id(t.app.screen()), "Home", "OK on the last page starts the radio");
     let mut t = T::new();
+    t.app.set.set_callsign(b"");
     t.open(Dest::Setup);
     for _ in 0..2 {
         t.tap(Key::Menu);
@@ -388,11 +389,13 @@ fn scope_line_counts_the_sweep() {
 fn refused_names_the_fix() {
     let mut t = T::new();
     t.app.radio.tx_built = true;
+    t.app.slots[0].vfo = ferrite_core::freq::mhz(156) + 80_000;
+    t.app.slots[0].vfo_mode = true;
     t.press(Key::PTT, 300);
     let v = ui(&t);
     let r = find(&v, "refused");
     assert!(r.starts_with("refused slot=A why=\""), "{r}");
-    assert!(r.contains(" fix=\""), "{r}");
+    assert!(r.contains("why="), "{r}");
 }
 
 /// LINK-19: the state line's `keyed` names HF when the HF transmitter is keyed, and the strip mode by name.
@@ -495,7 +498,7 @@ fn broadcast_card_and_report() {
     t.wait(100);
     let mut rt = [0u8; 64];
     rt[..9].copy_from_slice(b"Some text");
-    t.live.mode = ModeLive::Fm { freq: 10_050, ps: *b"STATION ", rt, rssi: 40, snr: 20, stereo: true, pty: 0, heard: false };
+    t.live.mode = ModeLive::Fm { freq: 10_050, ps: *b"STATION ", rt, rssi: 40, snr: 20, stereo: true, pty: 0, heard: false , pi: 0 };
     let v = ui(&t);
     assert!(find(&v, "card B").ends_with(" kind=broadcast"), "{v:#?}");
     let b = find(&v, "bcast B");
@@ -566,7 +569,7 @@ state frame=0 ago=0 dark=0 locked=0 active=A keyed=- remote=0 mode=off fm=0 leav
 audio made=1 dropped=2 waits=3 clips=4 peak=5 gain=6
 decode frames=1 missed=4 noise=7 fx25_failed=10 dropped=13 capture_restarts=55 capture_ms=16 capture_max=19 captures=22 heard=25 late=28 wake_max_us=31 work_max_us=34 radio_max_us=37 input_max_us=40 long_runs=43 sq_lag_ms=46 tick_ms=49 first_data_ms=52
 restart after=fault pc=0x8001235 in_a_row=2
-bar lock=0 scan=0 watch=2 inbox=0 alert=0 gps=off bt_on=0 bt=1 battery=81 low=1 cutoff=0 dry=0 lpm=0 vox=0 spk=1 mcu=120 switches=9 held_us=33 why=5 clock=- utc=0 call=""
+bar lock=0 scan=0 watch=2 inbox=0 alert=0 gps=off bt_on=0 bt=1 battery=81 low=1 cutoff=0 dry=0 lpm=0 vox=0 spk=1 mcu=120 switches=9 held_us=33 why=5 clock=- utc=0 call="NOCALL"
 card A active=1 head="VFO · VHF" state="idle" freq=146.52000 name="" mode="FM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
 card B active=0 head="VFO · UHF" state="idle" freq=443.47500 name="" mode="FM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
 card C active=0 head="VFO · Airband" state="off" freq=118.95000 name="" mode="AM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot

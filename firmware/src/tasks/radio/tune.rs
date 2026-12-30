@@ -467,7 +467,7 @@ impl Radio {
 
     /// SCAN-27: one part of a range preset for `slot`'s next scan ([`RadioCmd::ScanRangeSet`]).
     pub(super) fn scan_range_set(&mut self, slot: u8, what: u8, f: Freq10) {
-        use ferrite_core::msg::{RANGE_HI, RANGE_LO, RANGE_SKIP, RANGE_SKIPS, RANGE_STEP};
+        use ferrite_core::msg::{RANGE_HI, RANGE_LO, RANGE_MARGIN, RANGE_SKIP, RANGE_SKIPS, RANGE_STEP};
         let i = slot as usize % SLOTS;
         match what {
             RANGE_LO => {
@@ -481,6 +481,7 @@ impl Radio {
                 self.preset_skips[self.preset_n as usize] = f;
                 self.preset_n += 1;
             }
+            RANGE_MARGIN => self.scan_margin = (f as i16).clamp(6, 20),
             _ => {}
         }
     }

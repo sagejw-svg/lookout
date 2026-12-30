@@ -3,6 +3,7 @@
 # APRS-3.3: the icon set as rendered, packed by sim/src/parts.rs (the release job has no Pillow to render it)
 !tools/aprs-symbols/aprs-symbols.bin
 *.btf
+!dist/lookout-reader.btf
 .DS_Store
 __pycache__/
 !assets/words/dict.bin

@@ -72,7 +72,7 @@ pub enum RadioCmd {
     Scan { slot: u8, on: bool },
     /// SCAN-27 (ferrite#83): a range preset for the slot's next scan, a part at a time (a command is 8 bytes):
     /// `what` [`RANGE_LO`] (first: the range armed, its skips cleared), [`RANGE_HI`], [`RANGE_STEP`], then each
-    /// [`RANGE_SKIP`]. The next `Scan { on: true }` scans it instead of the band; a band scan after that is a band's.
+    /// [`RANGE_SKIP`]. [`RANGE_MARGIN`] sets the fast-pass margin in dB. The next `Scan { on: true }` scans it instead of the band; a band scan after that is a band's.
     ScanRangeSet { slot: u8, what: u8, f: Freq10 },
     /// Channel scans also listen on each channel's transmit frequency when it has a shift or split (SCAN-22,
     /// 0 1 6 3; sent at start-up and when it changes).
@@ -764,6 +764,8 @@ pub const RANGE_LO: u8 = 0;
 pub const RANGE_HI: u8 = 1;
 pub const RANGE_STEP: u8 = 2;
 pub const RANGE_SKIP: u8 = 3;
+/// Lookout: fast-pass margin above the learned noise floor, in dB, carried in `f`.
+pub const RANGE_MARGIN: u8 = 4;
 /// A range preset's skipped frequencies, at most (SCAN-10).
 pub const RANGE_SKIPS: usize = 48;
 
@@ -987,7 +989,7 @@ pub enum ModeLive {
     /// FM broadcast: frequency (10 kHz), RDS station name and the last complete radio text (all 64 characters,
     /// NUL-padded: BCR-30), level (dBuV), SNR (dB), the stereo pilot, and whether it is on the speaker now (no
     /// amateur slot heard, BCR-24).
-    Fm { freq: u16, ps: [u8; 8], rt: [u8; 64], rssi: u8, snr: u8, stereo: bool, pty: u8, heard: bool },
+    Fm { freq: u16, ps: [u8; 8], rt: [u8; 64], rssi: u8, snr: u8, stereo: bool, pty: u8, heard: bool, pi: u16 },
     /// HF mode: frequency, signal (dBm), SNR on the SI4732, which receiver, the SSB patch load (0-100, 255 =
     /// loaded or none).
     Hf { freq: Freq10, rssi: i16, snr: u8, si4732: bool, loading: u8 },

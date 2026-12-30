@@ -105,6 +105,8 @@ pub struct FakeRadio {
     pub live: LiveAll,
     /// No stations on the air (the simulators' LED demo: a dark screen stays dark).
     pub quiet: bool,
+    /// Birdie search: only the steady simulator birdies, as with the antenna off.
+    pub birdie_only: bool,
     /// The tone hint the fake reports (TSRCH-13): a slot and the tone word heard there, until that slot retunes
     /// or gets a new receive tone.
     pub hint: Option<(u8, u16)>,
@@ -130,6 +132,8 @@ pub struct FakeRadio {
     preset: [Option<(Freq10, Freq10, Freq10)>; 3],
     preset_arm: u8,
     pub preset_skips: std::vec::Vec<Freq10>,
+    /// Fast-pass margin above the quiet RSSI, dB.
+    scan_margin: i16,
     /// Channel scans: the sets the UI sends and the frequencies it answers with, as the Radio task keeps them.
     chans: ferrite_core::scan::ChanScans,
     seq: TxSeq,
@@ -212,6 +216,7 @@ impl FakeRadio {
             live,
             paged_at: 0.0,
             quiet: false,
+            birdie_only: false,
             hint: None,
             fox: None,
             cw: [None; 3],
@@ -226,6 +231,7 @@ impl FakeRadio {
             preset: [None; 3],
             preset_arm: 0,
             preset_skips: std::vec::Vec::new(),
+            scan_margin: 10,
             chans: ferrite_core::scan::ChanScans::new(),
             seq: TxSeq::new(),
             path,
@@ -367,7 +373,7 @@ impl FakeRadio {
                 }
             }
             RadioCmd::ScanRangeSet { slot, what, f } => {
-                use ferrite_core::msg::{RANGE_HI, RANGE_LO, RANGE_SKIP, RANGE_STEP};
+                use ferrite_core::msg::{RANGE_HI, RANGE_LO, RANGE_MARGIN, RANGE_SKIP, RANGE_STEP};
                 let i = slot as usize % 3;
                 match what {
                     RANGE_LO => {
@@ -378,6 +384,7 @@ impl FakeRadio {
                     RANGE_HI => self.preset[i] = self.preset[i].map(|(lo, _, st)| (lo, f.max(lo), st)),
                     RANGE_STEP => self.preset[i] = self.preset[i].map(|(lo, hi, _)| (lo, hi, f.max(1))),
                     RANGE_SKIP => self.preset_skips.push(f),
+                    RANGE_MARGIN => self.scan_margin = (f as i16).clamp(6, 20),
                     _ => {}
                 }
             }
@@ -629,9 +636,19 @@ impl FakeRadio {
                         rt[..n].copy_from_slice(&text[..n]);
                     }
                 }
-                let (rssi, snr, stereo) = st.map_or((8, 2, false), |s| (s.3 + ((t * 1.3).sin() * 2.0) as u8, s.4, s.5));
+                // Off-channel RSSI: a planted HD sideband on 100.5, otherwise the noise floor. The radio's SI4732
+                // reading is not this tidy; the survey treats a sideband rise as a hint only.
+                let near = STATIONS.iter().find(|s| self.fm.abs_diff(s.0) <= 20 && self.fm != s.0);
+                let (rssi, snr, stereo) = if let Some(s) = st {
+                    (s.3 + ((t * 1.3).sin() * 2.0) as u8, s.4, s.5)
+                } else if let Some(s) = near.filter(|s| s.0 == 10_050 && (13..=20).contains(&self.fm.abs_diff(s.0))) {
+                    (s.3.saturating_sub(16), 8, false)
+                } else {
+                    (8, 2, false)
+                };
                 let pty = st.filter(|_| t - t0 >= 0.4).map_or(0, |s| s.6); // with the station name
-                ModeLive::Fm { freq: self.fm, ps, rt, rssi, snr, stereo, pty, heard }
+                let pi = st.map_or(0, |s| 0x1000 + s.0);
+                ModeLive::Fm { freq: self.fm, ps, rt, rssi, snr, stereo, pty, heard, pi }
             }
             Fake::Hf { t0, freq, mode } => {
                 let p = ((t - t0) / 2.0 * 100.0) as u32;
@@ -727,6 +744,7 @@ impl FakeRadio {
         }
         // Carriers where each slot is tuned now.
         let quiet = self.quiet;
+        let birdie_only = self.birdie_only;
         let sq0 = self.sq0;
         let forced = self.carrier_on;
         let fox = self.fox;
@@ -740,6 +758,12 @@ impl FakeRadio {
             }
             if quiet {
                 return (false, 0.0);
+            }
+            if birdie(s.freq) {
+                return (true, -68.0);
+            }
+            if birdie_only {
+                return (false, -121.0);
             }
             if s.scanning {
                 return (scan_carrier(s.freq, t), -79.0 + (t * 3.1).sin() * 5.0);
@@ -776,7 +800,15 @@ impl FakeRadio {
         // Scans step only while their slot has a chip.
         for i in 0..3 {
             if self.live.slots[i].scanning && out.chip.contains(&Some(i as u8)) {
-                let open = self.on_chip.contains(&Some(i as u8)) && carrier(i, &self.live.slots[i]).0;
+                let (on, level) = carrier(i, &self.live.slots[i]);
+                // SCAN-21: a fast step answers the RSSI against the noise floor, not the squelch.
+                let rssi = if on { level as i16 } else { -121 };
+                let open = self.on_chip.contains(&Some(i as u8))
+                    && if self.scans[i].check() == ferrite_core::scan::Check::Rssi {
+                        rssi > -121 + self.scan_margin
+                    } else {
+                        on
+                    };
                 let o = if self.chans.is_on(i) {
                     // SCAN-20.4: the stop's receive tone, heard when the carrier carries it
                     let want = self.chans.look(i, &self.scans[i]).map_or(0, |l| l.rx_tone);
@@ -851,6 +883,11 @@ fn scan_pos(f: Freq10) -> u16 {
 
 /// Scanned carriers: one every 40 steps of a band (a stop every few seconds of scanning), each on 4 s in every 16
 /// (its own phase), so the carrier drops and a timed resume of up to 10 s goes on before it comes back (SCAN-5.1).
+/// Steady simulator birdies, so birdie search has something to list. 145.000 is off the 15 kHz 2 m scan grid.
+fn birdie(f: Freq10) -> bool {
+    f.abs_diff(mhz(145)) <= 250 || f.abs_diff(mhz(440)) <= 250
+}
+
 fn scan_carrier(f: Freq10, t: f32) -> bool {
     let p = scan_pos(f);
     p % 40 == 20 && (t + (p / 40) as f32 * 5.3) % 16.0 < 4.0

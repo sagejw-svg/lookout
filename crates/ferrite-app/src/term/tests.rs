@@ -2181,9 +2181,7 @@ fn settings_golden() {
                         groups::change(&mut r.app, p, d);
                     }
                 }
-                for &c in b"N0CALL" {
-                    r.app.set.callsign.push(c);
-                }
+                r.app.set.set_callsign(b"N0CALL");
                 r.app.set.fixed_on = true;
                 r.app.set.same_codes[0] = 12345;
                 r.app.set.pocsag_cap = 1234;

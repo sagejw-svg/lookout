@@ -118,15 +118,8 @@ fn out_of_band_names_the_band_and_its_edges() {
     refused(&mut t, Refusal::OutOfBand);
     t.shows("25.500 MHz is outside the");
     t.shows("24.89-24.99");
-    t.shows("To allow any band the radio is calibrated for:");
-    t.shows("MENU 0 8 8");
-    t.app.set_region(None, false);
-    refused(&mut t, Refusal::Battery); // another first, so the screen draws again
-    refused(&mut t, Refusal::OutOfBand);
-    t.shows("Region isn't set. To set it:");
-    t.shows("MENU 0 9 4");
-    t.tap(Key::Menu);
-    assert_eq!(t.name(), Dest::Group(9).name(), "OK goes to the region's group");
+    t.shows("US amateur");
+    t.tap(Key::Exit);
 }
 
 /// TX-20: OK on a refusal without a fix does nothing; on no callsign it opens the callsign page alone.
@@ -351,17 +344,17 @@ fn dial_sends_and_unkeys() {
     assert!(matches!(t.screen(), Screen::TxRefused(TxRefused { why: Refusal::Battery, .. })));
     t.dev.battery_cutoff = false;
     t.tap(Key::Exit);
-    // An emergency frequency: a toast, nothing keyed.
+    // 243 MHz is outside the US amateur bands: refused, nothing keyed.
     t.app.set_region(Some(ferrite_core::txplan::Region::Us), true);
     t.tune(mhz(243));
     let a = t.app.active;
     assert!(!tx::dial(&mut t.app, a, b"1"));
-    assert_eq!(t.toast(), "No DTMF / emergency frequency");
+    assert!(matches!(t.screen(), Screen::TxRefused(TxRefused { why: Refusal::OutOfBand, .. })));
     assert!(t.app.radio.keyed.is_none());
 }
 
-/// TX-3: an emergency frequency's first PTT asks, with a countdown; BACK cancels, and 5 s without a second PTT
-/// goes home. VOX never answers it (TX-35.4).
+/// TX-3: 243 MHz is outside the US amateur bands, so PTT is refused. The second-PTT countdown still runs on the
+/// APRS frequency (APRS-21.3): BACK cancels, and 5 s without a second PTT goes home. VOX never answers it.
 #[test]
 fn emergency_prompt_counts_down() {
     let mut t = T::ready();
@@ -369,10 +362,16 @@ fn emergency_prompt_counts_down() {
     t.tune(mhz(243));
     t.ptt(true);
     t.ptt(false);
-    assert!(matches!(t.screen(), Screen::Emergency(Emergency { aprs: false, .. })), "{:?}", t.screen());
-    assert_eq!(t.name(), "Emergency frequency");
-    t.reads("title=\"Distress\"");
-    t.shows("243.000 MHz is kept for distress and rescue.");
+    assert!(matches!(t.screen(), Screen::TxRefused(TxRefused { why: Refusal::OutOfBand, .. })), "{:?}", t.screen());
+    t.tap(Key::Exit);
+    t.app.set_aprs_mode(true);
+    t.tune(t.app.aprs_freq());
+    t.ptt(true);
+    t.ptt(false);
+    assert!(matches!(t.screen(), Screen::Emergency(Emergency { aprs: true, .. })), "{:?}", t.screen());
+    assert_eq!(t.name(), "APRS frequency");
+    t.reads("title=\"APRS\"");
+    t.shows("APRS frequency: data only");
     t.shows("PTT again to transmit");
     t.shows("5 s");
     t.reads("hints \"PTT\" \"Transmit\" \"BACK\" \"Cancel\"");
@@ -433,6 +432,7 @@ fn not_sent_toast_fits() {
 #[test]
 fn automatic_transmissions_checks() {
     let mut t = T::ready();
+    t.app.set.set_callsign(b"");
     let a = t.app.active;
     assert!(!tx::auto_tx(&mut t.app, a, b"Beacon"));
     // (the RM-08's 16 px toast: the head shortened where the whole reason wouldn't fit after it)

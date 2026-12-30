@@ -160,6 +160,20 @@ fn manage(mgr: &mut GpsManager, nmea: &mut Nmea, phase: &mut GpsPhase, now: u32,
     (out, woke)
 }
 
+/// The sentence just parsed, with its `$`, for Lookout's NMEA page.
+#[inline(never)] // in .slow_text (memory.x): once a second, never from an interrupt
+fn keep_nmea(nmea: &Nmea, now: u32) {
+    crate::chan::NMEA.lock(|g| {
+        let mut g = g.borrow_mut();
+        let s = nmea.last();
+        let n = s.len().min(g.data.len() - 1);
+        g.data[0] = b'$';
+        g.data[1..=n].copy_from_slice(&s[..n]);
+        (g.n, g.at_ms) = (n as u8 + 1, now);
+    });
+    crate::chan::NMEA_N.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+}
+
 /// TERM-30: the GGA sentence just parsed, with its `$`, into [`crate::chan::GGA`] for the terminal's `gps`.
 #[inline(never)] // in .slow_text (memory.x): once a second, never from an interrupt
 fn keep_gga(nmea: &Nmea, now: u32) {
@@ -312,6 +326,9 @@ pub async fn task() {
                 if done && nmea.last_is_gga() {
                     keep_gga(&nmea, now);
                 }
+                if done {
+                    keep_nmea(&nmea, now);
+                }
                 if done && !held && set_off(nmea.last()) {
                     match set.stray(now) {
                         Stray::Again => crate::bringup::line(b"gps: NMEA set not taken (GLL/VTG/ZDA still coming): again"),
@@ -403,6 +420,8 @@ pub struct GpsUi {
     clock: Option<(u32, u32)>,
     /// When the store's clock was last set (its log and message times), in UTC seconds.
     store_time: u32,
+    /// Last NMEA sentence copied into the App, by the GPS task's millisecond stamp.
+    nmea_at: u32,
     arrival: ferrite_app::gpsdata::Arrival,
     /// Who needs a position, as last sent to the GPS task (GPS-26).
     demand: Option<GpsDemand>,
@@ -416,6 +435,7 @@ impl GpsUi {
             cfg: None,
             clock: None,
             store_time: 0,
+            nmea_at: 0,
             arrival: ferrite_app::gpsdata::Arrival::default(),
             demand: None,
         }
@@ -434,6 +454,13 @@ impl GpsUi {
             g.set_sky(s);
         }
         g.tick(now);
+        crate::chan::NMEA.lock(|n| {
+            let n = n.borrow();
+            if n.n > 0 && n.at_ms != self.nmea_at {
+                app.note_nmea(&n.data[..n.n as usize]);
+                self.nmea_at = n.at_ms;
+            }
+        });
         let set = app.settings();
         g.set_fixed(set.fixed_on.then_some(set.fixed));
         // GPS-25: the last fix stays while the module sleeps (Auto, GPS-4); GPS Off or Low Power Mode drops it

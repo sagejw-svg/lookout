@@ -446,7 +446,7 @@ mod tests {
         assert!(matches!(l.mode, ferrite_core::msg::ModeLive::Probe { freq: 14_652_003, .. }));
         // a broadcast on slot A: what the radio hears of it, none of the simulator's stations
         t.read("card A active=1 head=\"VFO \u{b7} Jazz\" state=\"muted\" s=\"\" meter=0 rx=0 scan=0 kind=bcast\nbcast A \"JAZZ FM\" stereo=0 dbuv=9 snr=3\nbcast B \"Broadcast plays on A\" stereo=1 dbuv=0 snr=0");
-        l.mode = ferrite_core::msg::ModeLive::Fm { freq: 9810, ps: [b'x'; 8], rt: [b'y'; 64], rssi: 60, snr: 30, stereo: true, pty: 3, heard: true };
+        l.mode = ferrite_core::msg::ModeLive::Fm { freq: 9810, ps: [b'x'; 8], rt: [b'y'; 64], rssi: 60, snr: 30, stereo: true, pty: 3, heard: true , pi: 0 };
         t.live(&mut l);
         let ferrite_core::msg::ModeLive::Fm { ps, rt, rssi: 9, snr: 3, stereo: false, pty, heard: false, .. } = l.mode else { panic!("{:?}", l.mode) };
         assert!(!l.bcast_heard, "BCR-22: the card says muted");

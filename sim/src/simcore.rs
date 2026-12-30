@@ -272,6 +272,8 @@ pub struct SimCore {
     gps: Option<crate::fakegps::FakeGps>,
     /// 0 6 1 turned the sample's fix off (GPS-3: the fixed position or none stands in until it is on again).
     gps_off: bool,
+    /// Last second the sample NMEA lines were copied into the App.
+    nmea_sec: u32,
     /// `--cut-restart` (decision 339): the store's writes queued as on the radio, and the next restart after a raw
     /// write is a power cut: what the store writer hadn't done yet is lost (the stamp, when Console sent it last).
     cut_restart: bool,
@@ -512,6 +514,7 @@ impl SimCore {
             last_theme: 0,
             gps: None,
             gps_off: false,
+            nmea_sec: u32::MAX,
             cut_restart: false,
             twin,
         };
@@ -526,6 +529,11 @@ impl SimCore {
     /// The saved part of the flash ([`FLASH_IMAGE`]), for the caller to keep.
     pub fn flash_image(&self) -> Vec<u8> {
         self.store.nor().image()
+    }
+
+    /// Bring-up: refuse every flash write. Reads still work.
+    pub fn refuse_flash(&mut self) {
+        self.store.nor().refuse = true;
     }
 
     /// The flash changed since the last call (time to save the image).
@@ -651,6 +659,7 @@ impl SimCore {
             while let Some(w) = app.pop_write() {
                 store.apply(w);
             }
+            radio.birdie_only = matches!(app.screen(), ferrite_app::Screen::ScanSig(s) if s.page == 13);
             radio.step(now as f32 / 1000.0, app.active());
             if let Some(t) = &self.twin {
                 t.live(&mut radio.live);
@@ -697,6 +706,7 @@ impl SimCore {
                     app.notify(from.as_bytes(), text.as_bytes(), false); // APRS-6
                     store.message_in(true, from.as_bytes(), text.as_bytes(), 0);
                     store.log(&log_event(Src::Aprs, 2, app.aprs_freq(), from.as_bytes(), text.as_bytes())); // INBOX-6
+                    app.lookout_hear(ferrite_core::sigint::KIND_APRS, app.aprs_freq(), -80);
                 }
                 for (peer, text, st) in n.states.into_iter().flatten() {
                     store.message_state(peer.as_bytes(), text.as_bytes(), st);
@@ -732,6 +742,13 @@ impl SimCore {
             } else if self.gps_off {
                 store.extra.fix.set(Sample::sample_fix().filter(|_| self.twin.is_none()));
                 self.gps_off = false;
+            }
+            // Lookout's NMEA page: the sample module's sentences, once a second while the GPS is on.
+            if gps_on && self.twin.is_none() && now / 1000 != self.nmea_sec {
+                self.nmea_sec = now / 1000;
+                app.note_nmea(b"$GNGGA,183205.00,4525.2900,N,07541.8320,W,1,09,0.9,74.0,M,-34.0,M,,*00");
+                app.note_nmea(b"$GNRMC,183205.00,A,4525.2900,N,07541.8320,W,0.0,0.0,291226,,,A*00");
+                app.note_nmea(b"$GNGSA,A,3,02,05,12,13,15,20,21,24,29,,,,1.4,0.9,1.1*00");
             }
             // As the firmware's GPS task: local time by 0 6 3's zone, `Z` when that is UTC (SBAR-2, GPS-8).
             let (min, utc) = ferrite_app::gpsdata::local_clock(secs as u32, app.settings().tz);
@@ -771,6 +788,7 @@ impl SimCore {
                 store.apply(w);
             }
             store.autosave(now, app);
+            store.sigint_service(app);
             if self.watch {
                 self.lcd.fb.begin_pass();
             }
