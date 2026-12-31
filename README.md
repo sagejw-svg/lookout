@@ -472,7 +472,7 @@ Channel scans use Ferrite 0.9.20 dual scan (MENU 0 1 6) when the list spans both
 
 Report Lookout bugs and ideas at [github.com/sagejw-svg/lookout/issues](https://github.com/sagejw-svg/lookout/issues). Only a bug that also happens on official Ferrite goes upstream to Ferrite. [Discussions](https://github.com/sagejw-svg/lookout/discussions) are for ideas and questions. Pull requests use a DCO sign-off under the PolyForm Noncommercial license. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Lookout Discord: to be added.
+Lookout Discord: https://discord.gg/e8VaTC8xrV
 
 ## License
 

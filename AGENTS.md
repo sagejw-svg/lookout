@@ -7,7 +7,7 @@ Lookout is unofficial firmware built from Ferrite. Help with Lookout changes in 
 - Lookout bugs and ideas: https://github.com/sagejw-svg/lookout/issues
 - Ideas and questions: https://github.com/sagejw-svg/lookout/discussions
 - Only a bug that also happens on official Ferrite goes upstream to Ferrite.
-- Lookout Discord: to be added.
+- Lookout Discord: https://discord.gg/e8VaTC8xrV
 
 ## Pull requests
 

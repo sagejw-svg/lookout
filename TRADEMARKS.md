@@ -10,4 +10,4 @@ The licence covers Ferrite's code. This page covers its names and logo.
 
 Why: when someone reports a bug or reads a review, "Ferrite" should mean the same thing for everyone. Better still, send your changes back ([CONTRIBUTING.md](CONTRIBUTING.md)), so everyone gets them.
 
-Questions about Lookout: ask in [Discussions](https://github.com/sagejw-svg/lookout/discussions) or open an [issue](https://github.com/sagejw-svg/lookout/issues). Lookout Discord: to be added.
+Questions about Lookout: ask in [Discussions](https://github.com/sagejw-svg/lookout/discussions) or open an [issue](https://github.com/sagejw-svg/lookout/issues). Lookout Discord: https://discord.gg/e8VaTC8xrV

@@ -4,7 +4,7 @@ Lookout is unofficial firmware for the Radtel RT-950 Pro, built from Ferrite. Re
 
 [Discussions](https://github.com/sagejw-svg/lookout/discussions) are for ideas and questions.
 
-Lookout Discord: to be added.
+Lookout Discord: https://discord.gg/e8VaTC8xrV
 
 ## Issues
 
