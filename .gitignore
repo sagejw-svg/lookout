@@ -4,6 +4,8 @@
 !tools/aprs-symbols/aprs-symbols.bin
 *.btf
 !dist/lookout-reader.btf
+!dist/lookout-bringup-v10.2.1.btf
+!dist/lookout-tx-v10.2.1.btf
 .DS_Store
 __pycache__/
 !assets/words/dict.bin
