@@ -11,7 +11,7 @@
 
 use super::activity::Hit;
 use super::shared::*;
-use super::{Cx, Hints, View};
+use super::{Cx, HintList, Hints, View};
 use crate::chan::{ChannelStore, FLAG_SKIP, ZoneId};
 use crate::hints;
 use crate::keys::{KeyEvent, Press};
@@ -152,7 +152,6 @@ pub(crate) fn ends_tick(app: &mut App, live: &LiveAll, scan: u8) {
 /// SCAN-4.1 (ferrite#735): a VFO's band scan at the slot's step (8.33 kHz on the airband, say), sent as the range
 /// presets send theirs; nothing when it is the band's own step (the Radio task scans the band at that).
 fn band_at_step(app: &mut App, a: u8) {
-    use ferrite_core::msg::{RANGE_HI, RANGE_LO, RANGE_STEP};
     use ferrite_core::scan::{band_range, band_range_at};
     let f = app.slot(a).freq();
     let step = crate::slot::STEPS[app.slot(a).cfg.step as usize % crate::slot::STEPS.len()].0;
@@ -160,9 +159,15 @@ fn band_at_step(app: &mut App, a: u8) {
     if r.step == band_range(f).step {
         return;
     }
-    app.out.push(RadioCmd::ScanRangeSet { slot: a, what: RANGE_LO, f: r.lo });
-    app.out.push(RadioCmd::ScanRangeSet { slot: a, what: RANGE_HI, f: r.hi });
-    app.out.push(RadioCmd::ScanRangeSet { slot: a, what: RANGE_STEP, f: r.step });
+    send_range(app, a, r.lo, r.hi, r.step);
+}
+
+/// A VFO scan's range, sent before the scan starts.
+fn send_range(app: &mut App, slot: u8, lo: ferrite_core::freq::Freq10, hi: ferrite_core::freq::Freq10, step: ferrite_core::freq::Freq10) {
+    use ferrite_core::msg::{RANGE_HI, RANGE_LO, RANGE_STEP};
+    app.out.push(RadioCmd::ScanRangeSet { slot, what: RANGE_LO, f: lo });
+    app.out.push(RadioCmd::ScanRangeSet { slot, what: RANGE_HI, f: hi });
+    app.out.push(RadioCmd::ScanRangeSet { slot, what: RANGE_STEP, f: step });
 }
 
 /// SCAN-3 (ferrite#632): the zone index a digit key adds or removes during a scan: 1-9 for zones 1-9 (indexes
@@ -192,12 +197,79 @@ pub(crate) fn range_text(lo: u32, hi: u32, to: &str, out: &mut Buf<28>) {
 /// The scan screen's first row's label.
 const TARGET: &[u8] = b"Target";
 
+/// The Busy-bands span this slot's VFO scan was stepped to, if LEFT/RIGHT chose one.
+pub(crate) fn busy_span(app: &App, slot: u8) -> Option<ferrite_core::sigint::ScanSpan> {
+    let i = app.scan_span[slot as usize % 3];
+    if i == 0 {
+        return None;
+    }
+    ferrite_core::sigint::scan_span(app.prefs.scan_wx, i as usize - 1)
+}
+
+/// The name on the scan card: the Busy band after a step, else Ferrite's band.
+pub fn head_band(app: &App, slot: u8, freq: ferrite_core::freq::Freq10) -> &'static str {
+    busy_span(app, slot).map_or_else(|| crate::slot::band_name(freq), |s| s.band.name())
+}
+
+/// The hint label for LEFT/RIGHT: the Busy band now scanned, or "Band" on Ferrite's own band scan.
+fn busy_hint(app: &App, slot: u8) -> &'static str {
+    busy_span(app, slot).map_or("Band", |s| s.band.name())
+}
+
+/// LEFT/RIGHT on a running VFO scan: the next or previous Busy band, scan kept on this screen.
+/// Channel scans keep their zone digits. A range preset keeps its own range. Home LEFT/RIGHT still
+/// steps Ferrite's bands and zones. Public safety and 700/800 MHz take one press per range, and the
+/// name stays the band's.
+fn step_busy(app: &mut App, slot: u8, dir: i32) {
+    if app.slot(slot).on_channel() || app.range_scan.is_some_and(|r| r.0 == slot) {
+        return;
+    }
+    if app.radio.scan_over & 1 << slot != 0 || app.scan_mask & 1 << slot == 0 {
+        return;
+    }
+    let n = ferrite_core::sigint::scan_span_count(app.prefs.scan_wx) as i32;
+    let cur = app.scan_span[slot as usize % 3];
+    let from = if cur != 0 {
+        cur as i32 - 1
+    } else {
+        ferrite_core::sigint::span_at(app.slot(slot).freq(), app.prefs.scan_wx).map_or(if dir > 0 { -1 } else { 0 }, |i| i as i32)
+    };
+    let next = (from + dir).rem_euclid(n) as usize;
+    let span = ferrite_core::sigint::scan_span(app.prefs.scan_wx, next).unwrap();
+    let f = span.lo;
+    fresh(app, slot);
+    app.scan_span[slot as usize % 3] = next as u8 + 1;
+    app.set_vfo(slot, f);
+    let mut c = app.slot(slot).cfg;
+    if span.am {
+        c.mode = 2; // AM
+    } else if c.mode == 2 {
+        c.mode = 1; // NFM, leaving the airband
+    }
+    // Busy-band steps are 5, 12.5, or 25 kHz.
+    c.step = match span.step {
+        500 => 6,
+        1_250 => crate::slot::STEP_12K5,
+        _ => 11,
+    };
+    app.set_vfo_cfg(slot, c);
+    app.sync_now(slot);
+    send_range(app, slot, span.lo, span.hi, span.step);
+    app.out.push(RadioCmd::ScanResume { slot, code: crate::chanscan::preset_resume(app, 0) });
+    app.out.push(RadioCmd::Scan { slot, on: true });
+    if app.set.scan_down {
+        app.out.push(RadioCmd::ScanDir { slot, up: false, resume: false });
+    }
+    // The retune stops the scan in the Radio task. Hold the end until the new range reports.
+    app.radio.scan_stopping |= 1 << slot;
+    app.screen = crate::Screen::Scan(Scan { slot, list: false, sel: 0 });
+}
+
 /// SCAN-27 (ferrite#83): SIDE2 on a range preset in MENU 0 1 4: the active slot's VFO on the preset (where it is,
 /// if that's inside the range; else its start), at the preset's mode and step, then a scan of the preset's range
 /// at its step, its skipped frequencies left out (SCAN-10) and its own resume rule (SCAN-24). A scan already
 /// running there stops first; refused as SIDE2 on home is (Low Power Mode, an off slot).
 pub fn preset(app: &mut App, i: u8, store: &impl ChannelStore) {
-    use ferrite_core::msg::{RANGE_HI, RANGE_LO, RANGE_STEP};
     let d = store.data();
     let Some(p) = d.preset(i) else { return };
     let a = app.active;
@@ -220,9 +292,7 @@ pub fn preset(app: &mut App, i: u8, store: &impl ChannelStore) {
     app.sync_now(a);
     fresh(app, a);
     let step = crate::slot::STEPS[p.step as usize % crate::slot::STEPS.len()].0;
-    app.out.push(RadioCmd::ScanRangeSet { slot: a, what: RANGE_LO, f: p.start });
-    app.out.push(RadioCmd::ScanRangeSet { slot: a, what: RANGE_HI, f: p.end });
-    app.out.push(RadioCmd::ScanRangeSet { slot: a, what: RANGE_STEP, f: step });
+    send_range(app, a, p.start, p.end, step);
     // the skips (up to 48) and then the start, a few each tick ([`feed_range`]); the queue holds 32 commands
     app.range_feed = Some((a, i, 0, crate::chanscan::preset_resume(app, p.resume)));
     app.range_scan = Some((a, i, p.start, p.end));
@@ -350,6 +420,10 @@ impl Now {
                 Some(p) => {
                     target.push(p.name.as_bytes());
                     (p.start, p.end)
+                }
+                None if let Some(span) = busy_span(app, s) => {
+                    target.push(span.band.name().as_bytes());
+                    (span.lo, span.hi)
                 }
                 None => {
                     let b = &BANDS[band_near(lv.freq)];
@@ -487,6 +561,9 @@ impl View for Scan {
                 app.show_toast(if resume { b"Skipped" } else { b"Scanning" }, if up { b"up" } else { b"down" }, false);
             }
             (Key::Hash, Press::Short) => lasting_skip(app, s, store),
+            (Key::Left | Key::Right, Press::Short) => {
+                step_busy(app, s, if e.key == Key::Left { -1 } else { 1 });
+            }
             (Key::Exit, Press::Short) => app.back(), // the scan keeps running
             _ => {}
         }
@@ -496,22 +573,33 @@ impl View for Scan {
         layout::render(self, app, lcd, cx);
     }
 
-    fn hints(self, app: &App) -> Hints {
+    fn hints(self, _: &App) -> Hints {
+        // The bar is [`Self::hint_list`]: the band name changes while the scan runs.
+        hints!(LR "Band", "OK" "Hits", "SIDE2" "Stop")
+    }
+}
+
+impl Scan {
+    /// VFO scan hints name the band LEFT/RIGHT steps. Channel scans and presets keep their own keys.
+    pub(crate) fn hint_list(self, app: &App) -> HintList {
         if self.list {
-            return hints!("OK" "Tune", "Hold 9" "Save", "BACK" "Back");
+            return HintList::new(&[("OK", "Tune"), ("Hold 9", "Save"), ("BACK", "Back")]);
         }
         if app.radio.scan_over & 1 << self.slot != 0 {
-            return hints!("SIDE2" "Scan", "OK" "Hits", "BACK" "Back");
+            return HintList::new(&[("SIDE2", "Scan"), ("OK", "Hits"), ("BACK", "Back")]);
         }
         if app.scan_hit[self.slot as usize].f != 0 && app.slot(self.slot).on_channel() {
-            hints!("*" "Skip", "#" "Skip always", UD "Go on")
+            HintList::new(&[("*", "Skip"), ("#", "Skip always"), ("\x18\x19", "Go on")])
         } else if app.scan_hit[self.slot as usize].f != 0 {
-            hints!("*" "Skip", UD "Go on", "SIDE2" "Stop")
+            HintList::new(&[("*", "Skip"), ("\x18\x19", "Go on"), ("SIDE2", "Stop")])
         } else if app.slot(self.slot).on_channel() {
             // SCAN-23.2: OK for the hits here too; ▲▼ still set the direction, unlabelled for room
-            hints!("0-9" "Zones", "OK" "Hits", "SIDE2" "Stop")
+            HintList::new(&[("0-9", "Zones"), ("OK", "Hits"), ("SIDE2", "Stop")])
+        } else if app.range_scan.is_some_and(|r| r.0 == self.slot) {
+            HintList::new(&[("\x18\x19", "Direction"), ("OK", "Hits"), ("SIDE2", "Stop")])
         } else {
-            hints!(UD "Direction", "OK" "Hits", "SIDE2" "Stop")
+            // LEFT/RIGHT step the Busy bands. UP/DOWN still set the direction.
+            HintList::new(&[("\x1b\x1a", busy_hint(app, self.slot)), ("OK", "Hits"), ("SIDE2", "Stop")])
         }
     }
 }

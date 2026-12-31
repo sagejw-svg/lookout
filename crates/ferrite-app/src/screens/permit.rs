@@ -110,7 +110,7 @@ impl View for Permit {
         "Talk permit"
     }
 
-    fn title(self, _app: &App, b: &mut Buf<10>) {
+    fn title(self, _app: &App, b: &mut Buf<16>) {
         b.set(b"Permit");
     }
 

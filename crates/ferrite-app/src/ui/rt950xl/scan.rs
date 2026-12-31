@@ -5,7 +5,6 @@ use crate::screens::scan::*;
 use ferrite_ui::fonts::*;
 use crate::screens::Cx;
 use crate::chan::ChannelStore;
-use crate::slot::band_name;
 use crate::App;
 use ferrite_ui::panel::{Panel, W};
 use ferrite_ui::text::Buf;
@@ -52,7 +51,7 @@ pub(super) fn render(this: Scan, app: &mut App, lcd: &mut impl Panel, cx: &Cx<im
     let mut head = Buf::<32>::new();
     head.push(b"SCAN");
     head.push(" \u{b7} ".as_bytes());
-    head.push(band_name(lv.freq).as_bytes());
+    head.push(head_band(app, s, lv.freq).as_bytes());
     if app.dirty(2, Mix::new().h(&head).h(&state).get()) {
         w::badge(lcd, 14, y + 5, s, true, SURFACE);
         // the state at the right ("scanning", the RX tag); "SCAN · " goes where the band and it don't fit together

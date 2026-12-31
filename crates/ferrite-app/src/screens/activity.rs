@@ -518,7 +518,7 @@ impl App {
     }
 
     /// The screen up, or one BACK returns to, matches.
-    fn screen_or_under(&self, f: impl Fn(&Screen) -> bool) -> bool {
+    pub(crate) fn screen_or_under(&self, f: impl Fn(&Screen) -> bool) -> bool {
         f(&self.screen) || self.back.iter().flatten().any(f)
     }
 
@@ -528,6 +528,7 @@ impl App {
             Mode::Off => {}
             Mode::Scope => {
                 let c = self.radio.centre;
+                self.scope_keep();
                 super::scope::send_sweep(self, c);
             }
             Mode::Strip => {
@@ -583,7 +584,12 @@ impl App {
         let a = self.active;
         match core::mem::replace(&mut self.radio.mode, Mode::Off) {
             Mode::Off => {}
-            Mode::Scope | Mode::Strip => self.out.push(RadioCmd::Sweep { centre: 0, step: 0, on: false }),
+            Mode::Scope => {
+                self.out.push(RadioCmd::ScopeListen { freq: 0, mode: 0 });
+                self.out.push(RadioCmd::Sweep { centre: 0, step: 0, on: false });
+                self.scope_restore();
+            }
+            Mode::Strip => self.out.push(RadioCmd::Sweep { centre: 0, step: 0, on: false }),
             Mode::Tone => self.out.push(RadioCmd::ToneSearch { slot: a, on: false }),
             Mode::Counter => self.out.push(RadioCmd::Counter(false)),
             Mode::Fm => {} // the broadcast's stop is the reconciler's (MODE-5)

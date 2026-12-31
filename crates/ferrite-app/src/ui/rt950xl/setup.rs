@@ -186,7 +186,7 @@ pub(super) fn render(this: Setup, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
                 let c = if i == 6 && n == 0 { SUB } else { TEXT };
                 app.kv(lcd, i, TEXT_Y + 2 + 20 * i as i32, 20, &w::KV_STATUS, l.as_bytes(), v.as_bytes(), c, false);
             }
-            let no_call = app.set.callsign.is_empty();
+            let no_call = crate::data::callsign_missing(app.set.callsign.as_bytes());
             if app.dirty(R_HELP, Mix::new().h(&no_call).get()) {
                 const NOTE: i32 = TEXT_Y + 2 + 7 * 20 + 2;
                 w::wrap(lcd, 10, W - 20, NOTE, w::HINT_Y - 1, NOTE + BODY_ASC, BODY_STEP, summary_note(app).as_bytes(), &BODY, SUB, BG);

@@ -63,11 +63,19 @@ impl Radio {
         let back = sc.centre;
         self.tuned[chip as usize] = None;
         self.tune_chip(chip, Some((SCOPE_SLOT, if freq != 0 { freq } else { back }))).await;
-        self.chip(chip).af_out(AfOut::Mute);
         self.open_delay(chip, false); // SQL-17: listening is ordinary receive
         if freq != 0 {
             self.select_rx(freq, Cause::Auto).await;
+            // Band scope listen monitors: the speaker and the chip's audio open even when the channel is quiet.
+            // The home strip keeps its own squelch, and the tick decides that audio.
+            if self.scope.as_ref().is_some_and(|sc| sc.home.is_none()) {
+                self.chip(chip).af_out(AfOut::Normal);
+                self.bcast_audio(now_ms() as u32, true);
+            } else {
+                self.chip(chip).af_out(AfOut::Mute);
+            }
         } else {
+            self.chip(chip).af_out(AfOut::Mute);
             speaker(false);
             self.scope_point();
         }
@@ -109,10 +117,12 @@ impl Radio {
         let monitored = sc.home.is_some_and(|s| self.monitor & 1 << s != 0 && !silenced(s));
         let held = sc.home.is_some_and(|s| ferrite_core::softsq::strip_held(self.monitor & 1 << s != 0, self.slots[s as usize % SLOTS].sq, silenced(s)));
         if sc.listen != 0 {
+            // The sweep stays on this frequency: scope_point is not called until listening ends.
             let bk = self.chip(chip);
             let (st, rssi) = (bk.status(), bk.rssi_dbm());
             let open = st.squelch_open || held;
-            let mut heard = open;
+            // Band scope listen monitors, so a quiet marker is still heard. The strip still follows its squelch.
+            let mut heard = sc.home.is_none() || open;
             if let Some(s) = sc.home {
                 // MODE-5: the strip held on its slot's frequency: that slot's tone and quick mute (HOME-15) decide
                 // the audio, its card shows it; HOLD_CLOSED closed polls and the sweep goes on where it was.

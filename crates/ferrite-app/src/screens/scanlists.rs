@@ -94,7 +94,7 @@ impl View for ScanLists {
         }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(match self.page {
             Page::Presets => b"Ranges".as_slice(),
             Page::Edit(_) => b"Range",

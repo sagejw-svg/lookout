@@ -205,7 +205,7 @@ impl View for ChEdit {
         Some("HomeEditCh.png")
     }
 
-    fn title(self, app: &App, b: &mut Buf<10>) {
+    fn title(self, app: &App, b: &mut Buf<16>) {
         // EDIT-1; EDIT-8: no slot's, an HF memory
         let _ = if self.num.is_some() { uwrite!(b, "EDIT") } else { uwrite!(b, "EDIT {}", w::LETTERS[app.active as usize] as char) };
     }

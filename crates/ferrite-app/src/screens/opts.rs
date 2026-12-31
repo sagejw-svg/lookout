@@ -320,7 +320,7 @@ impl View for Options {
                         app.show_toast(label.as_bytes(), b"done", false);
                     } else {
                         let why: &[u8] = match op {
-                            Op::BeaconNow if !app.set.callsign.as_bytes().is_empty() => b"callsign over 6", // SETUP-13.1
+                            Op::BeaconNow if !crate::data::callsign_missing(app.set.callsign.as_bytes()) => b"callsign over 6", // SETUP-13.1
                             Op::BeaconNow => b"set a callsign first", // APRS-8
                             Op::MarkHere if store.data().waypoints() >= crate::link::lists::WAYPOINTS_MAX => b"2032 already",
                             Op::MarkHere => b"needs a GPS fix",
@@ -464,7 +464,7 @@ pub(crate) fn send_beacon(app: &mut App, store: &impl ChannelStore) -> Result<()
         return Err(("Not sent", "no position"));
     }
     if !store.data().request(Op::BeaconNow) {
-        return Err(("Beacon now", if app.set.callsign.as_bytes().is_empty() { "set a callsign first" } else { "callsign over 6" }));
+        return Err(("Beacon now", if crate::data::callsign_missing(app.set.callsign.as_bytes()) { "set a callsign first" } else { "callsign over 6" }));
     }
     if no_pos {
         app.toast_t(b"Beacon now", txt!("waiting for GPS fix"));

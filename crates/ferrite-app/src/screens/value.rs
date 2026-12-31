@@ -103,7 +103,7 @@ impl View for Value {
         (self.item == Item::Squelch).then_some("MenuEdit.png")
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(super::bar_title(self.item.label().as_bytes()));
     }
 

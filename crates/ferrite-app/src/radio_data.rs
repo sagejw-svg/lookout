@@ -204,7 +204,7 @@ impl Data for RadioData {
                 self.aprs.unqueue(to.as_bytes(), text.as_bytes());
             }
             Op::ClearMessages => self.aprs.clear_out(), // APRS-46: deleted messages are tried no more
-            Op::BeaconNow if !crate::data::ax25_call_ok(self.callsign.get().as_bytes()) => return false, // SETUP-13
+            Op::BeaconNow if !crate::data::callsign_on_air(self.callsign.get().as_bytes()) => return false, // SETUP-13
             Op::BeaconNow => self.aprs.beacon_now(),
             Op::AfterVoice => self.aprs.after_voice(),
             Op::ClearHeard => self.aprs.clear_heard(),

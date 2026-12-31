@@ -587,7 +587,7 @@ impl App {
     }
 
     pub(crate) fn status_bar(&self, live: &LiveAll, dev: &Device) -> StatusBar {
-        let mut name = Buf::<10>::new();
+        let mut name = Buf::<16>::new();
         self.screen.title(self, &mut name);
         // SBAR-16: TW with three slots watched, DW with two, counting the relay rule's drops.
         let m = self.watch_mask() & !self.relay_mask;
@@ -630,6 +630,7 @@ impl App {
                 ferrite_core::battery::tier(if dev.battery_settling { 100 } else { dev.battery_pct }, dev.battery_low || dev.battery_cutoff)
             },
             battery_cutoff: dev.battery_cutoff,
+            charging: dev.battery_charging,
             blink_off: dev.battery_cutoff && (self.now / 500) % 2 == 1,
             alerts_paused: hf && self.set.same_on(),
             // SBAR-22, TX-48: the switch's. A dry-only radio (the RM-08) is dry in every transmit build and says so on
@@ -766,7 +767,15 @@ impl App {
         }
         b.push(" \u{b7} ".as_bytes());
         // CHAN-34: a slot on Local names Local, where ◀▶ go on from
-        let zone = sl.ch.filter(|_| sl.on_channel() && !lv.scanning && !self.aprs_slot(s)).and_then(|c| if sl.zone == crate::local::LOCAL { Some(crate::chan::Name::from(b"Local".as_slice())) } else { store.zone_name(c.zone) });
+        let zone = sl.ch.filter(|_| sl.on_channel() && !lv.scanning && !self.aprs_slot(s)).and_then(|c| {
+            if sl.zone == crate::local::LOCAL {
+                Some(crate::chan::Name::from(b"Local".as_slice()))
+            } else if sl.zone == crate::chan::CALLING {
+                Some(crate::chan::Name::from(b"Calling".as_slice()))
+            } else {
+                store.zone_name(c.zone)
+            }
+        });
         if self.in_bcast_band(s) && !lv.scanning {
             // BCR-21: a slot in the broadcast band says so where the band goes; BCR-26.8: the programme type there
             // while it plays a station that sends one
@@ -883,14 +892,15 @@ impl App {
         if lv.scanning { lv.freq } else { self.tuned_freq(s) }
     }
 
-    /// The slot's state word and colour on a card: TX (a data key-up, HOME-18), Off (turned off with \*, HOME-15.1),
+    /// The slot's state word and colour on a card: TX (keyed, HOME-18), Off (turned off with \*, HOME-15.1),
     /// Muted or RX muted (quick mute; drawn as "Muted" with the RX tag, HOME-15.3), RX, relay, off (not watched),
     /// heard (a tone hint), scanning, idle; on a broadcast slot WFM (playing), muted (a slot heard has the speaker) or off, and "WFM on B" on
     /// another slot in the band (BCR-22, BCR-27); "Watch off: relay" while broadcast plays (BCR-15).
     pub(crate) fn state(&self, s: u8, live: &LiveAll) -> (&'static str, u16) {
         let lv = &live.slots[s as usize];
-        // HOME-18: a data key-up (APRS, KISS) has no Transmit screen; the card shows it
-        if live.tx.keyed && live.tx.slot == s && self.radio.keyed.is_none() {
+        // HOME-18: a data key-up (APRS, KISS) has no Transmit screen, and a voice one is
+        // never to go unsaid should home come up with PTT held (TX-22): the card shows it
+        if live.tx.keyed && live.tx.slot == s {
             return ("TX", RED);
         }
         // HOME-15.1: a slot turned off with \* says so whatever else (its card is the powered-down one)

@@ -790,6 +790,20 @@ fn long_callsign_refuses_aprs_not_kiss() {
     assert!(crate::screens::transmit::data_key(&mut a.app, APRS_SLOT, 0, b"Beacon"), "an SSID typed in isn't counted (APRS-30)");
 }
 
+/// The public placeholder is not a callsign. A beacon must not go out as NOCALL.
+#[test]
+fn nocall_refuses_a_beacon() {
+    let mut a = A::new();
+    a.app.radio.tx_built = true;
+    a.app.set_region(Some(Region::Us), false);
+    a.mode(true);
+    a.app.set_callsign(b"NOCALL");
+    a.cmds();
+    assert!(!crate::screens::transmit::data_key(&mut a.app, APRS_SLOT, 0, b"Beacon"), "NOCALL beacon");
+    assert!(!a.cmds().iter().any(|c| matches!(c, RadioCmd::TransmitData { on: true, .. })));
+    assert!(!crate::screens::transmit::auto_tx(&mut a.app, APRS_SLOT, b"Beacon"));
+}
+
 /// APRS-19.1: on the APRS slot, Power (hold 2, the quick settings) is the APRS power (0 5 6 3): it changes the
 /// beacon and message power and leaves C's own power for when C is given back.
 #[test]

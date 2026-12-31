@@ -74,12 +74,21 @@ impl ChannelStore for Plug {
         self.names.len() as ZoneId
     }
     fn zone_name(&self, z: ZoneId) -> Option<Name> {
+        if z == crate::chan::CALLING {
+            return Some(Name::from(b"Calling".as_slice()));
+        }
         self.names.get(z as usize).map(|n| Name::from(n.as_slice()))
     }
     fn zone_len(&self, z: ZoneId) -> u16 {
+        if z == crate::chan::CALLING {
+            return crate::screens::lookout10::calling_len();
+        }
         self.idx.borrow().get(z as usize).map_or(0, |v| v.len()) as u16
     }
     fn zone_at(&self, z: ZoneId, i: u16) -> Option<Channel> {
+        if z == crate::chan::CALLING {
+            return crate::screens::lookout10::calling_channel(i);
+        }
         let k = *self.idx.borrow().get(z as usize)?.get(i as usize)?;
         Some(self.ch.borrow()[k])
     }
@@ -918,7 +927,7 @@ impl World {
             if calls.is_empty() {
                 self.fail(format!("a hit with no call there: {h:?}"));
             }
-            if s != 0 || !self.app.slots[0].on_channel() {
+            if s != 0 || !self.app.slots[0].on_channel() || !self.r.chans.is_on(0) {
                 continue;
             }
             for c in self.r.calls.iter_mut().filter(|c| c.f == h.f) {

@@ -43,7 +43,7 @@ impl View for Edit {
         Some("HomeEdit.png")
     }
 
-    fn title(self, app: &App, b: &mut Buf<10>) {
+    fn title(self, app: &App, b: &mut Buf<16>) {
         let _ = uwrite!(b, "EDIT {}", w::LETTERS[app.active as usize] as char);
     }
 

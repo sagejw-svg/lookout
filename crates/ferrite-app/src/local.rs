@@ -13,7 +13,7 @@
 //! zones in its picker (CHAN-14). Screens that step through a slot's zone ask the App ([`App::zlen`],
 //! [`App::zat`]) rather than the store, which knows nothing of it.
 
-use crate::chan::{Channel, ChannelStore, ZoneId, NO_ZONE};
+use crate::chan::{Channel, ChannelStore, ZoneId, CALLING, NO_ZONE};
 use crate::data::Pos;
 use crate::App;
 
@@ -219,12 +219,24 @@ pub(crate) fn refuse(app: &mut App) {
 impl App {
     /// How many channels zone `z` holds: Local's from its list (CHAN-34), a stored zone's from the store.
     pub(crate) fn zlen(&self, store: &impl ChannelStore, z: ZoneId) -> u16 {
-        if z == LOCAL { self.local.len() } else { store.zone_len(z) }
+        if z == LOCAL {
+            self.local.len()
+        } else if z == CALLING {
+            crate::screens::lookout10::calling_len()
+        } else {
+            store.zone_len(z)
+        }
     }
 
     /// The i-th channel of zone `z`: Local's nearest first (CHAN-34), a stored zone's in number order (CHAN-10).
     pub(crate) fn zat(&self, store: &impl ChannelStore, z: ZoneId, i: u16) -> Option<Channel> {
-        if z == LOCAL { self.local.num(i).and_then(|n| store.get(n)) } else { store.zone_at(z, i) }
+        if z == LOCAL {
+            self.local.num(i).and_then(|n| store.get(n))
+        } else if z == CALLING {
+            crate::screens::lookout10::calling_channel(i)
+        } else {
+            store.zone_at(z, i)
+        }
     }
 
     /// Local as it stands (the readback, the tests).

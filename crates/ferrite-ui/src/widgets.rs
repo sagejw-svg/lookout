@@ -832,11 +832,13 @@ fn hint_footer(lcd: &mut impl Panel, items: &[(&str, &str)], bg: u16, key_c: u16
     let extra_base = HINT_Y + crate::fonts::INK_UP;
     let mut x = 8;
     for &(k, l) in &extra[..ne] {
-        let w = key_label_in(lcd, 0, extra_base, k, l, (label_c, label_c, bg), false);
+        // Home's Hold ABC line is the one extra hint that has to stay readable on the daylight ground.
+        let ink = if k == "Hold ABC" { key_c } else { label_c };
+        let w = key_label_in(lcd, 0, extra_base, k, l, (ink, ink, bg), false);
         if x + w > W - 8 {
             break; // the line is full: the rest stay off
         }
-        key_label_in(lcd, x, extra_base, k, l, (label_c, label_c, bg), true);
+        key_label_in(lcd, x, extra_base, k, l, (ink, ink, bg), true);
         x += w + HINT_GAP;
     }
     let base = HINT_BAR_Y + HINT_BASE;
@@ -1664,7 +1666,7 @@ pub fn knob_mark(lcd: &mut impl Panel, x: i32, y: i32, c: u16, bg: u16) {
 #[derive(Clone, Copy, PartialEq, Default)]
 pub struct StatusBar {
     /// The screen's own name; empty on home (SBAR-5).
-    pub name: Buf<10>,
+    pub name: Buf<16>,
     pub locked: bool,
     /// The lock covers PTT too (KEY-14.3, SBAR-3): the padlock in red.
     pub lock_ptt: bool,
@@ -1699,6 +1701,8 @@ pub struct StatusBar {
     /// the volts' (`Supply::tier`: 0 normal, 1 amber, 2 red).
     pub battery_tier: u8,
     pub battery_cutoff: bool,
+    /// Charging: a small bolt on the battery icon.
+    pub charging: bool,
     /// The cut-off blink's off phase.
     pub blink_off: bool,
     /// Weather alerts paused (HF mode with SAME on): a slashed bell after the inbox (SBAR-18).
@@ -1723,8 +1727,9 @@ impl StatusBar {
     }
 
     fn right_eq(&self, o: &Self) -> bool {
-        (self.gps, self.bt_on, self.bt, self.battery, (self.battery_pct, self.battery_settling), self.battery_low, self.battery_tier, self.battery_cutoff, self.blink_off, self.dry, self.lpm, self.sat)
-            == (o.gps, o.bt_on, o.bt, o.battery, (o.battery_pct, o.battery_settling), o.battery_low, o.battery_tier, o.battery_cutoff, o.blink_off, o.dry, o.lpm, o.sat)
+        (self.gps, self.bt_on, self.bt, self.battery, (self.battery_pct, self.battery_settling), self.battery_low, self.battery_tier, self.battery_cutoff, self.charging, self.blink_off, self.dry, self.lpm)
+            == (o.gps, o.bt_on, o.bt, o.battery, (o.battery_pct, o.battery_settling), o.battery_low, o.battery_tier, o.battery_cutoff, o.charging, o.blink_off, o.dry, o.lpm)
+            && self.sat == o.sat
     }
 
     /// Draws what differs from `old` (everything with None).
@@ -1861,6 +1866,15 @@ impl StatusBar {
             lcd.fill(BATT_X + 26, 7 + SBAR_DY, 2, 7, c);
             // in the fill's colour (SBAR-9.1's tiers), inside the outline (decided on mock-ups, Dec 13, 2026)
             field(lcd, BATT_X + 1, 24, 4 + SBAR_DY, 17 + SBAR_DY, 15 + SBAR_DY, b.as_bytes(), &st(&crate::fonts::ICON_LABEL, fillc, BG, Align::Center));
+            if self.charging {
+                // A small bolt on the left of the battery body.
+                let _bolt = overlap_ok();
+                let bx = BATT_X + 2;
+                let by = 5 + SBAR_DY;
+                lcd.fill(bx + 2, by, 2, 4, AMBER);
+                lcd.fill(bx, by + 3, 4, 2, AMBER);
+                lcd.fill(bx + 1, by + 5, 2, 4, AMBER);
+            }
         }
         let mut x = if const { ferrite_core::model::FIXED_SUPPLY } { self.draw_volts(lcd) } else { BATT_X };
         // Ferrite XL's 16 px words leave the right half too narrow for every mark at once: Dry TX and Low Power Mode
@@ -1936,7 +1950,11 @@ const SHORT_NAMES: &str =
      Distress\0DSC\0Event\0Log\0Event log\0Log\0Events\0Log\0Fox hunt\0Fox\0Key test\0Keys\0\
      Shortcut\0Keys\0Location\0Loc\0Mailbox\0Mail\0Message\0Msg\0Messages\0Msgs\0Options\0Opts\0\
      POCSAG\0Page\0Passes\0Sat\0Position\0Pos\0Repeater\0Rptr\0Search\0Find\0Squelch\0SQL\0\
-     Status\0Stat\0System\0Sys\0Tones\0Tone\0Refused\0TX\0Transmit\0TX\0Waypoint\0Wpts\0";
+     Status\0Stat\0System\0Sys\0Tones\0Tone\0Refused\0TX\0Transmit\0TX\0Waypoint\0Wpts\0\
+     Busy bands\0Busy\0More tools\0More\0RDS survey\0RDS\0Triangulate\0Triang\0Close Call\0Close\0\
+     Yagi bearing\0Yagi\0DSC watch\0DSC\0LoRa watch\0LoRa\0Sat passes\0Sats\0APRS radar\0APRS\0\
+     CW reader\0CW\0Lookout tools\0Tools\0Unattended\0Watch\0Launcher\0Lookout\0\
+     Locations\0Locs\0Self-test\0Test\0Safe boot\0Safe\0Overnight\0Night\0";
 /// Those whose short form is this bar's own. (Ferrite XL: names of 8 letters or fewer too, whole beside the mail badge in
 /// 12 px, short only at 16 px.)
 const SHORT_NAMES_HERE: &str = if crate::fonts::SBAR_SQUEEZE {
@@ -2645,6 +2663,31 @@ mod tests {
         assert!(lit(bar(18, 2, false, false, RED)) && bar(18, 2, false, false, RED).1 == m(RED), "red, the outline too");
         assert!(lit(bar(90, 0, true, false, RED)) && bar(90, 0, true, false, RED).1 == m(RED), "the cut-off: red");
         assert_eq!(bar(90, 0, true, true, RED), (0, BG), "the blink's off phase");
+    }
+
+    /// The charging bolt follows `charging`, the same flag `ui` reports. A change of that flag alone redraws
+    /// the battery, so a flat or falling pack with charging clear does not keep a bolt from an earlier draw.
+    #[test]
+    fn status_bar_charging_bolt_follows_the_flag() {
+        if ferrite_core::model::FIXED_SUPPLY {
+            return;
+        }
+        crate::theme::set(crate::theme::DARK);
+        let m = crate::theme::map;
+        let bolt = |fb: &FrameBuffer| {
+            let bx = (W - 38) + 2;
+            let by = 5 + SBAR_DY;
+            [(bx + 2, by), (bx, by + 3), (bx + 1, by + 5)].iter().filter(|&&(x, y)| fb.at(x, y) == m(AMBER)).count()
+        };
+        let mut fb = FrameBuffer::new();
+        let on = StatusBar { battery: 4, battery_pct: 92, battery_tier: 0, charging: true, ..Default::default() };
+        on.draw(&mut fb, None);
+        assert!(bolt(&fb) >= 2, "charging draws the bolt");
+        let off = StatusBar { charging: false, ..on };
+        off.draw(&mut fb, Some(&on));
+        assert_eq!(bolt(&fb), 0, "clearing charging removes the bolt");
+        off.draw(&mut fb, None);
+        assert_eq!(bolt(&fb), 0, "a flat pack with charging clear has no bolt");
     }
 
     /// SBAR-9.2 (ferrite#571): the charge as a number over the icon; another value draws other pixels, and 100 fits

@@ -173,6 +173,9 @@ fn snd_15_transmit_filters_greyed_without_transmit() {
 /// DISP-15.9: 0 7 4 7 is greyed while Dim (0 7 4 6) is off, and turns once it is on.
 #[test]
 fn disp_15_9_dark_after_greyed_without_dim() {
+    if ferrite_core::model::NO_DIMMING {
+        return; // DISP-16: the RM-08's light never dims
+    }
     let mut t = T::ready();
     t.app.screen = Screen::Group(Group { g: 7, sub: 4, row: 6 });
     t.draw();
@@ -205,7 +208,7 @@ fn titles_fit_beside_the_mail_badge() {
     for d in to {
         let mut t = T::new();
         t.app.open(d);
-        let mut b = Buf::<10>::new();
+        let mut b = Buf::<16>::new();
         t.app.screen.title(&t.app, &mut b);
         let name = b.as_bytes();
         if name.is_empty() {
@@ -222,4 +225,17 @@ fn titles_fit_beside_the_mail_badge() {
         }
     }
     assert!(bad.is_empty(), "{room} px: {bad:#?}");
+}
+
+/// MENU 0 3 9 opens the same More tools list as launcher key 0. BACK returns to the Tools menu.
+#[test]
+fn tools_menu_opens_more_tools() {
+    let mut t = T::new();
+    t.taps(&[Key::Menu, Key::Digit(0), Key::Digit(3), Key::Digit(9)]);
+    assert!(matches!(t.screen(), Screen::ScanSig(s) if s.page == 45), "{}", t.name());
+    t.shows("More tools");
+    t.shows("Hit log");
+    t.tap(Key::Exit);
+    assert!(matches!(t.screen(), Screen::Group(g) if g.g == 3), "{}", t.name());
+    t.shows("More tools");
 }

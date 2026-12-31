@@ -644,8 +644,8 @@ fn tune_to(app: &mut App, f: Freq10, mode: Option<u8>) {
 }
 
 /// A band's step the first time it is tuned (HF-34): MW 10 kHz in the Americas (the US, Canada, Latin America)
-/// and before a region is set (`region`, the stored value, 0), 9 kHz elsewhere, LW 9 kHz, shortwave broadcast
-/// 5 kHz; SSB and CW bands 100 Hz (index 2).
+/// and before a region is set (`region`, the stored value, 0; the NOCALL build starts there), 9 kHz elsewhere,
+/// LW 9 kHz, shortwave broadcast 5 kHz; SSB and CW bands 100 Hz (index 2). 9 kHz stays selectable on MW.
 fn first_step(b: usize, region: u8) -> u8 {
     let americas = || region == 0 || Region::ALL.get(region as usize - 1).is_some_and(|r| r.americas());
     match band_name(b) {
@@ -653,6 +653,35 @@ fn first_step(b: usize, region: u8) -> u8 {
         "LW" | "MW" => 2,
         _ if BANDS[b].mode == AM => 1,
         _ => SSB_100HZ,
+    }
+}
+
+/// MW band index. The US plan is 10 kHz on the 530/540 grid; 9 kHz is the other region's plan and stays selectable.
+const MW: usize = 1;
+
+/// Nearest MW frequency on `step`'s grid, kept inside the band. A 10 kHz step lands on 530, 540, … 610.
+fn snap_mw(f: Freq10, step: u32) -> Freq10 {
+    let lo = BANDS[MW].lo();
+    let hi = BANDS[MW].hi();
+    let f = f.clamp(lo, hi);
+    let khz = f / 100;
+    let sk = step / 100;
+    let snapped = (khz + sk / 2) / sk * sk;
+    (snapped * 100).clamp(lo, hi)
+}
+
+/// Put the MW VFO on the current step's grid and retune when it moved.
+fn snap_mw_now(app: &mut App) {
+    let h = app.set.hf;
+    if h.band() != Some(MW) || h.mode != AM {
+        return;
+    }
+    let f = snap_mw(h.freq, h.step());
+    if f != h.freq {
+        app.set.hf.freq = f;
+        if app.radio.mode == Mode::Hf {
+            send(app);
+        }
     }
 }
 
@@ -667,6 +696,9 @@ fn ssb_defaults(mode: u8) -> (u8, u8, i16) {
 fn tune_vfo(app: &mut App, f: Freq10, mode: Option<u8>, rest: Option<(u8, u8, i16)>) {
     let h = &mut app.set.hf;
     let (was_high, was_chip1) = (h.ssb_high(), h.chip1());
+    let was_mw = h.band() == Some(MW);
+    let mw_fresh = h.bands[MW] == 0;
+    let region = app.set.region;
     h.keep_band(); // HF-27: the band being left keeps this VFO
     if let Some((step, bw, bfo)) = rest {
         (h.step, h.bw, h.bfo) = (step, bw, bfo);
@@ -677,6 +709,14 @@ fn tune_vfo(app: &mut App, f: Freq10, mode: Option<u8>, rest: Option<(u8, u8, i1
     }
     if !h.allowed(h.mode, app.radio.ssb_patch) {
         h.mode = if h.freq >= CHIP1_FROM { FM } else { AM };
+    }
+    // First arrival on MW, including a typed frequency or a step up from LW, takes the region's MW step.
+    // SIDE1 already passes that step. Then the frequency sits on the step's grid, so 10 kHz reaches 610.
+    if h.band() == Some(MW) && h.mode == AM {
+        if !was_mw && mw_fresh && rest.is_none() {
+            h.step = first_step(MW, region);
+        }
+        h.freq = snap_mw(h.freq, h.step());
     }
     // HF-10.3: the SI4732's filters aren't chip 1's: onto chip 1 it is wide until narrowed there
     if rest.is_none() && h.chip1() && !was_chip1 {
@@ -767,6 +807,9 @@ impl Hf {
             1 => h.bw = cyc(h.bw, if h.rx() == 2 { 2 } else { 4 }),
             2 => h.agc = cyc(h.agc, crate::settings::AGC_MAX as i32 + 1),
             _ => {}
+        }
+        if self.row == 0 {
+            snap_mw_now(app);
         }
         send_bw(app);
     }
@@ -903,7 +946,7 @@ impl View for Hf {
         Some("HfMode.png")
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"HF"); // HF-5
     }
 
@@ -964,7 +1007,11 @@ impl View for Hf {
             // HF-12: ◀ a bigger step, ▶ a smaller, stopping at either end; the tuned digit is underlined
             (Key::Left | Key::Right, Short | Repeat) => {
                 let s = app.set.hf.step as i32 + if e.key == Key::Left { 1 } else { -1 };
-                app.set.hf.step = s.clamp(0, N_STEPS as i32 - 1) as u8;
+                let next = s.clamp(0, N_STEPS as i32 - 1) as u8;
+                if next != app.set.hf.step {
+                    app.set.hf.step = next;
+                    snap_mw_now(app);
+                }
             }
             // HF-12, HF-32: SIDE1 the next band in the mode's list, held the one before
             (Key::Side(1), Short | Long) => {
@@ -1219,6 +1266,17 @@ mod band_list_tests {
         assert_eq!(ferrite_core::strtab::nth(BW_NAMES, 9), Some("Narrow"));
         assert_eq!(ferrite_core::strtab::nth(KEY_GRID, 15), Some("Save"));
         assert_eq!(STEPS_AM[HfMem::DEFAULT.step as usize], 500);
+    }
+
+    /// US and unset MW sit on the 10 kHz grid, so 530 steps to 610. 9 kHz stays a grid of its own.
+    #[test]
+    fn mw_snaps_to_the_step_grid() {
+        assert_eq!(snap_mw(90_900, 1_000), 91_000);
+        assert_eq!(snap_mw(53_000, 1_000), 53_000);
+        assert_eq!(snap_mw(61_000, 1_000), 61_000);
+        assert_eq!(snap_mw(53_000, 900), 53_100);
+        assert_eq!(snap_mw(61_000, 900), 61_200);
+        assert_eq!(snap_mw(61_200, 1_000), 61_000);
     }
 }
 

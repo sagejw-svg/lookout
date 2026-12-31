@@ -354,9 +354,9 @@ fn one_remote_keyer() {
     assert_eq!(r.ask(Port::Cable, msg::KEY, &ptt(Ptt::On(key::ACTIVE))), 0);
     assert!(r.app.remote_keyed());
     let (s, a) = r.ask_full(Port::Bt, msg::KEY, &ptt(Ptt::On(key::ACTIVE)));
-    assert_eq!((s, a.as_slice()), (Status::Invalid as u8, crate::remote::OTHER_PORT.as_bytes()));
+    assert_eq!((s, a.as_slice()), (Status::Refused as u8, &[][..]));
     let (s, a) = r.ask_full(Port::Bt, msg::KEY, &ptt(Ptt::Alive));
-    assert_eq!((s, a.as_slice()), (Status::Invalid as u8, crate::remote::OTHER_PORT.as_bytes()));
+    assert_eq!((s, a.as_slice()), (Status::Refused as u8, &[][..]));
     assert_eq!(r.ask(Port::Cable, msg::KEY, &ptt(Ptt::Alive)), 0, "the keyer's own keepalive");
     // Bluetooth's connection ends: the cable's transmission goes on
     r.app.set.bt = false;

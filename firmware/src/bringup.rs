@@ -60,5 +60,7 @@ pub fn fault(pc: Option<u32>, restarting: bool) {
         }
         crate::hal::uart::write(uart, &h);
     }
-    crate::hal::uart::write(uart, b"\r\n");
+    // A named static: a bare `\r\n` literal can sit against the next constant, and slowcheck then reads it as a table.
+    static CRLF: [u8; 2] = *b"\r\n";
+    crate::hal::uart::write(uart, &CRLF);
 }

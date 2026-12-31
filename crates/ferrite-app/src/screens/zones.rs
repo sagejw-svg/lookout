@@ -783,7 +783,7 @@ impl View for Zones {
         if self.edit().is_some() { "Zone editor" } else { "Zones" }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.edit().is_some() { b"Zone" } else { b"Zones" });
     }
 

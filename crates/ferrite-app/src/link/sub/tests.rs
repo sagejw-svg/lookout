@@ -264,7 +264,7 @@ fn send_payload(to: &[u8], text: &[u8]) -> Vec<u8> {
 /// text.
 #[test]
 fn message_send() {
-    let mut pc = Pc::new(false);
+    let mut pc = Pc::new(true);
     let draft = Draft { to: Buf::from(b"VE7ABC"), text: Buf::from(b"half written") };
     pc.st.request(Op::Draft(draft));
     let n = pc.st.messages();
@@ -292,7 +292,7 @@ fn message_send() {
 /// nothing before them; unsubscribed or quiet for 10 s, nothing.
 #[test]
 fn aprs_events() {
-    let mut pc = Pc::new(false);
+    let mut pc = Pc::new(true);
     let (s, a) = pc.ask(msg::SUBSCRIBE, &[ev::SUB_HEARD | ev::SUB_MSGS]);
     assert_eq!((s, a), (0, std::vec![ev::SUB_HEARD | ev::SUB_MSGS, DICT_VERSION]));
     assert!(pc.events(500).is_empty(), "nothing has happened yet");
@@ -413,7 +413,7 @@ fn rejected_state_byte() {
 /// cancelled; `invalid` when none to that station with that text is being tried; `bad argument` when malformed.
 #[test]
 fn message_stop() {
-    let mut pc = Pc::new(false);
+    let mut pc = Pc::new(true);
     assert_eq!(pc.ask(msg::MSG_SEND, &send_payload(b"VE3KPW-9", b"On my way")).0, 0);
     let (s, a) = pc.ask(msg::MSG_STOP, &send_payload(b"ve3kpw-9", b"On my way"));
     assert_eq!(s, 0, "{a:?}");
@@ -622,7 +622,7 @@ fn lists_generation_and_events() {
     use crate::chan::{channel, ChanWrite, NO_ZONE};
     use ferrite_core::link::PROTOCOL;
     use crate::data::Op;
-    let mut pc = Pc::new(false);
+    let mut pc = Pc::new(true);
     let gen_of = |a: &[u8]| {
         let n = a.len() - crate::link::radio::TAIL;
         u32::from_le_bytes([a[n - 4], a[n - 3], a[n - 2], a[n - 1]])
@@ -808,7 +808,7 @@ fn lookout_live_is_read_only_and_compact() {
     assert!(pc.app.sigint.note(hit));
     assert_eq!(pc.ask(msg::SUBSCRIBE, &[0, 0, LOOKOUT]).0, 0);
     assert!(pc.link.lookout_ro());
-    assert_eq!(pc.ask(msg::KEY, &[6, 2]).0, 0, "MENU is a keypad key");
+    assert_eq!(pc.ask(msg::KEY, &[6, 2]).0, Status::Ok as u8, "a live session takes keypad keys");
     assert_eq!(pc.ask(msg::KEY, &[ferrite_core::link::key::PTT, ferrite_core::link::key::ON, ferrite_core::link::key::ACTIVE]).0, Status::Refused as u8);
     assert_eq!(pc.ask(msg::TUNE, &[0, 0]).0, Status::Refused as u8);
     assert_eq!(pc.ask(msg::WRITE, &[0, 0, 0, 0, 0, 1, 1]).0, Status::Refused as u8);

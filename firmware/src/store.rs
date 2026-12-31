@@ -298,7 +298,10 @@ pub fn work() -> bool {
 fn asks(store: &'static Store) {
     let ask = ASK.swap(0, Relaxed);
     if ask & ASK_MOUNT != 0 {
-        store.mount_now();
+        // Bring-up never asks to mount. Leaving the call out lets the unused mount and restore paths drop.
+        if !READ_ONLY {
+            store.mount_now();
+        }
         MOUNTED.signal(());
     }
     if ask & ASK_CAL != 0 {

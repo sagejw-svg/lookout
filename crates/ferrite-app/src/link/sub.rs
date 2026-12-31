@@ -100,7 +100,7 @@ pub struct Sub {
     screen_at: u32,
     /// LINK-80.2: the screen as pixels, not commands.
     pixels: bool,
-    /// Lookout live view: this session asked for the compact Lookout events, and is read only.
+    /// Lookout live view: this session asked for the compact Lookout events. Reads and keypad keys stay open.
     lookout: bool,
     /// When the last Lookout status went.
     lookout_at: u32,
@@ -122,7 +122,7 @@ impl Sub {
         self.mask & ev::SUB_FRAMES != 0
     }
 
-    /// Lookout live view: this session is read only.
+    /// Lookout live view: this session may read and press keypad keys. Transmit and writes stay refused.
     pub(super) fn lookout(&self) -> bool {
         self.lookout
     }
@@ -977,7 +977,10 @@ pub(super) fn msg_send<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, p: 
     if d.callsign().is_none() {
         return o.invalid(txt!("No callsign: MENU 0 8 6 1")); // APRS-8
     }
-    if !d.callsign().is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes())) {
+    if !d.callsign().is_some_and(|c| crate::data::callsign_on_air(c.as_bytes())) {
+        if d.callsign().is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes())) {
+            return o.invalid(txt!("No callsign: MENU 0 8 6 1")); // APRS-8
+        }
         return o.invalid(txt!("Callsign over 6: APRS can't carry it")); // SETUP-13.1
     }
     let mut call = Buf::<9>::new();

@@ -457,7 +457,10 @@ pub async fn task() {
     });
     let gauge = read_calibration(store, flash.is_some(), cal_ok, mcu_ok, cal_crc);
     let set = store::settings();
-    store.load_settings(set);
+    // Bring-up never mounts the store, so the settings stay the defaults already in `set`.
+    if !store::READ_ONLY {
+        store.load_settings(set);
+    }
     // D13: the owner card instead of the logo when 0 7 3 3 picks it and the card has something on it (BOOT-9).
     // The bring-up build never mounts the store, so its settings are the defaults: always the logo there.
     let card = set.boot_owner().is_some();
@@ -668,7 +671,13 @@ pub async fn task() {
     app.store_ro = cfg!(feature = "bringup");
     app.sat_attach(crate::sat::data(store)); // chapter 28a: the satellites (the store's, SAT-2) and their passes
     // The slots as they were saved (frequencies, VFO settings, the channel each is on, watch, Battery Save).
-    store.restore(app);
+    // Bring-up never mounts the store: restore would find nothing, and the save timer still has to start
+    // from the defaults so a later autosave does not treat the boot state as unsaved flash work.
+    if store::READ_ONLY {
+        store.mark_saved(app);
+    } else {
+        store.restore(app);
+    }
     // After the self-test: setup on first boot (BOOT-12); MENU held: the settings reset (PIN-6, BOOT-14), which
     // asks before the PIN; else the PIN if one is set (BOOT-13), then the tool open at power off, unless a check
     // failed or this start follows a fault or a hang (BOOT-19: a tool that faults doesn't reopen in a loop).
@@ -735,6 +744,7 @@ pub async fn task() {
     let mut stack_at = 0u32;
     let mut stack_sampled = false;
     let mut battery = ferrite_core::battery::Battery::default();
+    let mut charge = ferrite_core::battery::Charge::default();
     // About and Self-test (SELF-5 to SELF-7): what the boot checks found. The BK4829s from the Radio task's
     // snapshot below; the SI4732 isn't tested at boot; the SSB patch's state is the store's (kept up below:
     // the link's SSB_WRITE changes it).
@@ -1013,6 +1023,16 @@ pub async fn task() {
                 }
             }
         }
+        // No charger-detect pin: charging is a steady rise of the pack voltage, held with hysteresis.
+        if !const { ferrite_core::model::FIXED_SUPPLY } && raw != 0 {
+            let mv = if dev.battery_mv != 0 {
+                dev.battery_mv
+            } else {
+                let mv = ferrite_core::txcal::battery_mv(raw) as i32 + dev.selftest.battery_trim as i32 * 10;
+                mv.max(0) as u16
+            };
+            dev.battery_charging = charge.update(mv, now_ms(), live.tx.keyed);
+        }
         sec!(0); // ports in, battery
         dev.selftest.chips = live.chips;
         // HF-20, LINK-73: the patch held now: one written over the link shows USB, LSB and CW without a restart
@@ -1037,7 +1057,8 @@ pub async fn task() {
             // Decisions 290, 331: the DSP task, which preempts this one, puts its audio frames into TERM_OUT only while
             // no frame of the session's is half written: `Out` holds the flag for each frame's copy, not the poll.
             // PWR-26.15: an idle link (no bytes, no session, nothing waiting) once a second
-            if fed || house || ports.busy() || ports.live(app, now_ms()) {
+            // Unattended keeps the cable answered. A dark watch used to leave a request sitting until the next idle poll.
+            if fed || house || ports.busy() || ports.live(app, now_ms()) || app.unattended.on || TERM_IN.count() > 0 {
                 ports.poll(app, store, &dev, &live, now_ms(), &mut Out(&TERM_OUT, cable_free), &mut Out(&BT_OUT, true));
             }
             // LINK-80.1: the RM-08's screen to a viewer on Bluetooth: what the last draw left in the mirror's ring
@@ -1633,6 +1654,9 @@ pub async fn task() {
         if app.sigint_fast() {
             period = period.min(20); // Lookout: a 70 ms scan step cannot wait for the 250 ms idle tick
         }
+        if app.unattended.on {
+            period = period.min(20); // the cable link stays answered while the watch runs dark
+        }
         #[cfg(feature = "bench")]
         if bt_q.is_some() {
             period = period.min(10); // a `bt` query: send and collect on time (a timer, so the link task runs too)
@@ -1647,6 +1671,10 @@ pub async fn task() {
         UI_CYCLES.fetch_add(crate::hal::time::cycles().wrapping_sub(pass_c0), Relaxed);
         ui_mark(ferrite_core::hangmark::ui::WAIT);
         embassy_futures::yield_now().await;
+        if app.unattended.on {
+            // The Link task shares this executor. A second yield keeps the cable answering during the watch.
+            embassy_futures::yield_now().await;
+        }
         // SBAR-23: the alerts' arm waits for one to be there, and the alert (~3 KB) is taken in its handler: carried
         // in this select's result it sized a temporary in the UI task's frame for every pass.
         // KEY-25: input first. The select returns the first ready arm, and the Radio task republishes the snapshot

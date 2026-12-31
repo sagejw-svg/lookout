@@ -78,9 +78,9 @@ fn ham_2m(f: Freq10) -> &'static str {
     // Common US FM plan: simplex windows and the usual repeater output blocks.
     if in_range(f, 146, 400, 146, 600) || in_range(f, 147, 420, 147, 600) {
         "2m simplex"
-    } else if in_range(f, 145, 110, 145, 500) || in_range(f, 146, 610, 147, 400) || in_range(f, 147, 600, 148, 0) {
+    } else if in_range(f, 145, 110, 145, 500) || in_range(f, 146, 610, 146, 980) || in_range(f, 147, 0, 147, 400) {
         "2m rpt out"
-    } else if in_range(f, 144, 510, 144, 900) || in_range(f, 146, 10, 146, 400) || in_range(f, 147, 0, 147, 400) {
+    } else if in_range(f, 144, 510, 144, 900) || in_range(f, 146, 10, 146, 400) || in_range(f, 147, 600, 148, 0) {
         "2m rpt in"
     } else if f < mhz(144) + 30_000 {
         "2m weak sig"
@@ -137,6 +137,20 @@ fn close(a: Freq10, b: Freq10) -> bool {
     a.abs_diff(b) <= 250 // 2.5 kHz
 }
 
+/// National simplex segments where a VFO transmit must stay on the receive frequency unless the
+/// user sets a shift on that frequency. A carried repeater offset is dropped when the VFO lands here.
+/// Ranges are the calling and simplex windows named for the v10.1 transmit fix, in 10 Hz units.
+pub fn simplex_segment(f: Freq10) -> bool {
+    let khz = |mhz: u32, k: u32| crate::freq::mhz(mhz) + k * 100;
+    (khz(146, 400)..=khz(146, 595)).contains(&f)
+        || (khz(147, 420)..=khz(147, 570)).contains(&f)
+        || (khz(223, 400)..=khz(223, 520)).contains(&f)
+        || (khz(445, 900)..=khz(446, 200)).contains(&f)
+        || f == khz(446, 500)
+        || f == khz(52, 525)
+        || f == khz(52, 540)
+}
+
 /// True when `f` is inside a US amateur band this firmware allows for transmit.
 pub fn us_amateur_tx(f: Freq10) -> bool {
     crate::txplan::hf(crate::txplan::Region::Us)
@@ -153,6 +167,8 @@ mod tests {
     fn names_the_called_out_services() {
         assert_eq!(label(mhz(146) + 52_000), "2m calling");
         assert_eq!(label(mhz(146) + 94_000), "2m rpt out");
+        assert_eq!(label(mhz(147) + 12_000), "2m rpt out");
+        assert_eq!(label(mhz(147) + 80_000), "2m rpt in");
         assert_eq!(label(mhz(147) + 48_000), "2m simplex");
         assert_eq!(label(mhz(156) + 80_000), "Marine Ch 16");
         assert_eq!(label(mhz(162) + 55_000), "NOAA WX7");
@@ -176,6 +192,25 @@ mod tests {
         assert!(!us_amateur_tx(mhz(462) + 56_250));
         assert!(!us_amateur_tx(mhz(121) + 50_000));
         assert!(!us_amateur_tx(mhz(155)));
+    }
+
+    #[test]
+    fn simplex_segments_cover_the_calling_windows() {
+        assert!(simplex_segment(mhz(146) + 52_000));
+        assert!(simplex_segment(mhz(146) + 40_000));
+        assert!(simplex_segment(mhz(146) + 59_500));
+        assert!(!simplex_segment(mhz(146) + 59_600));
+        assert!(simplex_segment(mhz(147) + 42_000));
+        assert!(simplex_segment(mhz(147) + 57_000));
+        assert!(!simplex_segment(mhz(147) + 12_000));
+        assert!(simplex_segment(mhz(223) + 50_000));
+        assert!(!simplex_segment(mhz(223) + 52_100));
+        assert!(simplex_segment(mhz(446)));
+        assert!(simplex_segment(mhz(446) + 50_000));
+        assert!(!simplex_segment(mhz(445) + 89_900));
+        assert!(simplex_segment(mhz(52) + 52_500));
+        assert!(simplex_segment(mhz(52) + 54_000));
+        assert!(!simplex_segment(mhz(52) + 52_000));
     }
 
     #[test]

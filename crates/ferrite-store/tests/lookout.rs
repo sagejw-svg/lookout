@@ -119,3 +119,65 @@ fn locations_use_the_other_copy_and_stay_off_the_ring() {
     store.restore(&mut again);
     assert_eq!(ferrite_core::spots::book().spots[slot].name(), b"Changed");
 }
+
+#[test]
+fn ring_keeps_appending_after_sequence_passes_0x8000() {
+    let _guard = SPOTS.lock().unwrap();
+    let store = mount(SimFlash::new());
+    let mut app = fresh();
+    store.restore(&mut app);
+    // Three records whose sequence numbers are all past 0x8000, as after a long-running log.
+    for (i, seq) in [0x9000u16, 0x9001, 0x9002].into_iter().enumerate() {
+        let ev = Event {
+            kind: ferrite_core::sigint::KIND_HIT,
+            gps: false,
+            freq: mhz(146) + 52_000,
+            rssi: -70,
+            tone: 0,
+            at_s: i as u32,
+            lat: 0,
+            lon: 0,
+            seq,
+            extra: [0; 6],
+        };
+        let mut raw = [0u8; EV];
+        ev.pack(&mut raw);
+        let at = RING_SPI + (i * EV) as u32;
+        store.nor().start_program(at, &raw).unwrap();
+    }
+    let mut again = fresh();
+    store.restore(&mut again);
+    let hit = Hit::heard(mhz(146) + 94_000, 40, 0xFFFF, -60, 0, [0; 8], 0);
+    again.sigint.note(hit);
+    store.sigint_service(&mut again);
+    assert!(!again.sigint.flash_refused, "append after seq 0x8000 was refused");
+    let mut raw = [0u8; EV];
+    store.nor().read(RING_SPI + 3 * EV as u32, &mut raw).unwrap();
+    let ev = Event::unpack(&raw).expect("the new event landed after the newest record");
+    assert_eq!(ev.freq, mhz(146) + 94_000);
+}
+
+#[test]
+fn prefs_keep_the_good_copy_when_a_write_fails() {
+    let _guard = SPOTS.lock().unwrap();
+    let store = mount(SimFlash::new());
+    let mut app = fresh();
+    store.restore(&mut app);
+    app.prefs.dwell_ms = 120;
+    app.prefs.dirty = true;
+    store.sigint_service(&mut app);
+    store.nor().refuse = true;
+    app.prefs.dwell_ms = 200;
+    app.prefs.dirty = true;
+    store.sigint_service(&mut app);
+    store.nor().refuse = false;
+    let mut again = fresh();
+    store.restore(&mut again);
+    assert_eq!(again.prefs.dwell_ms, 120, "a failed write erased the only good copy");
+    again.prefs.dwell_ms = 200;
+    again.prefs.dirty = true;
+    store.sigint_service(&mut again);
+    let mut third = fresh();
+    store.restore(&mut third);
+    assert_eq!(third.prefs.dwell_ms, 200);
+}

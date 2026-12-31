@@ -2977,7 +2977,7 @@ pub fn list_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, live: &ferrit
         List::Ui | List::UiTexts => crate::uistate::line(app, st, dev, live, i, out), // the texts: the link's own
         List::UiKeys => crate::uistate::key_line(i, out),
         List::UiStatus if i == 0 => {
-            crate::uistate::status_line(app, live, out);
+            crate::uistate::status_line(app, live, dev, out);
             true
         }
         List::UiStatus => false,

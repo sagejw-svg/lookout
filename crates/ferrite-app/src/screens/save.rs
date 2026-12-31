@@ -152,7 +152,7 @@ impl View for Save {
         if self.repeater() { "Add repeater" } else { "Save as channel" }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.repeater() { b"Repeater" } else { b"Save" });
     }
 

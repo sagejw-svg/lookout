@@ -70,7 +70,7 @@ impl View for SmartBeacon {
         "Smart beacon"
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"Smart"); // 8 or fewer (SBAR-5)
     }
 

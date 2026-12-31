@@ -635,6 +635,17 @@ pub fn ax25_call_ok(call: &[u8]) -> bool {
     (1..=crate::screens::transmit::AX25_CALL).contains(&call.split(|&c| c == b'-').next().map_or(0, <[u8]>::len))
 }
 
+/// Empty, or the public placeholder NOCALL. A callsign longer than 6 is still a callsign: CW ID keeps it.
+pub fn callsign_missing(call: &[u8]) -> bool {
+    let base = call.split(|&c| c == b'-').next().unwrap_or(call);
+    base.is_empty() || base.eq_ignore_ascii_case(b"NOCALL")
+}
+
+/// A callsign APRS may send as. Empty, NOCALL, and a base longer than 6 are refused.
+pub fn callsign_on_air(call: &[u8]) -> bool {
+    !callsign_missing(call) && ax25_call_ok(call)
+}
+
 /// LINK-60 (decision 333): a raw write of the SPI flash's data range, as `DATA_WRITE` asks it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DataWrite {

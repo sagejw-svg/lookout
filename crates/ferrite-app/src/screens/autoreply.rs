@@ -51,7 +51,7 @@ impl View for AutoReply {
         "Auto reply"
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"Reply"); // 8 or fewer (SBAR-5)
     }
 

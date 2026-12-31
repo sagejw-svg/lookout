@@ -153,7 +153,7 @@ pub(super) fn render(this: Setup, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
                 let c = if i == 6 && n == 0 { SUB } else { TEXT };
                 app.kv(lcd, i, 53 + 24 * i as i32, 24, &w::KV_STATUS, l.as_bytes(), v.as_bytes(), c, false);
             }
-            let no_call = app.set.callsign.is_empty();
+            let no_call = crate::data::callsign_missing(app.set.callsign.as_bytes());
             if app.dirty(R_HELP, Mix::new().h(&no_call).get()) {
                 w::wrap(lcd, 10, 220, 222, w::HINT_Y, 236, 15, summary_note(app).as_bytes(), &UI_12, SUB, BG);
             }

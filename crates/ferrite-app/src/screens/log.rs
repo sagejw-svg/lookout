@@ -133,7 +133,7 @@ impl View for Log {
         if self.detail { "Event detail" } else { "Event log" }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.detail { b"Event" } else { b"Events" }); // SBAR-5: 8 characters at most
     }
 

@@ -11,7 +11,7 @@
 //!   remote PTT, the exclusive mode running (MODE-1: off, scope, strip, tone, counter, fm, hf, xb) and whether
 //!   broadcast FM plays.
 //! - `si4732 on=0|1 sent=0|1 tune=KHZ`: whether the SI4732 is on, whether a tune was sent, and the frequency it reports.
-//! - `bar lock=0 scan=0 watch=0 inbox=0 alert=0 gps=fix bt_on=1 bt=0 battery=80 low=0 cutoff=0 dry=0 lpm=0 vox=0 clock=14:32 utc=0 call=""`: the status bar
+//! - `bar lock=0 scan=0 watch=0 inbox=0 alert=0 gps=fix bt_on=1 bt=0 battery=80 low=0 cutoff=0 charging=0 mv=7700 dry=0 lpm=0 vox=0 clock=14:32 utc=0 call=""`: the status bar
 //!   (`call` the callsign drawn in the clock's place with no time, SBAR-2); while locked `lockmode=keypad`,
 //!   `allbutptt` or `all` follows `lock=1` (KEY-14). On a fixed supply (the RM-08) `supply=13800 tier=0` (the volts
 //!   shown, mV, and their colour: 0 normal, 1 amber, 2 red) in place of `battery`, `low` and `cutoff`.
@@ -435,10 +435,11 @@ fn keyed_remote_mode(app: &App, live: &LiveAll, l: &mut Line) {
 
 /// The compact status (LINK-19, `UI` what=2; the terminal's `ui status`): one short line for a slow link
 /// (Bluetooth, LINK-36), the facts tests poll, the same values as the full readback:
-/// `st scr=Home act=A keyed=- remote=0 mode=off A=RX/20 B=heard/12 C=-/0 xb=0`. Per slot its card's state word
-/// (`-` for idle, spaces as `_`: `RX_muted`) and its meter; `xb=1,STATE,PASSES` while the repeater runs. About
-/// 70-85 bytes, 140 at the very most: always one answer.
-pub fn status_line(app: &App, live: &LiveAll, l: &mut Line) {
+/// `st scr=Home act=A keyed=- remote=0 mode=off A=RX/20 B=heard/12 C=-/0 xb=0 charging=0 mv=7700`. Per slot its card's state word
+/// (`-` for idle, spaces as `_`: `RX_muted`) and its meter; `xb=1,STATE,PASSES` while the repeater runs.
+/// `charging` is 0 or 1 and `mv` is the pack voltage in millivolts. About 90-110 bytes, 140 at the very most:
+/// always one answer.
+pub fn status_line(app: &App, live: &LiveAll, dev: &ferrite_core::msg::Device, l: &mut Line) {
     l.clear();
     l.push(b"st scr=");
     l.push(id(app.screen).as_bytes());
@@ -463,6 +464,7 @@ pub fn status_line(app: &App, live: &LiveAll, l: &mut Line) {
         _ if screens::xb::running(app) => l.push(b" xb=1,0,0"),
         _ => l.push(b" xb=0"),
     }
+    let _ = uwrite!(l, " charging={} mv={}", dev.battery_charging as u32, dev.battery_mv);
 }
 
 fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
@@ -471,7 +473,7 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
         l.push(b"screen ");
         l.push(if app.lpm_home() { b"LowPower".as_slice() } else { id(sc).as_bytes() }); // PWR-24.7
         sq(l, sc.name().as_bytes());
-        let mut t = Buf::<10>::new();
+        let mut t = Buf::<16>::new();
         sc.title(app, &mut t);
         kq(l, "title", t.as_bytes());
     }
@@ -566,8 +568,8 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
             let v = [b.bt_on as u32, b.bt as u32, b.battery as u32 * 100, b.battery_tier as u32, b.dry as u32, b.lpm as u32, b.vox as u32, b.spk as u32];
             kns(l, "bt_on bt supply tier dry lpm vox spk", &v);
         } else {
-            let v = [b.bt_on as u32, b.bt as u32, cx.dev.battery_pct as u32, b.battery_low as u32, b.battery_cutoff as u32, b.dry as u32, b.lpm as u32, b.vox as u32, b.spk as u32];
-            kns(l, "bt_on bt battery low cutoff dry lpm vox spk", &v);
+            let v = [b.bt_on as u32, b.bt as u32, cx.dev.battery_pct as u32, b.battery_low as u32, b.battery_cutoff as u32, cx.dev.battery_charging as u32, cx.dev.battery_mv as u32, b.dry as u32, b.lpm as u32, b.vox as u32, b.spk as u32];
+            kns(l, "bt_on bt battery low cutoff charging mv dry lpm vox spk", &v);
         }
         if b.sat != 0 {
             // SAT-20: the pass alarm's mark: minutes to the rise, or up
@@ -621,6 +623,39 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
         kns(l, "n", &[app.scan_skip_n as u32]);
         for &f in app.scan_skip.iter().take(app.scan_skip_n as usize) {
             let _ = uwrite!(l, " {}", f);
+        }
+    }
+    // Hit counts, heading, and the map trail stay on the link when the watch screen is dark
+    // and when a TX user build leaves the other screen lines out.
+    if let Some(l) = d.ln() {
+        l.push(b"counts");
+        let n = app.sigint.len().min(6);
+        let _ = uwrite!(l, " n={}", app.sigint.len());
+        for i in 0..n {
+            if let Some(h) = app.sigint.busiest(i) {
+                let _ = uwrite!(l, " {}x{}s{}", h.freq, h.count, h.open_s);
+            }
+        }
+    }
+    if let Some(l) = d.ln() {
+        let course = cx.store.data().fix().map(|f| f.heading).unwrap_or(0);
+        const ARROW: [&[u8]; 8] = [b"N", b"NE", b"E", b"SE", b"S", b"SW", b"W", b"NW"];
+        let arrow = ARROW[((course as u32 * 2 + 45) / 90 % 8) as usize];
+        l.push(b"head");
+        let _ = uwrite!(l, " deg={} ", course);
+        l.push(arrow);
+        let _ = uwrite!(l, " fix={}", app.gps_ok as u32);
+    }
+    if let Some(l) = d.ln() {
+        l.push(b"trail");
+        let n = app.trail_n.min(32);
+        let _ = uwrite!(l, " n={}", n);
+        // A full trail does not fit one readback line. The newest points are the ones the map draws last.
+        let show = n.min(12);
+        let start = app.trail_n.saturating_sub(show);
+        for k in 0..show {
+            let (east, north) = app.trail[(start as usize + k as usize) % 32];
+            let _ = uwrite!(l, " {},{}", east, north);
         }
     }
     if let Some(t) = app.toast {
@@ -741,16 +776,6 @@ fn scansig_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: crate::screens::sigi
         );
         l.push(b" ");
         l.push(crate::screens::unattended::step_name(u.step));
-    }
-    if let Some(l) = d.ln() {
-        l.push(b"counts");
-        let n = app.sigint.len().min(6);
-        let _ = uwrite!(l, " n={}", app.sigint.len());
-        for i in 0..n {
-            if let Some(h) = app.sigint.busiest(i) {
-                let _ = uwrite!(l, " {}x{}s{}", h.freq, h.count, h.open_s);
-            }
-        }
     }
     if matches!(s.page, 21 | 22 | 23 | 42) {
         if let Some(l) = d.ln() {
@@ -1141,7 +1166,14 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 kn(l, "manual", (sc.lo != 0) as u32);
                 l.push(b" marker=");
                 mhz(l, scope::bar_freq(app.radio.centre, scope::step_of(app), n, sc.marker as i32));
-                kn(l, "listen", sc.listen as u32);
+                kn(l, "listen", (sc.listen != 0) as u32);
+                l.push(b" lfreq=");
+                let lf = if sc.listen != 0 {
+                    scope::bar_freq(app.radio.centre, scope::step_of(app), n, sc.at as i32)
+                } else {
+                    0
+                };
+                mhz(l, lf);
             }
         }
         Screen::Crossband(c) => xb_lines(app, cx, c, d),
@@ -2068,7 +2100,7 @@ pub fn radio_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, i: u16, l: &
         }
         6 => {
             l.push(b"power");
-            kns(l, "mv pct low cutoff spkmic", &[dev.battery_mv as u32, dev.battery_pct as u32, dev.battery_low as u32, dev.battery_cutoff as u32, dev.spkmic as u32]);
+            kns(l, "mv pct low cutoff charging spkmic", &[dev.battery_mv as u32, dev.battery_pct as u32, dev.battery_low as u32, dev.battery_cutoff as u32, dev.battery_charging as u32, dev.spkmic as u32]);
         }
         7 => {
             kw(l, "gps state=", GPS_WORDS, dev.gps as usize);

@@ -316,6 +316,9 @@ impl View for Scope {
             (Key::Menu, Short) => {
                 // SCOPE-3: OK (Go) tunes the active slot's VFO to the marker.
                 let f = bar_freq(centre, step, n, m as i32);
+                if self.listen != 0 {
+                    listen(app, 0, self.mode);
+                }
                 tune(app, f);
                 app.go_home();
                 app.send_slot(app.active);

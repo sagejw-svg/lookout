@@ -1206,6 +1206,8 @@ pub struct Device {
     /// Below the warning level / at the transmit cut-off.
     pub battery_low: bool,
     pub battery_cutoff: bool,
+    /// Charging, inferred from the battery voltage trend. The board has no charger-detect input.
+    pub battery_charging: bool,
     /// The MCU's die temperature in whole °C (chapter 8, [`crate::mcutemp`]); None until read.
     pub mcu_temp: Option<i8>,
     /// SBAR-23: the main stack's bytes never used since boot (its high-water mark), 0 not measured yet.

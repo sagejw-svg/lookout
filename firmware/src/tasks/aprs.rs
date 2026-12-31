@@ -130,6 +130,8 @@ impl Aprs {
         let extra = &store.extra;
         extra.aprs.readings(dev.battery_mv, dev.mcu_temp, app.aprs_freq()); // APRS-54: the values in our position reports
         let me = app.aprs_call(); // APRS-30: callsign and SSID
+        // NOCALL is the public placeholder. APRS-8 treats it as no callsign, so nothing is signed or sent.
+        let me = if ferrite_app::data::callsign_on_air(app.callsign()) { me } else { Buf::new() };
         extra.set_callsign(me.as_bytes());
         // KISS-6: the cable (0 9 2 3 on KISS, or 0 5 8 on Cable) or Bluetooth (0 5 8, with Bluetooth on).
         let kiss_cable = app.settings().kiss_on_cable();
@@ -280,7 +282,7 @@ impl Aprs {
         // none without room for it (APRS-13.3) or a callsign to send as (APRS-8).
         if let Some(to) = extra.aprs.reply_now(now_s) {
             let cfg = store.aprs_cfg();
-            if !me.is_empty() && extra.aprs.room() && store.message_in(false, to.as_bytes(), cfg.reply_text(), 0) {
+            if ferrite_app::data::callsign_on_air(app.callsign()) && extra.aprs.room() && store.message_in(false, to.as_bytes(), cfg.reply_text(), 0) {
                 extra.aprs.send(to.as_bytes(), cfg.reply_text());
             }
         }

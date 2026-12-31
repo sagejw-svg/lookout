@@ -170,7 +170,7 @@ pub(crate) fn stop_or_resend(app: &mut App, store: &impl ChannelStore, stop: boo
     if let Some(why) = app.kiss_holds_aprs() {
         return app.show_toast(b"Not sent", why.as_bytes(), false);
     }
-    if !data.callsign().is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes())) {
+    if !data.callsign().is_some_and(|c| crate::data::callsign_on_air(c.as_bytes())) {
         return app.toast_t(b"Not sent", txt!("MENU 0 8 6 1")); // APRS-8, SETUP-13.1
     }
     if !data.send_room() {
@@ -259,7 +259,7 @@ impl View for Msgs {
         }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.notice() { b"Message" } else { b"Messages" });
     }
 
@@ -1171,7 +1171,11 @@ pub(crate) fn send(app: &mut App, store: &impl ChannelStore) {
     if data.callsign().is_none() {
         return app.toast_t(b"No callsign", txt!("MENU 0 8 6 1"));
     }
-    if !data.callsign().is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes())) {
+    if !data.callsign().is_some_and(|c| crate::data::callsign_on_air(c.as_bytes())) {
+        // NOCALL fits AX.25, so the length check alone would let it through.
+        if data.callsign().is_none_or(|c| crate::data::ax25_call_ok(c.as_bytes())) {
+            return app.toast_t(b"No callsign", txt!("MENU 0 8 6 1"));
+        }
         return app.toast_t(b"Callsign over 6", txt!("no APRS")); // SETUP-13.1
     }
     let text = full_of(app, store, s);
@@ -1209,7 +1213,7 @@ impl View for Compose {
         true
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.comment_on() {
             b"Comment"
         } else if self.reply_on() {
@@ -1581,7 +1585,7 @@ impl View for QuickMsgs {
         "Quick messages"
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"Quick");
     }
 

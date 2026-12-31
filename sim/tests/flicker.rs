@@ -267,6 +267,8 @@ const BUDGET: &[(&str, u64)] = &[
     // activity scan: each step redraws the frequency, the RSSI and the status. Scan WX off starts on marine,
     // where the fake radio's carriers redraw more often (4,503,448 px measured Dec 30, 2026).
     ("B28 Activity scan", 4700000),
+    // More tools: the list redraws its rows on Up and Down. 1,082,648 px measured Dec 31, 2026.
+    ("B29 More tools", 1360000),
     ("B17 Alert", 2541000),
     ("B18 Crossband repeater", 135000),
     ("B21 Squelch", 430000),

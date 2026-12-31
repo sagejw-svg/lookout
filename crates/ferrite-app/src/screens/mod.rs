@@ -135,6 +135,7 @@ pub mod sat;
 pub mod scan;
 pub mod lookout5;
 pub mod lookout_nav;
+pub mod lookout10;
 pub mod unattended;
 pub mod sigint;
 pub mod spots;
@@ -341,9 +342,8 @@ pub trait View: Copy {
         None
     }
 
-    /// The status bar's screen name (SBAR-5): 8 characters or fewer; screens whose name is longer have a
-    /// short one here or their own `title`.
-    fn title(self, _app: &App, b: &mut Buf<10>) {
+    /// The status bar's screen name (SBAR-5). The bar shows the name whole when it fits, else a short form.
+    fn title(self, _app: &App, b: &mut Buf<16>) {
         b.set(short_title(self.name()).as_bytes());
     }
 
@@ -501,7 +501,7 @@ impl Screen {
         each!(self, s => s.mockup())
     }
 
-    pub(crate) fn title(self, app: &App, b: &mut Buf<10>) {
+    pub(crate) fn title(self, app: &App, b: &mut Buf<16>) {
         each!(self, s => s.title(app, b))
     }
 
@@ -577,6 +577,7 @@ impl Screen {
             Screen::Entry(s) => s.hint_list(),
             Screen::Text(s) => s.hint_list(app),
             Screen::Compose(s) => s.hint_list(app),
+            Screen::Scan(s) => s.hint_list(app),
             _ => each!(self, s => s.hints(app)).list(),
         }
     }

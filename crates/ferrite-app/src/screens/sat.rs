@@ -291,7 +291,7 @@ impl View for SatScr {
         "Satellites"
     }
 
-    fn title(self, app: &App, b: &mut Buf<10>) {
+    fn title(self, app: &App, b: &mut Buf<16>) {
         if self.page() == LIST {
             b.set(b"Passes");
         } else {

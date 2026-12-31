@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lookout v9 — Unofficial RT-950 Pro Activity Scanner</title>
+  <title>Lookout v10.2.1 — Unofficial RT-950 Pro Activity Scanner</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
     <a class="brand" href="index.html">
       <span class="brand-dot" aria-hidden="true"></span>
       <span>LOOKOUT</span>
-      <small>v9 · UNOFFICIAL</small>
+      <small>v10.2.1 · UNOFFICIAL</small>
     </a>
     <nav class="links">
       <a href="index.html" class="active">Home</a>
@@ -28,7 +28,7 @@
 </header>
 <div class="notice-banner">
   <div class="wrap">
-    <strong>Unofficial build — untested on hardware.</strong> Lookout is built from <a href="https://ferritefw.dev/" target="_blank" rel="noopener">Ferrite</a> tag <code>v0.9.20</code> (commit <code>a685955</code>) for personal, noncommercial use. It is not an official Ferrite release and is not supported or endorsed by the Ferrite project.
+    <strong>Unofficial build.</strong> v10.2 was flashed and passed the smoke checks. v10.2.1 has not been run on a radio. Lookout is experimental and can have bugs. Do not use it for public safety, aviation, or emergency use. Lookout is built from <a href="https://ferritefw.dev/" target="_blank" rel="noopener">Ferrite</a> tag <code>v0.9.21</code> (commit <code>d6213b5</code>) for personal, noncommercial use. It is not an official Ferrite release and is not supported or endorsed by the Ferrite project.
   </div>
 </div>
 
@@ -36,10 +36,10 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <div class="kicker">Radtel RT-950 Pro · Unofficial Fork Based on Ferrite v0.9.20</div>
+      <div class="kicker">Radtel RT-950 Pro · Unofficial Fork Based on Ferrite v0.9.21</div>
       <h1>Launcher, spectrum, and receive-only radio tools.</h1>
       <p class="lead">
-        Lookout v9 keeps daily US amateur-radio operation and adds a lit unattended watch, hit counts, three-slot key labels, and a north-up GPS map, on top of Ferrite <code>v0.9.20</code> (<code>a685955</code>). Public images default to <code>NOCALL</code>. The only local place name in this public tree is Bradley, CA. Listen dark starts Off. v7 and v8 were tried on the radio. v9 still needs a radio check.
+        Lookout v10.2.1 keeps daily US amateur-radio operation and adds a built-in Calling zone on Home, on top of the v10.2 tools and Ferrite <code>v0.9.21</code> (<code>d6213b5</code>). On Home, Left and Right reach Calling after a zone named Phoenix, or after the last stored zone when no zone has that name. Public images default to <code>NOCALL</code>. The only local place name in this public tree is Bradley, CA. Listen dark starts Off. Screen dark starts Off. Start-on-power-up stays Off. v10.2 was flashed and passed the smoke checks. v10.2.1 has not been run on a radio. Lookout is experimental and can have bugs. Do not use it for public safety, aviation, or emergency use.
       </p>
       <div class="callout" id="credits" style="margin-bottom:1.5rem;">
         <h3>Credits</h3>
@@ -47,7 +47,7 @@
       </div>
       <div class="btn-row">
         <a class="btn primary" href="simulator.html">Try Lookout in Your Browser</a>
-        <a class="btn amber" href="#downloads">Download v9 (.ffw)</a>
+        <a class="btn amber" href="#downloads">Download v10.2.1</a>
         <a class="btn" href="manual.html">Read the Manual</a>
         <a class="btn" href="https://github.com/sagejw-svg/lookout" target="_blank" rel="noopener">Source on GitHub</a>
       </div>
@@ -55,7 +55,7 @@
     <div class="hero-screen">
       <div class="bezel">
         <img src="img/v7_boot.png" alt="Lookout boot screen on the virtual radio">
-        <div class="bezel-cap">BOOT · v9 · Ferrite 0.9.20</div>
+        <div class="bezel-cap">BOOT · v10.2.1 · Ferrite 0.9.21</div>
       </div>
     </div>
   </div>
@@ -63,9 +63,21 @@
 
 <section id="features">
   <div class="wrap">
-    <h2>What's in Lookout v9</h2>
+    <h2>What's in Lookout v10.2.1</h2>
     <p class="sub">Scanner and survey tools are receive-only. Transmit in the TX image stays locked to US amateur bands. Unattended mode never transmits.</p>
     <div class="grid-3">
+      <div class="card">
+        <h3>Calling zone</h3>
+        <p>Home Left and Right include a built-in Calling zone. It follows a zone named Phoenix, or the last stored zone when no zone has that name. The four data channels in it stay receive only. The zone is not written into saved memories.</p>
+      </div>
+      <div class="card">
+        <h3>v10.2 tools</h3>
+        <p>Lookout tools add Calling, Slot C, Erase data, Antenna A/B, Quiet simplex, and Reverse check. The unattended summary scrolls heard stations, and OK tunes the selected station. Scan hit key 6 skips until the next scan. Key 7 skips for good. Bluetooth refuses remote PTT except the unkey.</p>
+      </div>
+      <div class="card">
+        <h3>Lists and tools</h3>
+        <p>DOWN moves down and UP moves up. A fresh Lookout list starts on the first row, and the selected row is an inverted bar. More tools digits 1–9 open the first nine rows and 0 opens Lookout tools. Yagi bearing says no peak yet until a peak is found.</p>
+      </div>
       <div class="card">
         <h3>Launcher and spectrum <span class="tag rx">RX ONLY</span></h3>
         <p>Short BACK on Home opens the launcher. Key 9 opens Spectrum on the TX image. The bring-up image keeps the launcher and the earlier tools.</p>
@@ -80,7 +92,7 @@
       </div>
       <div class="card">
         <h3>Unattended watch <span class="tag rx">RX ONLY</span></h3>
-        <p>Launcher, key 8, Unattended. Screen on stays Off by default and the watch runs dark. Listen dark starts Off, and FM broadcast stays quiet when it is on. The summary lists real hits with count and open time. OK asks before Restart. BACK is Exit. Public images leave start-on-power-up off.</p>
+        <p>Launcher, key 8, Unattended. The watch stays lit by default. Screen dark starts Off, and Dim starts On. The live view shows the frequency, band, signal, activity strip, last hits, totals, elapsed time, pass count, GPS, and battery. Listen dark starts Off, and FM broadcast stays quiet when it is on. Unattended ignores 156.525. The summary lists counted frequencies, including one that is still open. OK asks before Restart. BACK is Exit. Public images leave start-on-power-up off. The cable link keeps answering during the watch.</p>
       </div>
       <div class="card">
         <h3>Soft keys</h3>
@@ -95,8 +107,8 @@
         <p><code>tools/lookout_live.html</code> draws the RT-950 Pro face and the firmware screen from WebAssembly. The page never sends PTT.</p>
       </div>
       <div class="card">
-        <h3>Ferrite 0.9.20</h3>
-        <p>Channel scans use dual scan. The activity scan stays a range sweep. The boot line reads Ferrite 0.9.20. A user boot picture still shows when selected.</p>
+        <h3>Ferrite 0.9.21</h3>
+        <p>Channel scans use dual scan. The activity scan stays a range sweep. The boot line reads Ferrite 0.9.21. A held PTT stays on the Transmit screen. A user boot picture still shows when selected.</p>
       </div>
       <div class="card">
         <h3>Safe bring-up</h3>
@@ -104,7 +116,7 @@
       </div>
       <div class="card">
         <h3>Earlier tools</h3>
-        <p>The GPS map is north-up, with a heading arrow, zoom, a scale, a short trail, and hit markers. RDS survey, triangulation, DSC activity watch, repeater save, overnight watch, and LoRa burst watch remain. 902–928&nbsp;MHz is in the activity scan.</p>
+        <p>The GPS map is north-up, with a heading arrow, zoom, a scale, a trail of about the last 12 km, hit labels, and major roads near a label pack. MENU 0 3 9 opens the same More tools list as launcher key 0. Band scope SIDE1 Listen opens the speaker, even on a quiet channel. RDS survey, triangulation, DSC activity watch, repeater save, overnight watch, and LoRa burst watch remain. 902–928&nbsp;MHz is in the activity scan.</p>
       </div>
     </div>
   </div>
@@ -113,17 +125,22 @@
 <section id="screenshots">
   <div class="wrap">
     <h2>Screenshots</h2>
-    <p class="sub">Captured from the Lookout v7 live page and simulator. v9 screens still need a radio pass. Click any screenshot to enlarge.</p>
+    <p class="sub">Simulator captures for this public tree. v10.2 was flashed and passed the smoke checks. v10.2.1 has not been run on a radio. Click any screenshot to enlarge.</p>
     <div class="gallery">
       <div class="shot" data-src="img/v7_boot.png" data-title="Boot screen" data-cap="LOOKOUT v7, Ferrite 0.9.20, unofficial">
         <img src="img/v7_boot.png" alt="Boot screen" loading="lazy">
         <div class="shot-title">Boot screen</div>
         <div class="shot-cap">LOOKOUT v7, Ferrite 0.9.20, unofficial</div>
       </div>
-      <div class="shot" data-src="img/v7_unattended.png" data-title="Unattended settings" data-cap="Scan WX off, dwell 20 s, stop at 15 percent. Public images leave Power-up off.">
-        <img src="img/v7_unattended.png" alt="Unattended settings" loading="lazy">
+      <div class="shot" data-src="img/v10_1_unattended_settings.png" data-title="Unattended settings" data-cap="Listen dark Off, Screen dark Off. Public images leave Power-up off.">
+        <img src="img/v10_1_unattended_settings.png" alt="Unattended settings" loading="lazy">
         <div class="shot-title">Unattended settings</div>
-        <div class="shot-cap">Scan WX off. Public images leave Power-up off.</div>
+        <div class="shot-cap">Listen dark Off. Screen dark Off. Public images leave Power-up off.</div>
+      </div>
+      <div class="shot" data-src="img/v10_1_unattended_live.png" data-title="Unattended live view" data-cap="Frequency, band, signal, activity strip, last hits, totals, GPS, and battery.">
+        <img src="img/v10_1_unattended_live.png" alt="Unattended live view" loading="lazy">
+        <div class="shot-title">Unattended live view</div>
+        <div class="shot-cap">The lit watch shows the sweep, the last hits, GPS, and battery.</div>
       </div>
       <div class="shot" data-src="img/v7_summary.png" data-title="Unattended summary" data-cap="Hits, new signals, alerts, and the strongest frequencies">
         <img src="img/v7_summary.png" alt="Unattended summary" loading="lazy">
@@ -141,12 +158,12 @@
     <div class="steps">
       <div class="step">
         <div class="step-num">STEP 1</div>
-        <h3>Flash <code>lookout-bringup-v9.ffw</code></h3>
+        <h3>Flash <code>lookout-bringup-v10.2.1.ffw</code></h3>
         <p>Allow an unsigned file. Bring-up writes no SPI flash and has no transmit code.</p>
       </div>
       <div class="step">
         <div class="step-num">STEP 2</div>
-        <h3>Flash <code>lookout-tx-v9.ffw</code></h3>
+        <h3>Flash <code>lookout-tx-v10.2.1.ffw</code></h3>
         <p>After bring-up checks pass. Public images start at <code>NOCALL</code>. Set your callsign at MENU 0 8 6 1.</p>
       </div>
     </div>
@@ -159,26 +176,38 @@
 
 <section id="downloads">
   <div class="wrap">
-    <h2>Downloads (Lookout v9)</h2>
-    <p class="sub">Unofficial prerelease from the scrubbed public <code>lookout</code> branch. Default callsign <code>NOCALL</code>. Local place name: Bradley, CA. v9 still needs a radio check.</p>
+    <h2>Downloads (Lookout v10.2.1)</h2>
+    <p class="sub">Unofficial release from the scrubbed public <code>lookout</code> branch. Default callsign <code>NOCALL</code>. Local place name: Bradley, CA. v10.2 was flashed and passed the smoke checks. v10.2.1 has not been run on a radio. Lookout is experimental and can have bugs. Do not use it for public safety, aviation, or emergency use.</p>
     <table>
       <thead><tr><th>Image</th><th>Purpose</th><th>SHA-256</th><th>Download</th></tr></thead>
       <tbody>
         <tr>
-          <td><code>lookout-bringup-v9.ffw</code></td>
+          <td><code>lookout-bringup-v10.2.1.ffw</code></td>
           <td>Safe first flash. No SPI writes, no TX.</td>
-          <td class="sha">Listed with the release files</td>
-          <td>Ships with this public commit. No GitHub release is published from this build.</td>
+          <td class="sha">HASH_BRINGUP_FFW</td>
+          <td><a href="https://github.com/sagejw-svg/lookout/releases/download/v10.2.1/lookout-bringup-v10.2.1.ffw">lookout-bringup-v10.2.1.ffw</a></td>
         </tr>
         <tr>
-          <td><code>lookout-tx-v9.ffw</code></td>
+          <td><code>lookout-tx-v10.2.1.ffw</code></td>
           <td>Full image. US amateur TX only.</td>
-          <td class="sha">Listed with the release files</td>
-          <td>Ships with this public commit. No GitHub release is published from this build.</td>
+          <td class="sha">HASH_TX_FFW</td>
+          <td><a href="https://github.com/sagejw-svg/lookout/releases/download/v10.2.1/lookout-tx-v10.2.1.ffw">lookout-tx-v10.2.1.ffw</a></td>
+        </tr>
+        <tr>
+          <td><code>lookout-bringup-v10.2.1.btf</code></td>
+          <td>Bring-up MCU image.</td>
+          <td class="sha">HASH_BRINGUP_BTF</td>
+          <td><a href="https://github.com/sagejw-svg/lookout/releases/download/v10.2.1/lookout-bringup-v10.2.1.btf">lookout-bringup-v10.2.1.btf</a></td>
+        </tr>
+        <tr>
+          <td><code>lookout-tx-v10.2.1.btf</code></td>
+          <td>TX MCU image.</td>
+          <td class="sha">HASH_TX_BTF</td>
+          <td><a href="https://github.com/sagejw-svg/lookout/releases/download/v10.2.1/lookout-tx-v10.2.1.btf">lookout-tx-v10.2.1.btf</a></td>
         </tr>
       </tbody>
     </table>
-    <p style="margin-top:1rem;">Source: <a href="https://github.com/sagejw-svg/lookout">sagejw-svg/lookout</a>. The previous published images remain on the <a href="https://github.com/sagejw-svg/lookout/releases/tag/lookout-v7">Lookout v7 prerelease</a>.</p>
+    <p style="margin-top:1rem;">Source: <a href="https://github.com/sagejw-svg/lookout">sagejw-svg/lookout</a>. Release files and <a href="https://github.com/sagejw-svg/lookout/releases/download/v10.2.1/SHA256SUMS">SHA256SUMS</a> are on the <a href="https://github.com/sagejw-svg/lookout/releases/tag/v10.2.1">Lookout v10.2.1 release</a>. Earlier images remain on the <a href="https://github.com/sagejw-svg/lookout/releases/tag/lookout-v9">Lookout v9 release</a>.</p>
   </div>
 </section>
 
@@ -211,11 +240,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList
 
 <footer>
   <div class="wrap">
+    <p>Lookout is experimental and can have bugs. Do not use it for public safety, aviation, or emergency use.</p>
     <p><strong>Lookout</strong> is an unofficial fork built from <a href="https://github.com/FerriteFW/ferrite" target="_blank" rel="noopener">Ferrite</a> and is not affiliated with, endorsed by, or supported by the Ferrite project.</p>
-    <p>Lookout bugs and ideas: <a href="https://github.com/sagejw-svg/lookout/issues" target="_blank" rel="noopener">github.com/sagejw-svg/lookout/issues</a>. Questions: <a href="https://github.com/sagejw-svg/lookout/discussions" target="_blank" rel="noopener">Discussions</a>.</p>
+    <p>Lookout bugs and ideas: <a href="https://github.com/sagejw-svg/lookout/issues" target="_blank" rel="noopener">github.com/sagejw-svg/lookout/issues</a>. Questions: <a href="https://github.com/sagejw-svg/lookout/discussions" target="_blank" rel="noopener">Discussions</a>. Discord: <a href="https://discord.gg/e8VaTC8xrV" target="_blank" rel="noopener">discord.gg/e8VaTC8xrV</a>.</p>
     <p>Licensed under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener">PolyForm Noncommercial License 1.0.0</a>. Free for personal and noncommercial use; commercial use requires a separate license from the copyright holder.</p>
     <p><code>Required Notice: Copyright 2026 Alex Harvey (https://ferritefw.dev)</code></p>
-    <p>Lookout Discord: <a href="https://discord.gg/e8VaTC8xrV" target="_blank" rel="noopener">https://discord.gg/e8VaTC8xrV</a></p>
   </div>
 </footer>
 

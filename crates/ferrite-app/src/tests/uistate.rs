@@ -133,7 +133,7 @@ fn state_and_bar_words() {
         let v = ui(&t);
         assert!(find(&v, "state").contains(&std::format!(" mode={word}")), "{dest:?}: {}", find(&v, "state"));
         let mut st = Line::new();
-        status_line(&t.app, &t.live, &mut st);
+        status_line(&t.app, &t.live, &Device::default(), &mut st);
         let st = String::from_utf8_lossy(st.as_bytes()).into_owned();
         assert!(st.contains(&std::format!(" mode={word}")), "{st}");
     }
@@ -160,11 +160,11 @@ fn bar_cpu_per_speed() {
 fn compact_status_line() {
     let t = T::new();
     let mut l = Line::new();
-    status_line(&t.app, &t.live, &mut l);
+    status_line(&t.app, &t.live, &Device::default(), &mut l);
     let s = String::from_utf8_lossy(l.as_bytes()).into_owned();
     assert!(s.starts_with("st scr=Home act=A keyed=- remote=0 mode=off A="), "{s}");
     assert!(s.contains(" B=") && s.contains(" C="), "{s}");
-    assert!(s.ends_with(" xb=0"), "{s}");
+    assert!(s.ends_with(" xb=0 charging=0 mv=0"), "{s}");
     assert!(s.len() <= 140, "{s}");
 }
 
@@ -553,7 +553,7 @@ fn readback_lines_pinned() {
     // the RM-08: its fixed supply's volts in the battery's place, its own key names in the hints
     let want = if ferrite_core::model::MODEL.id == 2 {
         PINNED
-            .replace("battery=81 low=1 cutoff=0", "supply=7900 tier=2")
+            .replace("battery=81 low=1 cutoff=0 charging=0 mv=7900", "supply=7900 tier=2")
             .replace(r#"hints "Hold ABC" "Edit" "OK" "Quick" "<>" "Band""#, r#"hints "Hold A/B" "Edit" "Push" "Quick""#)
     } else if ferrite_ui::fonts::LARGE {
         // Ferrite XL: home's OK says "Qck" (its 16 px hint bar's room), with no room for the arrows
@@ -570,12 +570,15 @@ si4732 on=0 sent=0 tune=0
 audio made=1 dropped=2 waits=3 clips=4 peak=5 gain=6
 decode frames=1 missed=4 noise=7 fx25_failed=10 dropped=13 capture_restarts=55 capture_ms=16 capture_max=19 captures=22 heard=25 late=28 wake_max_us=31 work_max_us=34 radio_max_us=37 input_max_us=40 long_runs=43 sq_lag_ms=46 tick_ms=49 first_data_ms=52
 restart after=fault pc=0x8001235 in_a_row=2
-bar lock=0 scan=0 watch=2 inbox=0 alert=0 gps=off bt_on=0 bt=1 battery=81 low=1 cutoff=0 dry=0 lpm=0 vox=0 spk=1 mcu=120 switches=9 held_us=33 why=5 clock=- utc=0 call="NOCALL"
-boot "NOCALL" lookout="v9 · RX · Ferrite 0.9.20"
+bar lock=0 scan=0 watch=2 inbox=0 alert=0 gps=off bt_on=0 bt=1 battery=81 low=1 cutoff=0 charging=0 mv=7900 dry=0 lpm=0 vox=0 spk=1 mcu=120 switches=9 held_us=33 why=5 clock=- utc=0 call="NOCALL"
+boot "NOCALL" lookout="v10.2.1 · RX · Ferrite 0.9.21"
 sess n=0
-card A active=1 head="VFO · VHF" state="idle" freq=146.52000 name="" mode="FM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
-card B active=0 head="VFO · UHF" state="idle" freq=443.47500 name="" mode="FM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
-card C active=0 head="VFO · Airband" state="off" freq=118.95000 name="" mode="AM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
+counts n=0
+head deg=0 N fix=0
+trail n=0
+card A active=1 head="VFO · VHF" state="idle" freq=146.52000 name="" mode="FM" tone="" shift="S" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
+card B active=0 head="VFO · UHF" state="idle" freq=443.47500 name="" mode="FM" tone="" shift="S" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
+card C active=0 head="VFO · Airband" state="off" freq=118.95000 name="" mode="AM" tone="" shift="S" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
 hints "Hold ABC" "Edit" "OK" "Quick" "<>" "Band"
 firmware version=VER build=BUILD official=0 tx=1 bench=0 dry=0 region=0
 mcu idcode=0x700 ok=0 uid="00000000000000000000" mhz=120 temp=-3 stack_free=1234 ram_statics=5678 decoder_gap=0
@@ -583,7 +586,7 @@ flash id=0x0 mb=0 store=unknown layout=3 found=3
 cal state=unknown fault=none at=1,2,3 battery_trim=-4
 chips bk4829=0x3 si4732=0 si_rev="A1.zz" ssb_patch=0
 data channels=4 zones=3 presets=0 lists_gen=3795608245
-power mv=7900 pct=81 low=1 cutoff=0 spkmic=1
+power mv=7900 pct=81 low=1 cutoff=0 charging=0 spkmic=1
 gps state=off sats=7 clock=0 bt_on=0 bt=1
 restart after=fault pc=0x8001235 in_a_row=2
 flashwork reads=N read_kb=N programs=N erases=N suspends=N wait_ms=N passes=N local_finds=N spins=N"#;
@@ -625,7 +628,7 @@ fn readback_enum_words() {
     assert!(radio.contains("gps state=fix sats="), "{radio}");
     assert!(find(&ui_dev(&t, &dev), "bar").contains(" gps=fix "));
     t.app.radio.mode = crate::screens::activity::Mode::Acars;
-    status_line(&t.app, &t.live, &mut l);
+    status_line(&t.app, &t.live, &dev, &mut l);
     assert!(String::from_utf8_lossy(l.as_bytes()).contains(" mode=acars "), "{:?}", l.as_bytes());
 }
 

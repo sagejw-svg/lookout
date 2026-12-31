@@ -257,9 +257,19 @@ const fn l(code: &[u8; 2], tag: &'static str, meaning: &'static str) -> Label {
 /// The labels Ferrite names, in code order: "code tag meaning", each NUL-ended (one string, not 20-byte rows of
 /// slices). A `const`: read only when a screen draws, so in the slow flash with the other unnamed constants.
 pub const LABELS: &str = concat!(
+    "00 EMRG Emergency situation\0",
     "10 AIRL Airline: free text\0",
+    "51 GND Ground to ground\0",
+    "52 WX Weather report\0",
+    "54 VOIC Voice go-ahead\0",
+    "57 ALT Alternate aircrew init\0",
+    "5D ATIS ATIS request\0",
+    "5P TMP Temporary suspension\0",
+    "5R AIR Aircraft position\0",
     "5U WX Weather request\0",
+    "5Y ETOP ETOPS diversion\0",
     "5Z AIRL Airline designated\0",
+    "7A ENG Engine data\0",
     "80 OOOI OOOI/position\0",
     "A1 ATC Oceanic clearance\0",
     "A3 ATC Departure clearance\0",
@@ -271,6 +281,9 @@ pub const LABELS: &str = concat!(
     "BA ATC FANS CPDLC\0",
     "C1 PRT To the cockpit printer\0",
     "H1 TEXT Message to/from crew\0",
+    "H2 TEXT Weather advisory\0",
+    "H3 TEXT Flight plan\0",
+    "HX TEXT Weather request\0",
     "MA MIAM MIAM data\0",
     "Q0 TEST Link test\0",
     "Q1 OOOI Departure/arrival report\0",
@@ -283,9 +296,20 @@ pub const LABELS: &str = concat!(
     "QD IN In, with fuel\0",
     "QE OUT Out, with destination\0",
     "QF OFF Off, with destination\0",
+    "QG OUT Return to gate\0",
+    "QH OUT Departure report\0",
+    "QK ARR Arrival report\0",
+    "QL ARR Arrival information\0",
     "QM IN Arrival information\0",
     "QN DIV Diversion report\0",
+    "QP DEP Departure report\0",
+    "QQ OFF Off report\0",
+    "QR ON On report\0",
+    "QS IN In report\0",
+    "QT OUT Out report\0",
+    "QX ETA ETA report\0",
     "RA PRT To the cockpit printer\0",
+    "RB PRT To the cockpit printer\0",
     "SA LINK Media advisory\0",
     "SQ SQ Ground station squitter\0",
     "_j ACK No information\0",
@@ -997,6 +1021,8 @@ mod tests {
         assert!(all.iter().all(|l| !l.tag.is_empty() && l.tag.len() <= 4 && l.meaning.len() <= 28));
         assert_eq!(label(*b"H1").meaning, "Message to/from crew");
         assert_eq!(label(*b"5Z").tag, "AIRL");
+        assert_eq!(label(*b"00").meaning, "Emergency situation");
+        assert_eq!(label(*b"QA").meaning, "Out, with fuel");
         assert_eq!(label(*b"47").meaning, "Airline defined");
         assert_eq!(label(*b"ZZ").meaning, "Unknown label");
     }

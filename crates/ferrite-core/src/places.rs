@@ -79,6 +79,7 @@ const BRADLEY: &[(Freq10, &str)] = &[
     (mhz(460) + 15_000, "Sheriff 460.150"),
 ];
 
+
 const MORGAN: &[(Freq10, &str)] = &[
     (mhz(162) + 40_000, "NOAA Bay"),
     (mhz(162) + 55_000, "NOAA SJ/Mtry"),

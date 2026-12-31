@@ -3,7 +3,6 @@
 use crate::screens::scan::*;
 use crate::screens::Cx;
 use crate::chan::ChannelStore;
-use crate::slot::band_name;
 use crate::App;
 use ferrite_ui::panel::Panel;
 use ferrite_ui::text::Buf;
@@ -42,7 +41,7 @@ pub(super) fn render(this: Scan, app: &mut App, lcd: &mut impl Panel, cx: &Cx<im
     let mut head = Buf::<32>::new();
     head.push(b"SCAN");
     head.push(" \u{b7} ".as_bytes());
-    head.push(band_name(lv.freq).as_bytes());
+    head.push(head_band(app, s, lv.freq).as_bytes());
     if app.dirty(2, Mix::new().h(&head).h(&state).get()) {
         w::badge(lcd, 14, y + 8, s, true, SURFACE);
         w::field(lcd, 34, 120, y + 7, y + 24, y + 20, head.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });

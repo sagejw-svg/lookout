@@ -443,7 +443,7 @@ pub mod event {
     /// the kind is the record (`lookout::STATUS`, `HIT`, `RDS`, `TRI`). Read only.
     pub const LOOKOUT_EV: u8 = 12;
     /// `SUBSCRIBE`'s flags bit: this session wants Lookout live events. The session may press keypad
-    /// keys. `TUNE`, writes, and `KEY` payloads that transmit are refused. The mask may be 0.
+    /// keys 0-21. `TUNE`, writes, and `KEY` payloads that transmit are refused. The mask may be 0.
     pub const LOOKOUT: u8 = 16;
     /// Lookout status gap: Bluetooth 500 ms, the cable 200 ms. Hits, RDS and triangulation go when they change,
     /// still inside the event byte rate.

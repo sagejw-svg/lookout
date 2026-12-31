@@ -598,18 +598,27 @@ impl ChannelStore for Sample {
         self.zones.get()
     }
     fn zone_name(&self, zone: ZoneId) -> Option<Name> {
+        if zone == crate::chan::CALLING {
+            return Some(Name::from(b"Calling".as_slice()));
+        }
         let r = (zone < self.zones.get()).then(|| self.zone_names[zone as usize].get());
         self.wide(r, |r| {
             *r = Name::from(b"Gypsy Wm Qpyj,gW".as_slice());
         })
     }
     fn zone_len(&self, zone: ZoneId) -> u16 {
+        if zone == crate::chan::CALLING {
+            return crate::screens::lookout10::calling_len();
+        }
         if self.none() {
             return 0;
         }
         self.live().filter(|c| c.zone == zone).count() as u16
     }
     fn zone_at(&self, zone: ZoneId, i: u16) -> Option<Channel> {
+        if zone == crate::chan::CALLING {
+            return crate::screens::lookout10::calling_channel(i);
+        }
         let r = (|| {
             if self.none() {
                 return None;

@@ -130,7 +130,7 @@ impl View for Aprs {
         Some(if self.station { "AprsStation.png" } else { "AprsHeard.png" })
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.station { b"APRS" } else { b"Heard" });
     }
 
@@ -308,7 +308,7 @@ impl View for Sent {
         "APRS sent"
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"Sent");
     }
 
@@ -468,7 +468,7 @@ impl View for Traffic {
         "APRS traffic"
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"Traffic");
     }
 

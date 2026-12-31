@@ -44,7 +44,7 @@ fn band_scan_as_drawn() {
     if !ferrite_ui::widgets::SHORT {
         t.shows("156 MHz"); // the position, its unit whole (the short screen's half-width rows fit it)
     }
-    t.reads("hints \"^v\" \"Direction\" \"OK\" \"Hits\" \"SIDE2\" \"Stop\"");
+    t.reads("hints \"<>\" \"Band\" \"OK\" \"Hits\" \"SIDE2\" \"Stop\"");
     t.live.slots[a as usize].squelch_open = true;
     t.live.slots[a as usize].rssi = -70;
     t.wait(100);
@@ -355,6 +355,25 @@ fn vfo_band_scan_at_the_slots_step() {
     assert!(at(|c| matches!(c, RadioCmd::ScanRangeSet { .. })) < at(|c| matches!(c, RadioCmd::Scan { on: true, .. })), "set before the start");
     let step25 = crate::slot::STEPS.iter().position(|s| s.0 == 2_500).unwrap() as u8;
     assert!(!sent(step25).iter().any(|c| matches!(c, RadioCmd::ScanRangeSet { .. })), "25 kHz: the band's own scan");
+}
+
+/// LEFT/RIGHT on a running VFO scan steps the Busy bands list and stays on the scan screen.
+/// The first SIDE2 scan is still Ferrite's band. Channel scans keep their zone keys.
+#[test]
+fn left_right_steps_the_busy_band() {
+    let mut t = T::ready();
+    scanning(&mut t);
+    t.shows("Band VHF");
+    t.tap(Key::Right);
+    assert!(matches!(t.screen(), Screen::Scan(s) if !s.list), "band step left the scan screen");
+    t.shows("1.25 m");
+    t.reads("hints \"<>\" \"1.25 m\" \"OK\" \"Hits\" \"SIDE2\" \"Stop\"");
+    assert!(t.app.scan_span[0] != 0, "the Busy band was not kept");
+    t.tap(Key::Left);
+    t.shows("2 m");
+    t.reads("hints \"<>\" \"2 m\" \"OK\" \"Hits\" \"SIDE2\" \"Stop\"");
+    t.tap(Key::Side(2));
+    assert_eq!(t.app.scan_span[0], 0, "stopping the scan kept the Busy band");
 }
 
 /// SCAN-27: the longest range a preset can have is whole in the scan screen's Range row, on every model (XL's row

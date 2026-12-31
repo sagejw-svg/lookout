@@ -216,7 +216,9 @@ impl Acars {
                 // ACARS-4.3: a data report: its kind and size, not its hex
                 let _ = uwrite!(sub, "{} \u{b7} {} chars", Txt(name.as_bytes()), m.text_len());
             } else if len > 0 {
-                // ACARS-4: the text's start, on one line (the airline and the aircraft are on its page)
+                // ACARS-4: the label meaning, then the text's start (the airline and the aircraft are on its page)
+                sub.push(lab.meaning.as_bytes());
+                sub.push(b" ");
                 let t = start[..len].trim_ascii_start();
                 for &c in t.iter().take(48) {
                     sub.push(&[if (0x20..0x7F).contains(&c) { c } else { b' ' }]);
@@ -229,7 +231,7 @@ impl Acars {
                 sub.push(lab.meaning.as_bytes());
             } else {
                 airline_text(st, self.air, &m, &mut name);
-                let _ = uwrite!(sub, "{} \u{b7} {}", Txt(name.as_bytes()), Txt(m.reg()));
+                let _ = uwrite!(sub, "{} \u{b7} {}", Txt(lab.meaning.as_bytes()), Txt(name.as_bytes()));
             }
             // the clock time it came, or how long ago without a clock
             if cx.dev.clock_min.is_some() {
@@ -286,7 +288,7 @@ impl View for Acars {
         if self.detail { "ACARS message" } else { "ACARS" }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"ACARS");
     }
 

@@ -26,12 +26,12 @@ fn broadcast_rows() {
     if ferrite_ui::panel::W < ferrite_ui::panel::H {
         t.shows("More"); // (the RM-08's menus: five rows at a time, More the sixth)
     }
-    t.reads("hints \"^v\" \"Move\" \"OK\" \"Open\" \"BACK\" \"Back\"");
+    t.reads("hints \"OK\" \"Open\" \"UP\" \"Move\" \"BACK\" \"Back\"");
     let step = t.app.set.fm_step;
     t.tap(Key::Right);
     assert_ne!(t.app.set.fm_step, step);
     t.tap(Key::Down);
-    t.reads("hints \"^v\" \"Move\" \"Knob\" \"Change\" \"BACK\" \"Back\"");
+    t.reads("hints \"OK\" \"Open\" \"UP\" \"Move\" \"BACK\" \"Back\"");
     t.knob(1);
     t.tap(Key::Menu);
     t.tap(Key::Up);
@@ -78,19 +78,19 @@ fn hints_and_heard_tone() {
     let mut t = T::ready();
     t.tap(Key::Menu);
     t.knob(1); // the squelch, one up
-    t.reads("hints \"Knob\" \"Change\" \"*\" \"Undo\" \"BACK\" \"Back\"");
+    t.reads("hints \"OK\" \"Open\" \"*\" \"Undo\" \"BACK\" \"Back\"");
     t.tap(Key::Star);
     t.app.undo = None;
     t.tap(Key::Digit(1));
     t.tap(Key::Up); // wraps to the tenth: Advanced
     assert_eq!(row(&t), 9);
-    t.reads("hints \"^v\" \"Move\" \"OK\" \"Open\" \"BACK\" \"Back\"");
+    t.reads("hints \"OK\" \"Open\" \"UP\" \"Move\" \"BACK\" \"Back\"");
     let a = t.app.active as usize;
     t.live.slots[a].heard_tone = 885; // the Radio task heard 88.5 on the slot
     t.tap(Key::Digit(4)); // Tones
     assert_eq!(row(&t), 3);
     t.shows("heard 88.5");
-    t.reads("hints \"^v\" \"Move\" \"OK\" \"Use heard\" \"BACK\" \"Back\"");
+    t.reads("hints \"OK\" \"Use heard\" \"UP\" \"Move\" \"BACK\" \"Back\"");
 }
 
 /// VFO-4.1: the Mode editor shows each mode with its width (FM 25 kHz, NFM 12.5 kHz, WFM broadcast; AM alone), so

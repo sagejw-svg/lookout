@@ -21,7 +21,8 @@ use ferrite_ui::widgets as w;
 use ufmt::uwrite;
 
 /// Activity scanner state. The log itself lives on the App so it survives leaving the screen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Hash)]
+#[cfg_attr(test, derive(PartialEq, Eq))]
 pub struct SigScan {
     /// Point now tuned, or the next one to tune.
     pub at: u16,
@@ -74,6 +75,7 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
     app.sigint_hold = None;
     app.sigint_tuned = false;
     app.sigint_resume = false;
+    app.sigint_from = 0;
     app.scan_skip_n = 0;
     if page == 21 {
         app.v5.close_from = 0;
@@ -100,7 +102,7 @@ pub fn open_page(app: &mut App, page: u8) -> Screen {
         sel: if map_zoom { 2 } else { 0 },
         hold: 0,
         since: app.now,
-        paused: false,
+        paused: page == 27,
         rssi: -127,
         dtmf: [0; 8],
         dtmf_n: 0,
@@ -127,16 +129,15 @@ pub fn open(app: &mut App) -> Screen {
 
 /// Put the slot back after the scanner. Safe to call when the scanner is not holding the slot.
 pub fn leave(app: &mut App) {
-    app.scan_skip_n = 0;
     if !app.sigint_tuned && app.sigint_hold.is_none() {
         return;
     }
     app.sigint_tuned = false;
     let slot = app.active;
     app.out.push(RadioCmd::Scan { slot, on: false });
-    // Opening the counter reconciles it on before this leave runs. Stopping it here would
-    // leave the counter screen with the counter off.
-    if !matches!(app.screen, Screen::Probe(p) if p.count) {
+    // The frequency counter may still be under this screen. Stopping it here would leave
+    // that counter off while the App still counts it as the running mode.
+    if !app.screen_or_under(|s| matches!(s, Screen::Probe(p) if p.count)) {
         app.out.push(RadioCmd::Counter(false));
     }
     if let Some((slot, freq, mode)) = app.sigint_hold.take() {
@@ -154,7 +155,50 @@ impl SigScan {
     fn profile(self) -> Profile {
         Profile::from_id(self.profile)
     }
+}
 
+/// Status-bar name for a Lookout page. The bar shortens a name that does not fit beside the clock.
+fn page_title(page: u8) -> &'static [u8] {
+    match page {
+        0 | 1 | 4 => b"Activity",
+        2 | 3 | 7 => b"Hit log",
+        5 => b"Profiles",
+        6 => b"Busy bands",
+        8 => b"Hours",
+        9 => b"Settings",
+        10 => b"Ignore",
+        11 => b"Self-test",
+        12..=14 => b"Birdies",
+        15 => b"Places",
+        16 => b"Safe boot",
+        17 => b"GPS",
+        18 => b"Map",
+        19 => b"Sats",
+        20 => b"NMEA",
+        21 | 22 | 23 | 42 => b"Close Call",
+        24 => b"Lookout tools",
+        25 | 26 => b"RDS survey",
+        27 => b"Triangulate",
+        28 => b"Yagi bearing",
+        29 => b"DSC watch",
+        30 => b"Repeater",
+        31 => b"Overnight",
+        32 => b"Summary",
+        33 => b"LoRa watch",
+        34..=37 => b"Locations",
+        38 | 39 | 43 => b"Unattended",
+        40 => b"Summary",
+        44 => b"Launcher",
+        45 => b"More tools",
+        46 => b"Spectrum",
+        47 => b"Geiger",
+        48 => b"Sat passes",
+        49 => b"APRS radar",
+        50 => b"CW reader",
+        51 => b"Trainer",
+        52..=57 => super::lookout10::title(page),
+        _ => b"Activity",
+    }
 }
 
 impl View for SigScan {
@@ -168,8 +212,8 @@ impl View for SigScan {
         true
     }
 
-    fn title(self, _app: &App, b: &mut Buf<10>) {
-        b.set(b"Scan");
+    fn title(self, _app: &App, b: &mut Buf<16>) {
+        b.set(page_title(self.page));
     }
 
     fn key(self, app: &mut App, e: KeyEvent, store: &impl ChannelStore) {
@@ -182,7 +226,9 @@ impl View for SigScan {
                 if countdown && app.unattended.count == 0 && !app.unattended.on {
                     return;
                 }
-                app.screen = Screen::ScanSig(s);
+                if matches!(app.screen, Screen::ScanSig(_)) {
+                    app.screen = Screen::ScanSig(s);
+                }
             }
             return;
         }
@@ -205,6 +251,17 @@ impl View for SigScan {
             app.screen = Screen::ScanSig(s);
             return;
         }
+        if super::lookout10::is_page(self.page) {
+            let s = super::lookout10::key(self, app, e.key, store);
+            if !matches!(app.screen, Screen::ScanSig(_)) {
+                return;
+            }
+            if s.page != self.page {
+                app.forget(1, 1);
+            }
+            app.screen = Screen::ScanSig(s);
+            return;
+        }
         if (34..=37).contains(&self.page) {
             let s = super::spots::key(self, app, e, store);
             if s.page != self.page {
@@ -217,10 +274,12 @@ impl View for SigScan {
             let mut s = self;
             match e.key {
                 Key::Exit => s.page = 21,
-                Key::Up if ferrite_core::closecall::book().n > 0 => {
-                    s.sel = (s.sel + 1).min(ferrite_core::closecall::book().n as u16 - 1);
+                Key::Down if ferrite_core::closecall::book().n > 0 => {
+                    s.sel = super::lookout_nav::step_list(s.sel, ferrite_core::closecall::book().n as u16, true, false);
                 }
-                Key::Down if ferrite_core::closecall::book().n > 0 => s.sel = s.sel.saturating_sub(1),
+                Key::Up if ferrite_core::closecall::book().n > 0 => {
+                    s.sel = super::lookout_nav::step_list(s.sel, ferrite_core::closecall::book().n as u16, false, false);
+                }
                 Key::Menu => close_promote(app, store, s.sel),
                 Key::Digit(6) => close_ignore_row(app, s.sel),
                 _ => {}
@@ -289,13 +348,11 @@ impl View for SigScan {
             }
             Key::Exit if s.page == 17 && matches!(app.lookout_from, 0 | 1) && app.lookout_entry == 17 => {
                 leave(app);
-                s.page = 44;
-                s.sel = 0;
+                super::lookout_nav::return_up(app, &mut s, 44);
             }
             Key::Exit if s.page == 6 && matches!(app.lookout_from, 0 | 1) && app.lookout_entry == 6 => {
                 leave(app);
-                s.page = 44;
-                s.sel = 0;
+                super::lookout_nav::return_up(app, &mut s, 44);
             }
             Key::Exit if s.page >= 2 => {
                 if app.lookout_menu_sub {
@@ -308,12 +365,16 @@ impl View for SigScan {
                     s.seg = 0;
                     s.at = 0;
                 }
-                s.page = 0;
+                if app.lookout_up_n > 0 {
+                    leave(app);
+                    super::lookout_nav::return_up(app, &mut s, 44);
+                } else {
+                    s.page = 0;
+                }
             }
             Key::Exit if matches!(app.lookout_from, 0 | 1) && app.lookout_entry == 0 => {
                 leave(app);
-                s.page = 44;
-                s.sel = 0;
+                super::lookout_nav::return_up(app, &mut s, 44);
             }
             Key::Exit => {
                 leave(app);
@@ -361,7 +422,15 @@ impl View for SigScan {
             }
             Key::Hash | Key::Up | Key::Down if matches!(s.page, 1 | 4) => resume_hit(app, &mut s, false),
             Key::Digit(6) if matches!(s.page, 1 | 4) => resume_hit(app, &mut s, true),
-            Key::Digit(2) if s.page < 9 || s.page == 16 => {
+            Key::Digit(7) if matches!(s.page, 1 | 4) => {
+                if s.hold != 0 && !app.prefs.ignore_add(s.hold, sigint::TAG_USER) {
+                    app.show_toast(b"Ignore list", b"list is full", false);
+                } else {
+                    app.show_toast(b"Skipped", b"for good", false);
+                }
+                resume_hit(app, &mut s, false);
+            }
+            Key::Digit(2) if s.page < 9 && !app.safe_boot => {
                 if s.jump_back != 0 {
                     unjump(app, &mut s);
                 }
@@ -407,19 +476,12 @@ impl View for SigScan {
                     }
                 }
             }
-            Key::Digit(6) if s.page == 17 => {
-                app.prefs.gps_log = !app.prefs.gps_log;
-                app.prefs.dirty = true;
-            }
-            Key::Digit(4) if s.page == 17 => {
-                app.prefs.auto_pack = !app.prefs.auto_pack;
-                app.prefs.dirty = true;
-            }
             Key::Digit(7) if s.page == 9 => {
                 s.page = 34;
                 s.sel = 0;
             }
             Key::Digit(8) if s.page == 9 => {
+                app.lookout_pick_from = 9;
                 s.page = 37;
                 s.sel = 0;
             }
@@ -434,7 +496,7 @@ impl View for SigScan {
                 s.sel = 0;
             }
             Key::Menu if s.page == 5 => {
-                s.profile = s.sel.min(3) as u8;
+                s.profile = s.sel.min(4) as u8;
                 app.sigint.profile = s.profile;
                 app.sigint.dirty = true;
                 s.at = 0;
@@ -556,11 +618,7 @@ impl View for SigScan {
             Key::Up | Key::Down if matches!(s.page, 2 | 5 | 7 | 9 | 10 | 14 | 15 | 22) => {
                 let n = list_len(app, s.page);
                 if n > 0 {
-                    s.sel = if e.key == Key::Up {
-                        (s.sel + 1).min(n - 1)
-                    } else {
-                        s.sel.saturating_sub(1)
-                    };
+                    s.sel = super::lookout_nav::step_list(s.sel, n, e.key == Key::Down, false);
                 }
             }
             _ => {}
@@ -581,7 +639,11 @@ impl View for SigScan {
         app.seen = app.now;
         if self.page == 43 || app.unattended.on {
             super::unattended::supervise(app, live);
-            if !matches!(app.screen, Screen::ScanSig(s) if s.page == self.page) {
+            // A step change replaces the screen. The old ScanSig must not write itself back over
+            // the segment and frequency the next step just restored.
+            // Compare the fields a step change replaces. A derived PartialEq of the whole scan state
+            // is kept for the tests only (ferrite#470).
+            if !matches!(app.screen, Screen::ScanSig(s) if s.page == self.page && s.seg == self.seg && s.profile == self.profile && s.at == self.at && s.since == self.since) {
                 return;
             }
             if self.page == 43 {
@@ -618,6 +680,11 @@ impl View for SigScan {
         }
         if super::lookout_nav::is_page(self.page) {
             super::lookout_nav::tick(self, app, live);
+            return;
+        }
+        if super::lookout10::is_page(self.page) {
+            hold_sweep(app, live);
+            super::lookout10::tick(self, app, live);
             return;
         }
         if self.page >= 24 {
@@ -803,6 +870,9 @@ impl View for SigScan {
         // The range ended, or has not started. Hand the next segment to the scan engine.
         if core::mem::take(&mut app.sigint_resume) {
             // A held page stopped this segment. Start it again.
+        } else if s.prio {
+            // A priority listen is not a sweep segment. The segment that was next still runs.
+            s.prio = false;
         } else if app.sigint_tuned {
             s.seg = s.seg.wrapping_add(1);
             s.since_prio = s.since_prio.saturating_add(1);
@@ -844,6 +914,8 @@ impl View for SigScan {
             return;
         }
         if app.unattended.on && app.prefs.unattended_screen && !app.unattended.wake {
+            // A stable page key: the rotation changes the scan page, and a page change would clear the live view.
+            app.page(lcd, 0xC1u8);
             super::unattended::draw_live(app, lcd, lv.freq, lv.rssi_raw);
             return;
         }
@@ -860,8 +932,30 @@ impl View for SigScan {
                 .h(&self.hold)
                 .h(&self.rssi)
                 .h(&self.dtmf_n)
-                .h(&lv.freq)
-                .h(&lv.rssi_raw)
+                .h(&(if matches!(self.page, 40 | 46 | 48 | 49) { 0 } else { lv.freq }))
+                .h(&(if matches!(self.page, 40 | 46 | 48 | 49) { 0i16 } else { lv.rssi_raw }))
+                .h(&{
+                    #[cfg(not(feature = "bench"))]
+                    {
+                        if self.page == 46 { app.v8.bin } else { 0 }
+                    }
+                    #[cfg(feature = "bench")]
+                    {
+                        0u8
+                    }
+                })
+                .h(&{
+                    #[cfg(not(feature = "bench"))]
+                    {
+                        if self.page == 46 { app.v8.swept as u8 } else { 0 }
+                    }
+                    #[cfg(feature = "bench")]
+                    {
+                        0u8
+                    }
+                })
+                .h(&(if self.page == 48 { app.sat_data().version() } else { 0 }))
+                .h(&(if self.page == 49 { cx.store.data().stations() } else { 0 }))
                 .h(&tone)
                 .h(&app.sigint.len())
                 .h(&app.prefs.pack)
@@ -918,6 +1012,7 @@ impl View for SigScan {
                 39 | 40 | 43 => super::unattended::draw(app, lcd, self, lv.freq, lv.rssi_raw),
                 34..=37 => super::spots::draw(app, lcd, self),
                 44..=51 => super::lookout_nav::draw(app, lcd, self, cx),
+                52..=57 => super::lookout10::draw(app, lcd, self),
                 _ => draw_scan(app, lcd, self, lv.freq, lv.rssi_raw, tone, &lv.dtmf),
             }
         }
@@ -925,51 +1020,55 @@ impl View for SigScan {
 
     fn hints(self, app: &App) -> Hints {
         if app.unattended.on && app.prefs.unattended_screen && !app.unattended.wake {
-            return hints!("OK" "Wake", "UP" "Wake", "BACK" "Exit");
+            return hints!("OK" "Pause", "BACK" "Exit");
         }
         if super::lookout_nav::is_page(self.page) {
             return super::lookout_nav::hints(self);
         }
+        if super::lookout10::is_page(self.page) {
+            return super::lookout10::hints(self);
+        }
         match self.page {
-            2 | 7 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
-            5 | 15 => hints!("OK" "Use", "UP" "Next", "BACK" "Back"),
+            2 | 7 => hints!("OK" "Open", "BACK" "Back"),
+            5 | 15 => hints!("OK" "Use", "BACK" "Back"),
             3 => hints!("OK" "Ignore", "UP" "Log", "BACK" "Back"),
             6 => hints!("OK" "Peak", "UP" "Next", "BACK" "Back"),
             8 => hints!("OK" "Next", "UP" "Log", "BACK" "Back"),
-            9 => hints!("OK" "Change", "UP" "Next", "BACK" "Back"),
-            10 => hints!("OK" "Drop", "UP" "Next", "BACK" "Back"),
+            9 => hints!("OK" "Change", "BACK" "Back"),
+            10 => hints!("OK" "Drop", "BACK" "Back"),
             14 => hints!("OK" "Add", "UP" "All", "BACK" "Done"),
-            11 | 12 => hints!("OK" "Start", "UP" "Back", "BACK" "Back"),
-            13 if self.paused => hints!("OK" "Stop", "UP" "Keep", "BACK" "Keep"),
-            13 => hints!("OK" "Stop", "UP" "Stop", "BACK" "Stop"),
-            16 => hints!("OK" "Back", "UP" "Back", "BACK" "Back"),
+            11 | 12 => hints!("OK" "Start", "BACK" "Back"),
+            13 if self.paused => hints!("OK" "Stop", "UP" "Keep", "BACK" "Scan"),
+            13 => hints!("OK" "Stop", "BACK" "Stop"),
+            16 => hints!("BACK" "Back"),
             17 => hints!("OK" "Pack", "UP" "Next", "BACK" "Back"),
-            18 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
-            19 | 20 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
+            18 => hints!("OK" "Next", LR "Zoom", "BACK" "Back"),
+            19 | 20 => hints!("OK" "Next", "BACK" "Back"),
             21 => hints!("OK" "List", "UP" "Set", "BACK" "Back"),
-            22 => hints!("OK" "Change", "UP" "Next", "BACK" "Back"),
+            22 => hints!("OK" "Change", "BACK" "Back"),
             23 => hints!("OK" "Save", "UP" "Ignore", "BACK" "Cont"),
-            42 => hints!("OK" "Save", "UP" "Next", "BACK" "Back"),
-            33 => hints!("OK" "Next", "UP" "Next", "BACK" "Back"),
-            38 if self.sel == 0 => hints!("OK" "Start", "UP" "Next", "BACK" "Back"),
-            38 => hints!("OK" "Set", "UP" "Next", "BACK" "Back"),
-            40 if app.unattended.restart_ask => hints!("OK" "Yes", "UP" "Exit", "BACK" "Exit"),
-            40 => hints!("OK" "Restart", "UP" "Exit", "BACK" "Exit"),
-            43 => hints!("OK" "Cancel", "UP" "Cancel", "BACK" "Cancel"),
-            24 => hints!("OK" "Go", "UP" "Next", "BACK" "Back"),
-            25 if app.v5.survey_on => hints!("OK" "Stop", "UP" "Next", "BACK" "Back"),
-            25 if app.v5.survey_pick && self.sel < app.v5.station_n as u16 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
-            25 => hints!("OK" "Start", "UP" "Next", "BACK" "Back"),
-            26 => hints!("OK" "Back", "UP" "Back", "BACK" "Back"),
-            27 => hints!("OK" "Log", "UP" "Back", "BACK" "Back"),
-            28 => hints!("OK" "Sweep", "UP" "Back", "BACK" "Back"),
-            29 => hints!("OK" "Listen", "UP" "Back", "BACK" "Back"),
-            30 => hints!("OK" "Save", "UP" "Back", "BACK" "Back"),
-            31 => hints!("OK" "Start", "UP" "Back", "BACK" "Back"),
-            32 => hints!("OK" "Back", "UP" "Back", "BACK" "Back"),
-            34 => hints!("OK" "Edit", "UP" "Next", "BACK" "Back"),
-            35 | 36 => hints!("OK" "Open", "UP" "Next", "BACK" "Back"),
-            37 => hints!("OK" "Use", "UP" "Next", "BACK" "Back"),
+            42 => hints!("OK" "Save", "BACK" "Back"),
+            33 => hints!("OK" "Next", LR "Preset", "BACK" "Back"),
+            38 if self.sel == 0 => hints!("OK" "Start", "BACK" "Back"),
+            38 => hints!("OK" "Set", "BACK" "Back"),
+            40 if app.unattended.restart_ask => hints!("OK" "Yes", "BACK" "Exit"),
+            40 => hints!("OK" "Listen", "UP" "Move", "BACK" "Exit"),
+            43 => hints!("OK" "Cancel", "BACK" "Cancel"),
+            24 => hints!("OK" "Go", "BACK" "Back"),
+            25 if app.v5.survey_on => hints!("OK" "Stop", "BACK" "Back"),
+            25 if app.v5.survey_pick && self.sel < app.v5.station_n as u16 => hints!("OK" "Open", "BACK" "Back"),
+            25 => hints!("OK" "Start", "BACK" "Back"),
+            26 => hints!("BACK" "Back"),
+            27 if self.paused => hints!("OK" "Start", "BACK" "Back"),
+            27 => hints!("OK" "Hold", "BACK" "Back"),
+            28 => hints!("OK" "Sweep", "BACK" "Back"),
+            29 => hints!("OK" "Listen", "BACK" "Back"),
+            30 => hints!("OK" "Save", "BACK" "Back"),
+            31 => hints!("OK" "Start", "BACK" "Back"),
+            32 => hints!("BACK" "Back"),
+            34 => hints!("OK" "Edit", "BACK" "Back"),
+            35 | 36 => hints!("OK" "Open", "BACK" "Back"),
+            37 => hints!("OK" "Use", "BACK" "Back"),
             1 | 4 => hints!("OK" "Cont", "UP" "Skip", "BACK" "Exit"),
             _ if self.paused => hints!("OK" "Cont", "UP" "Skip", "BACK" "Exit"),
             _ => hints!("OK" "Pause", "UP" "Skip", "BACK" "Exit"),
@@ -1020,7 +1119,9 @@ fn start_range(app: &mut App, slot: u8, seg: sigint::Segment, prefs: &sigint::Pr
     app.out.push(RadioCmd::Activity);
     // The scan engine listens on the current frequency first. Tune to the range before it starts,
     // or a carrier on the old channel holds the sweep there.
-    app.out.push(RadioCmd::TuneSlot { slot, freq: seg.lo });
+    let from = core::mem::take(&mut app.sigint_from);
+    let start = if from >= seg.lo && from <= seg.hi { from } else { seg.lo };
+    app.out.push(RadioCmd::TuneSlot { slot, freq: start });
     app.out.push(RadioCmd::SlotParam {
         slot,
         param: Param::Mode,
@@ -1119,13 +1220,13 @@ fn session_skipped(app: &App, f: Freq10) -> bool {
     app.scan_skip[..app.scan_skip_n as usize].iter().any(|&hz| hz.abs_diff(f) <= 500)
 }
 
-/// Leave a hit or a pause and let the sweep continue. `session` also skips this frequency until the scanner closes.
+/// Leave a hit or a pause and let the sweep continue. `session` also skips this frequency until the next scan restart or power cycle.
 fn resume_hit(app: &mut App, s: &mut SigScan, session: bool) {
     if session && s.hold != 0 && !session_skipped(app, s.hold) {
         if (app.scan_skip_n as usize) < app.scan_skip.len() {
             app.scan_skip[app.scan_skip_n as usize] = s.hold;
             app.scan_skip_n += 1;
-            app.show_toast(b"Skipped", b"this session", false);
+            app.show_toast(b"Skipped", b"until scan restart", false);
         } else {
             app.show_toast(b"Skip list", b"session list full", false);
         }
@@ -1152,14 +1253,26 @@ fn finish_hit(app: &mut App, s: &mut SigScan, tone: u16) {
     app.sigint.add_open(s.hold, open_s);
     let slot = app.active;
     app.out.push(RadioCmd::Scan { slot, on: false });
+    let hit = s.hold;
     s.page = 0;
     s.hold = 0;
     s.hang_at = 0;
     app.scan_watch_freq = 0;
     app.scan_watch_at = app.now;
+    // Stay in this segment and continue above the hit. Restarting at the low end lets a steady
+    // carrier there hide every frequency above it. Continue leaves the session skip list alone;
+    // digit 6 is the skip.
     if !s.prio {
-        s.at = s.at.wrapping_add(1);
-        s.seg = s.seg.wrapping_add(1);
+        let seg = sigint::profile_segment_wx(s.profile(), s.seg, app.prefs.scan_wx);
+        let step = seg.map(|g| g.step.max(1)).unwrap_or(1);
+        let next = hit.saturating_add(step);
+        if seg.is_some_and(|g| next <= g.hi) {
+            app.sigint_from = next;
+        } else {
+            s.seg = s.seg.wrapping_add(1);
+            app.sigint_from = 0;
+        }
+        s.at = 1;
     }
     s.prio = false;
     s.since = app.now;
@@ -1306,7 +1419,7 @@ fn skip_now(app: &mut App) {
     if (app.scan_skip_n as usize) < app.scan_skip.len() {
         app.scan_skip[app.scan_skip_n as usize] = freq;
         app.scan_skip_n += 1;
-        app.show_toast(b"Skipped", b"this session", false);
+        app.show_toast(b"Skipped", b"until scan restart", false);
     }
 }
 
@@ -1321,14 +1434,17 @@ fn draw_close_list(app: &App, lcd: &mut impl Panel, s: SigScan) {
         return;
     }
     let top = if app.store_ro { 68 } else { 48 };
-    for row in 0..7u16 {
-        let Some(hit) = book.get(row as usize) else { break };
+    let vis = 7u16;
+    let start = super::lookout_nav::window_start(s.sel, book.n as u16, vis);
+    for row in 0..vis {
+        let i = start + row;
+        let Some(hit) = book.get(i as usize) else { break };
         let y = top + row as i32 * 24;
         let mut text = Buf::<28>::new();
         text.push(w::freq3(hit.freq).as_bytes());
         let _ = uwrite!(text, " {}", hit.rssi);
-        let color = if row == s.sel { BLUE } else { TEXT };
-        w::field(lcd, 8, W - 16, y, y + 20, y + 16, text.as_bytes(), &w::st(&BODY, color, BG, Align::Left));
+        let (fg, bg) = super::lookout_nav::pick_colors(i == s.sel);
+        w::field(lcd, 8, W - 16, y, y + 20, y + 16, text.as_bytes(), &w::st(&BODY, fg, bg, Align::Left));
     }
 }
 
@@ -1353,134 +1469,61 @@ fn draw_scan(
     } else {
         b"Sweeping"
     };
-    w::field(
-        lcd,
-        8,
-        108,
-        26,
-        44,
-        40,
-        head,
-        const { &w::st(&BODY_B, TEXT, BG, Align::Left) },
-    );
-    w::field(
-        lcd,
-        120,
-        W - 128,
-        26,
-        44,
-        40,
-        s.profile().name().as_bytes(),
-        const { &w::st(&BODY, SUB, BG, Align::Right) },
-    );
-    w::field(
-        lcd,
-        8,
-        W - 16,
-        48,
-        80,
-        74,
-        w::freq3(f).as_bytes(),
-        const { &w::st(&TITLE, TEXT, BG, Align::Left) },
-    );
-    w::field(
-        lcd,
-        8,
-        W - 16,
-        84,
-        104,
-        100,
-        ferrite_core::places::shown(app.prefs.pack, f).as_bytes(),
-        const { &w::st(&BODY_B, AMBER, BG, Align::Left) },
-    );
-    let mut line = Buf::<28>::new();
-    let _ = uwrite!(line, "{} dBm", rssi);
-    w::field(
-        lcd,
-        8,
-        W - 16,
-        108,
-        128,
-        124,
-        line.as_bytes(),
-        const { &w::st(&BODY, TEXT, BG, Align::Left) },
-    );
+    // Title on the left and the sweep word on the right. A full-width title cleared the right side first.
+    w::field(lcd, 8, 108, 24, 44, 40, b"Activity", const { &w::st(&BODY_B, TEXT, BG, Align::Left) });
+    w::field(lcd, 120, W - 128, 24, 44, 40, head, const { &w::st(&BODY, SUB, BG, Align::Right) });
+    w::field(lcd, 8, W - 16, 48, 76, 70, w::freq3(f).as_bytes(), const { &w::st(&TITLE, TEXT, BG, Align::Left) });
+    scan_row(lcd, 84, b"Band", s.profile().name().as_bytes());
+    scan_row(lcd, 104, b"Label", ferrite_core::places::shown(app.prefs.pack, f).as_bytes());
+    let mut level = Buf::<16>::new();
+    let _ = uwrite!(level, "{} dBm", rssi);
+    scan_row(lcd, 124, b"Level", level.as_bytes());
+    let fill = ((rssi as i32 + 120).clamp(0, 80) * 140 / 80).max(1);
+    let bar = if rssi > -80 { GREEN } else { BLUE };
+    lcd.fill(88, 146, fill, 8, bar);
+    if fill < 140 {
+        lcd.fill(88 + fill, 146, 140 - fill, 8, LINE);
+    }
     let mut tone_b = Buf::<16>::new();
     let shown_tone = if s.page == 4 { tone } else { 0 };
     crate::slot::tone_text(shown_tone, &mut tone_b);
     if tone_b.is_empty() {
-        tone_b.set(if s.page == 4 {
-            b"searching"
-        } else {
-            b"listening"
-        });
+        tone_b.set(if s.page == 4 { b"searching" } else { b"listening" });
     }
-    w::field(
-        lcd,
-        8,
-        W - 16,
-        132,
-        152,
-        148,
-        tone_b.as_bytes(),
-        const { &w::st(&BODY, TEXT, BG, Align::Left) },
-    );
+    scan_row(lcd, 162, b"Tone", tone_b.as_bytes());
     let mut d = Buf::<16>::new();
     if dtmf.is_empty() {
-        d.set(b"no DTMF");
+        d.set(b"none");
     } else {
-        d.set(b"DTMF ");
         for i in 0..dtmf.len().min(8) {
             d.push(&[dtmf.char(i)]);
         }
     }
-    w::field(
-        lcd,
-        8,
-        W - 16,
-        156,
-        176,
-        172,
-        d.as_bytes(),
-        const { &w::st(&BODY, TEXT, BG, Align::Left) },
-    );
+    scan_row(lcd, 182, b"DTMF", d.as_bytes());
     let mut foot = Buf::<28>::new();
     if app.prefs.birdie_at(f) {
         foot.set(b"birdie");
     } else if app.prefs.ignored(f) {
         foot.set(b"ignored");
     } else {
-        let _ = uwrite!(foot, "{} logged", app.sigint.len());
+        let _ = uwrite!(foot, "{}", app.sigint.len());
     }
-    w::field(
-        lcd,
-        8,
-        W - 16,
-        184,
-        204,
-        200,
-        foot.as_bytes(),
-        const { &w::st(&BODY, SUB, BG, Align::Left) },
-    );
+    scan_row(lcd, 202, b"Logged", foot.as_bytes());
     let mut est = Buf::<28>::new();
     let left = sigint::profile_len_wx(s.profile(), app.prefs.scan_wx).saturating_sub(s.at);
     let secs = left as u32 * sigint::STEP_MS / 1000;
     let batt = app.batt_pct();
     if batt == 255 {
-        let _ = uwrite!(est, "pass {}s", secs);
+        let _ = uwrite!(est, "{} s", secs);
     } else {
-        let _ = uwrite!(est, "pass {}s  bat {}%", secs, batt);
+        let _ = uwrite!(est, "{} s  bat {}%", secs, batt);
     }
-    w::field(
-        lcd,
-        8,
-        W - 16,
-        208,
-        228,
-        224,
-        est.as_bytes(),
-        const { &w::st(&BODY, SUB, BG, Align::Left) },
-    );
+    scan_row(lcd, 222, b"Pass", est.as_bytes());
+}
+
+fn scan_row(lcd: &mut impl Panel, y: i32, label: &[u8], value: &[u8]) {
+    w::field(lcd, 8, 72, y, y + 18, y + 14, label, const { &w::st(&BODY, SUB, BG, Align::Left) });
+    w::field(lcd, 88, W - 96, y, y + 18, y + 14, value, const { &w::st(&BODY, TEXT, BG, Align::Left) });
 }
 
 fn draw_list(app: &App, lcd: &mut impl Panel, s: SigScan, busy: bool) {
@@ -1524,14 +1567,15 @@ fn draw_list(app: &App, lcd: &mut impl Panel, s: SigScan, busy: bool) {
         let mut line = Buf::<32>::new();
         line.push(w::freq3(h.freq).as_bytes());
         let _ = uwrite!(line, " x{} {}s", h.count, h.open_s);
-        let color = if i == s.sel as usize {
-            BLUE
+        let on = i == s.sel as usize;
+        let (fg, bg) = if on {
+            super::lookout_nav::pick_colors(true)
         } else if h.fresh {
-            AMBER
+            (AMBER, BG)
         } else {
-            TEXT
+            (TEXT, BG)
         };
-        let st = w::st(&BODY, color, BG, Align::Left);
+        let st = w::st(&BODY, fg, bg, Align::Left);
         w::field(lcd, 8, 156, y, y + 18, y + 14, line.as_bytes(), &st);
         w::field(
             lcd,
@@ -1541,7 +1585,7 @@ fn draw_list(app: &App, lcd: &mut impl Panel, s: SigScan, busy: bool) {
             y + 18,
             y + 14,
             if h.fresh { b"NEW" } else { b"" },
-            const { &w::st(&BODY_B, AMBER, BG, Align::Right) },
+            &w::st(&BODY_B, if on { fg } else { AMBER }, bg, Align::Right),
         );
     }
 }
@@ -1662,9 +1706,9 @@ fn draw_profiles(app: &App, lcd: &mut impl Panel, s: SigScan) {
         const { &w::st(&BODY_B, TEXT, BG, Align::Left) },
     );
     for (i, p) in Profile::ALL.iter().enumerate() {
-        let y = 56 + i as i32 * 40;
-        let color = if i as u16 == s.sel { BLUE } else { TEXT };
-        let st = w::st(&BODY_B, color, BG, Align::Left);
+        let y = 52 + i as i32 * 32;
+        let (fg, bg) = super::lookout_nav::pick_colors(i as u16 == s.sel);
+        let st = w::st(&BODY_B, fg, bg, Align::Left);
         w::field(lcd, 8, 120, y, y + 22, y + 18, p.name().as_bytes(), &st);
         let n = sigint::profile_len_wx(*p, app.prefs.scan_wx);
         let mut line = Buf::<20>::new();
@@ -1677,7 +1721,7 @@ fn draw_profiles(app: &App, lcd: &mut impl Panel, s: SigScan) {
             y + 22,
             y + 18,
             line.as_bytes(),
-            const { &w::st(&BODY, SUB, BG, Align::Right) },
+            &w::st(&BODY, if i as u16 == s.sel { fg } else { SUB }, bg, Align::Right),
         );
     }
 }
@@ -1792,7 +1836,7 @@ fn draw_hours(app: &App, lcd: &mut impl Panel) {
 
 fn list_len(app: &App, page: u8) -> u16 {
     match page {
-        5 => 4,
+        5 => 5,
         9 => 6,
         10 => app.prefs.ignore_n as u16,
         14 => app.prefs.birdie_n as u16,
@@ -1979,12 +2023,12 @@ fn draw_settings(app: &App, lcd: &mut impl Panel, s: SigScan) {
     ];
     for (i, (name, val, unit)) in rows.iter().enumerate() {
         let y = 44 + i as i32 * 20;
-        let color = if i == s.sel as usize { BLUE } else { TEXT };
-        w::field(lcd, 8, 120, y, y + 18, y + 14, name, &w::st(&BODY, color, BG, Align::Left));
+        let (fg, bg) = super::lookout_nav::pick_colors(i == s.sel as usize);
+        w::field(lcd, 8, 120, y, y + 18, y + 14, name, &w::st(&BODY, fg, bg, Align::Left));
         let mut line = Buf::<16>::new();
         let _ = uwrite!(line, "{} ", val);
         line.push(unit);
-        w::field(lcd, 120, 110, y, y + 18, y + 14, line.as_bytes(), &w::st(&BODY, color, BG, Align::Right));
+        w::field(lcd, 120, 110, y, y + 18, y + 14, line.as_bytes(), &w::st(&BODY, fg, bg, Align::Right));
     }
     let extra = [
         (b"Scan WX".as_slice(), if app.prefs.scan_wx { b"On".as_slice() } else { b"Off".as_slice() }),
@@ -1992,16 +2036,16 @@ fn draw_settings(app: &App, lcd: &mut impl Panel, s: SigScan) {
     ];
     for (i, (name, val)) in extra.iter().enumerate() {
         let y = 44 + (3 + i as i32) * 20;
-        let color = if s.sel as usize == 3 + i { BLUE } else { TEXT };
-        w::field(lcd, 8, 120, y, y + 18, y + 14, name, &w::st(&BODY, color, BG, Align::Left));
-        w::field(lcd, 120, 110, y, y + 18, y + 14, val, &w::st(&BODY, color, BG, Align::Right));
+        let (fg, bg) = super::lookout_nav::pick_colors(s.sel as usize == 3 + i);
+        w::field(lcd, 8, 120, y, y + 18, y + 14, name, &w::st(&BODY, fg, bg, Align::Left));
+        w::field(lcd, 120, 110, y, y + 18, y + 14, val, &w::st(&BODY, fg, bg, Align::Right));
     }
     let y = 44 + 5 * 20;
-    let color = if s.sel == 5 { BLUE } else { TEXT };
-    w::field(lcd, 8, 120, y, y + 18, y + 14, b"Hang", &w::st(&BODY, color, BG, Align::Left));
+    let (fg, bg) = super::lookout_nav::pick_colors(s.sel == 5);
+    w::field(lcd, 8, 120, y, y + 18, y + 14, b"Hang", &w::st(&BODY, fg, bg, Align::Left));
     let mut hang = Buf::<8>::new();
     let _ = uwrite!(hang, "{} s", app.prefs.listen_hang_ms / 1000);
-    w::field(lcd, 120, 110, y, y + 18, y + 14, hang.as_bytes(), &w::st(&BODY, color, BG, Align::Right));
+    w::field(lcd, 120, 110, y, y + 18, y + 14, hang.as_bytes(), &w::st(&BODY, fg, bg, Align::Right));
     w::field(lcd, 8, W - 16, 168, 186, 182, b"Left/Right changes", const { &w::st(&BODY, SUB, BG, Align::Left) });
     w::field(lcd, 8, W - 16, 188, 206, 202, b"3 resets defaults", const { &w::st(&BODY, SUB, BG, Align::Left) });
     w::field(lcd, 8, W - 16, 208, 226, 222, b"7 locations  8 picker", const { &w::st(&BODY, SUB, BG, Align::Left) });
@@ -2013,8 +2057,10 @@ fn draw_ignore(app: &App, lcd: &mut impl Panel, s: SigScan) {
         w::field(lcd, 8, W - 16, 60, 80, 76, b"Nothing ignored", const { &w::st(&BODY, SUB, BG, Align::Left) });
         return;
     }
-    for row in 0..7u16 {
-        let i = row as usize;
+    let vis = 7u16;
+    let start = super::lookout_nav::window_start(s.sel, app.prefs.ignore_n as u16, vis);
+    for row in 0..vis {
+        let i = (start + row) as usize;
         let y = 48 + row as i32 * 24;
         if i >= app.prefs.ignore_n as usize {
             break;
@@ -2023,8 +2069,8 @@ fn draw_ignore(app: &App, lcd: &mut impl Panel, s: SigScan) {
         let mut line = Buf::<24>::new();
         line.push(w::freq3(f).as_bytes());
         line.push(if tag == sigint::TAG_BIRDIE { b" birdie" } else { b" ignore" });
-        let color = if row == s.sel { BLUE } else { TEXT };
-        w::field(lcd, 8, W - 16, y, y + 20, y + 16, line.as_bytes(), &w::st(&BODY, color, BG, Align::Left));
+        let (fg, bg) = super::lookout_nav::pick_colors(i as u16 == s.sel);
+        w::field(lcd, 8, W - 16, y, y + 20, y + 16, line.as_bytes(), &w::st(&BODY, fg, bg, Align::Left));
     }
 }
 
@@ -2124,8 +2170,10 @@ fn draw_birdies(app: &App, lcd: &mut impl Panel, s: SigScan) {
         return;
     }
     let top = if app.store_ro { 84 } else { 64 };
-    for row in 0..6u16 {
-        let i = row as usize;
+    let vis = 6u16;
+    let start = super::lookout_nav::window_start(s.sel, app.prefs.birdie_n as u16, vis);
+    for row in 0..vis {
+        let i = (start + row) as usize;
         if i >= app.prefs.birdie_n as usize {
             break;
         }
@@ -2134,8 +2182,8 @@ fn draw_birdies(app: &App, lcd: &mut impl Panel, s: SigScan) {
         let mut line = Buf::<24>::new();
         line.push(w::freq3(f).as_bytes());
         let _ = uwrite!(line, " {}", rssi);
-        let color = if row == s.sel { BLUE } else { TEXT };
-        w::field(lcd, 8, W - 16, y, y + 20, y + 16, line.as_bytes(), &w::st(&BODY, color, BG, Align::Left));
+        let (fg, bg) = super::lookout_nav::pick_colors(i as u16 == s.sel);
+        w::field(lcd, 8, W - 16, y, y + 20, y + 16, line.as_bytes(), &w::st(&BODY, fg, bg, Align::Left));
     }
 }
 
@@ -2143,8 +2191,8 @@ fn draw_packs(lcd: &mut impl Panel, s: SigScan) {
     title(lcd, b"Label packs");
     for i in 0..7u8 {
         let y = 48 + i as i32 * 24;
-        let color = if i as u16 == s.sel { BLUE } else { TEXT };
-        w::field(lcd, 8, W - 16, y, y + 20, y + 16, ferrite_core::places::pack_name(i).as_bytes(), &w::st(&BODY, color, BG, Align::Left));
+        let (fg, bg) = super::lookout_nav::pick_colors(i as u16 == s.sel);
+        w::field(lcd, 8, W - 16, y, y + 20, y + 16, ferrite_core::places::pack_name(i).as_bytes(), &w::st(&BODY, fg, bg, Align::Left));
     }
 }
 
@@ -2203,9 +2251,17 @@ fn draw_gps(app: &App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         pos.push(b"  ");
         pos.push(lon.as_bytes());
         line(lcd, 108, pos.as_bytes());
-        let mut mot = Buf::<32>::new();
+        let mut mot = Buf::<36>::new();
+        let mut alt = Buf::<40>::new();
+        let mut spd = Buf::<40>::new();
         // GGA altitude is already mean sea level. The geoid field is not applied again.
-        let _ = uwrite!(mot, "Alt {} m  {} km/h  {}", f.alt_m, f.speed_kmh, f.heading);
+        crate::screens::gps::alt_u(f.alt_m, app.set.units, &mut alt);
+        crate::screens::gps::speed_u(f.speed_kmh, app.set.units, &mut spd);
+        mot.push(b"Alt ");
+        mot.push(alt.as_bytes());
+        mot.push(b"  ");
+        mot.push(spd.as_bytes());
+        let _ = uwrite!(mot, "  {}", f.heading);
         line(lcd, 128, mot.as_bytes());
         let mut utc = Buf::<20>::new();
         let _ = uwrite!(
@@ -2218,11 +2274,10 @@ fn draw_gps(app: &App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         line(lcd, 148, utc.as_bytes());
         let (pack, metres, brg) = ferrite_core::places::nearest_pack(f.pos.lat, f.pos.lon);
         let mut near = Buf::<36>::new();
-        if metres >= 1000 {
-            let _ = uwrite!(near, "{} km {} deg", metres / 1000, brg);
-        } else {
-            let _ = uwrite!(near, "{} m {} deg", metres, brg);
-        }
+        let mut dist = Buf::<16>::new();
+        crate::screens::gps::dist_u(metres, app.set.units, &mut dist);
+        near.push(dist.as_bytes());
+        let _ = uwrite!(near, " {} deg", brg);
         line(lcd, 168, ferrite_core::places::pack_name(pack).as_bytes());
         line(lcd, 188, near.as_bytes());
     } else {
@@ -2276,7 +2331,7 @@ fn draw_nmea(app: &App, lcd: &mut impl Panel) {
     let mut count = Buf::<20>::new();
     let _ = uwrite!(count, "{} sentences", app.gps_nmea_n);
     line(lcd, 48, count.as_bytes());
-    // Full sentences, wrapped on width. A sentence has no spaces, so the break is by character.
+    // Wrap after a comma when the next field does not fit. A field longer than the line continues on the next line.
     let cols = ((W - 16) / ferrite_ui::fonts::BODY_ADV).max(1) as usize;
     let mut y = 70;
     for row in 0..4u8 {
@@ -2286,14 +2341,14 @@ fn draw_nmea(app: &App, lcd: &mut impl Panel) {
             continue;
         }
         let text = &app.nmea[idx][..n];
-        let lines = n.div_ceil(cols).max(1) as i32;
+        let lines = nmea_lines(text, cols);
         // A sentence is drawn whole. One that would run into the footer stays off this page.
         if y + lines * 16 > w::HINT_Y {
             break;
         }
         let mut at = 0;
         while at < text.len() {
-            let end = (at + cols).min(text.len());
+            let end = nmea_break(text, at, cols);
             let color = if row == 0 { TEXT } else { SUB };
             w::field(lcd, 8, W - 16, y, y + 16, y + 13, &text[at..end], &w::st(&BODY, color, BG, Align::Left));
             at = end;
@@ -2301,6 +2356,30 @@ fn draw_nmea(app: &App, lcd: &mut impl Panel) {
         }
         y += 4;
     }
+}
+
+/// End of the next NMEA line: after the last comma that fits, or the line width when one field is longer.
+fn nmea_break(text: &[u8], at: usize, cols: usize) -> usize {
+    let hard = (at + cols).min(text.len());
+    if hard == text.len() {
+        return hard;
+    }
+    if let Some(i) = text[at..hard].iter().rposition(|&c| c == b',') {
+        if i + 1 < hard - at || text[at + i] == b',' {
+            return at + i + 1;
+        }
+    }
+    hard
+}
+
+fn nmea_lines(text: &[u8], cols: usize) -> i32 {
+    let mut at = 0;
+    let mut n = 0;
+    while at < text.len() {
+        at = nmea_break(text, at, cols);
+        n += 1;
+    }
+    n.max(1)
 }
 
 /// Half-width of the map, metres, for each zoom step. Right zooms in.
@@ -2318,10 +2397,10 @@ fn draw_map(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelSto
         let y = top + i * ((bot - top) / 4);
         lcd.fill(8, y, W - 16, 1, LINE);
     }
-    // North indicator, clear of the title.
-    lcd.fill(W - 22, top + 6, 2, 12, TEXT);
-    lcd.fill(W - 26, top + 6, 10, 2, TEXT);
-    w::field(lcd, W - 28, 16, top + 16, top + 32, top + 28, b"N", const { &w::st(&BODY_B, TEXT, BG, Align::Center) });
+    // North mark: a short stem and the letter, with a gap so they do not overlap.
+    lcd.fill(W - 18, top + 6, 2, 8, TEXT);
+    lcd.fill(W - 21, top + 6, 8, 2, TEXT);
+    w::field(lcd, W - 28, 18, top + 18, top + 35, top + 31, b"N", const { &w::st(&BODY_B, TEXT, BG, Align::Center) });
     if !app.gps_ok {
         line(lcd, 140, b"No fix");
         return;
@@ -2330,8 +2409,8 @@ fn draw_map(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelSto
     let half_m = MAP_ZOOM_M[zoom];
     let map_w = W - 24;
     let map_h = bot - top - 8;
-    // 1e-7 degree is about 0.0111 m of latitude. Longitude shrinks with the cosine; 0.8 is close enough
-    // across the latitudes this radio is used at, and keeps the plot in integers.
+    // 1e-7 degree is about 0.0111 m of latitude. Longitude shrinks with the cosine of the fix latitude.
+    let cos = crate::lon_cos256(app.gps_lat);
     let plot_m = |east_m: i32, north_m: i32| -> (i32, i32) {
         let x = 12 + map_w / 2 + east_m * (map_w / 2) / half_m;
         let y = top + 4 + map_h / 2 - north_m * (map_h / 2) / half_m;
@@ -2339,16 +2418,52 @@ fn draw_map(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelSto
     };
     let plot = |lat: i32, lon: i32| -> (i32, i32) {
         let north_m = (lat as i64 - app.gps_lat as i64) * 111_195 / 10_000_000;
-        let east_m = (lon as i64 - app.gps_lon as i64) * 111_195 / 10_000_000 * 4 / 5;
+        let east_m = (lon as i64 - app.gps_lon as i64) * 111_195 / 10_000_000 * cos as i64 / 256;
         plot_m(east_m as i32, north_m as i32)
     };
+    // Major roads near the closest street center, when the fix is inside about 40 km.
+    let mut street_pack = 0u8;
+    let mut street_m = u32::MAX;
+    for pack in 1..=5u8 {
+        let Some((plat, plon)) = ferrite_core::streets::center(pack) else { continue };
+        let (m, _) = ferrite_core::places::dist_bearing(app.gps_lat, app.gps_lon, plat, plon);
+        if m < street_m {
+            street_m = m;
+            street_pack = pack;
+        }
+    }
+    if street_m < 40_000 {
+        if let Some((plat, plon)) = ferrite_core::streets::center(street_pack) {
+            let inside = |x: i32, y: i32| (10..=W - 12).contains(&x) && (top + 2..=bot - 2).contains(&y);
+            for road in ferrite_core::streets::roads(street_pack) {
+                for wdw in road.pts.windows(2) {
+                    let lat0 = plat + wdw[0].1 as i32 * 100;
+                    let lon0 = plon + wdw[0].0 as i32 * 100;
+                    let lat1 = plat + wdw[1].1 as i32 * 100;
+                    let lon1 = plon + wdw[1].0 as i32 * 100;
+                    let north0 = (lat0 as i64 - app.gps_lat as i64) * 111_195 / 10_000_000;
+                    let east0 = (lon0 as i64 - app.gps_lon as i64) * 111_195 / 10_000_000 * cos as i64 / 256;
+                    let north1 = (lat1 as i64 - app.gps_lat as i64) * 111_195 / 10_000_000;
+                    let east1 = (lon1 as i64 - app.gps_lon as i64) * 111_195 / 10_000_000 * cos as i64 / 256;
+                    let x0 = 12 + map_w / 2 + east0 as i32 * (map_w / 2) / half_m;
+                    let y0 = top + 4 + map_h / 2 - north0 as i32 * (map_h / 2) / half_m;
+                    let x1 = 12 + map_w / 2 + east1 as i32 * (map_w / 2) / half_m;
+                    let y1 = top + 4 + map_h / 2 - north1 as i32 * (map_h / 2) / half_m;
+                    if inside(x0, y0) && inside(x1, y1) {
+                        stroke(lcd, x0, y0, x1, y1, LINE);
+                    }
+                }
+            }
+            w::field(lcd, 8, 40, top + 4, top + 20, top + 16, b"OSM", const { &w::st(&BODY, SUB, BG, Align::Left) });
+        }
+    }
     // The coarse pack outline stays on the map when the fix is inside about 40 km of that pack.
     let (near_pack, near_m, _) = ferrite_core::places::nearest_pack(app.gps_lat, app.gps_lon);
     if near_m < 40_000 {
         let pts = ferrite_core::places::outline(near_pack);
         let raw = |lat: i32, lon: i32| -> (i32, i32) {
             let north_m = (lat as i64 - app.gps_lat as i64) * 111_195 / 10_000_000;
-            let east_m = (lon as i64 - app.gps_lon as i64) * 111_195 / 10_000_000 * 4 / 5;
+            let east_m = (lon as i64 - app.gps_lon as i64) * 111_195 / 10_000_000 * cos as i64 / 256;
             let x = 12 + map_w / 2 + east_m as i32 * (map_w / 2) / half_m;
             let y = top + 4 + map_h / 2 - north_m as i32 * (map_h / 2) / half_m;
             (x, y)
@@ -2363,11 +2478,11 @@ fn draw_map(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelSto
             }
         }
     }
-    let ntrail = app.trail_n.min(8);
+    let ntrail = app.trail_n.min(32);
     let start = app.trail_n.saturating_sub(ntrail);
     let mut prev: Option<(i32, i32)> = None;
     for k in 0..ntrail {
-        let (east, north) = app.trail[(start as usize + k as usize) % 8];
+        let (east, north) = app.trail[(start as usize + k as usize) % 32];
         let (x, y) = plot_m(east as i32, north as i32);
         if let Some((px, py)) = prev {
             stroke(lcd, px, py, x, y, AMBER);
@@ -2375,6 +2490,8 @@ fn draw_map(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelSto
         prev = Some((x, y));
     }
     // GPS-stamped scan and Close Call hits from the activity log.
+    let mut labels: [(i32, i32); 8] = [(0, 0); 8];
+    let mut label_n = 0usize;
     for i in 0..app.sigint.len().min(40) {
         let Some(hit) = app.sigint.get(i) else { break };
         if !hit.gps {
@@ -2382,6 +2499,17 @@ fn draw_map(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelSto
         }
         let (x, y) = plot(hit.lat, hit.lon);
         lcd.fill(x - 2, y - 2, 4, 4, if hit.close { GREEN } else { SUB });
+        // Zoomed in, a short frequency label sits beside the marker when it does not cover another label.
+        if half_m <= 1_000 && label_n < labels.len() {
+            let clash = labels[..label_n].iter().any(|&(lx, ly)| (lx - x).abs() < 36 && (ly - y).abs() < 12);
+            if !clash && x + 40 < W - 8 && y > top + 4 {
+                let mut tag = Buf::<8>::new();
+                let _ = uwrite!(tag, "{}.{}", hit.freq / 1_000_000, (hit.freq / 10_000) % 100);
+                w::field(lcd, x + 4, 40, y - 6, y + 8, y + 5, tag.as_bytes(), const { &w::st(&BODY, TEXT, BG, Align::Left) });
+                labels[label_n] = (x, y);
+                label_n += 1;
+            }
+        }
     }
     let (x, y) = plot(app.gps_lat, app.gps_lon);
     let course = cx.store.data().fix().map(|f| f.heading).unwrap_or(0);
@@ -2392,20 +2520,20 @@ fn draw_map(app: &App, lcd: &mut impl Panel, s: SigScan, cx: &Cx<impl ChannelSto
     lcd.fill(16, bot - 12, bar_px, 3, TEXT);
     lcd.fill(16, bot - 16, 2, 8, TEXT);
     lcd.fill(16 + bar_px - 2, bot - 16, 2, 8, TEXT);
-    let mut scale = Buf::<12>::new();
-    if bar_m >= 1000 {
-        let _ = uwrite!(scale, "{} km", bar_m / 1000);
-    } else {
-        let _ = uwrite!(scale, "{} m", bar_m);
-    }
-    w::field(lcd, 16, 72, bot - 32, bot - 16, bot - 18, scale.as_bytes(), const { &w::st(&BODY_B, TEXT, BG, Align::Left) });
-    w::field(lcd, 100, 124, bot - 32, bot - 16, bot - 18, b"L/R zoom", const { &w::st(&BODY, SUB, BG, Align::Right) });
+    let mut scale = Buf::<16>::new();
+    crate::screens::gps::dist_u(bar_m as u32, app.set.units, &mut scale);
+    w::field(lcd, 28, 72, bot - 32, bot - 16, bot - 18, scale.as_bytes(), const { &w::st(&BODY_B, TEXT, BG, Align::Left) });
     let (pack, metres, brg) = ferrite_core::places::nearest_pack(app.gps_lat, app.gps_lon);
     let mut near = Buf::<36>::new();
-    if metres >= 1000 {
-        let _ = uwrite!(near, "{}  {} km {} deg", ferrite_core::places::pack_name(pack), metres / 1000, brg);
+    let mut dist = Buf::<16>::new();
+    crate::screens::gps::dist_u(metres, app.set.units, &mut dist);
+    near.push(ferrite_core::places::pack_name(pack).as_bytes());
+    near.push(b"  ");
+    near.push(dist.as_bytes());
+    if metres < 1000 {
+        let _ = brg;
     } else {
-        let _ = uwrite!(near, "{}  {} m", ferrite_core::places::pack_name(pack), metres);
+        let _ = uwrite!(near, " {} deg", brg);
     }
     w::field(lcd, 8, W - 16, bot + 2, bot + 18, bot + 15, near.as_bytes(), const { &w::st(&BODY, TEXT, BG, Align::Left) });
     let mut pos = Buf::<36>::new();
@@ -2629,8 +2757,8 @@ fn draw_close_set(app: &App, lcd: &mut impl Panel, s: SigScan) {
     ];
     for (i, row) in rows.iter().enumerate() {
         let y = 46 + i as i32 * 22;
-        let color = if i as u16 == s.sel { BLUE } else { TEXT };
-        w::field(lcd, 8, W - 16, y, y + 20, y + 16, row.as_bytes(), &w::st(&BODY, color, BG, Align::Left));
+        let (fg, bg) = super::lookout_nav::pick_colors(i as u16 == s.sel);
+        w::field(lcd, 8, W - 16, y, y + 20, y + 16, row.as_bytes(), &w::st(&BODY, fg, bg, Align::Left));
     }
 }
 

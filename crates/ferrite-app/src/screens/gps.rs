@@ -84,7 +84,7 @@ impl View for Gps {
         }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(match self.page {
             Page::Position => b"GPS".as_slice(),
             Page::Satellites => b"Sky",

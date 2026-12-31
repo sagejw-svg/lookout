@@ -41,9 +41,13 @@ pub const RING_SPI: u32 = PREFS_B - RING_SECTORS * 4096;
 /// One event record.
 pub const EV: usize = 32;
 /// Events kept in RAM after the flash queue takes them. Bring-up never writes the ring, so this is the
-/// list the cable can still read. v9 keeps 21: each hit row gained a 4-byte open time, and these
-/// 11 fewer events return that RAM and the nested stack margin.
+/// list the cable can still read, and bring-up keeps 21. A TX image writes the flash ring, and v10
+/// keeps 13 there: the trail, the longer live-view readout, and the charging flag took the RAM, and
+/// these 8 fewer events return that RAM and the nested stack margin.
+#[cfg(feature = "bench")]
 pub const RAM_EV: usize = 21;
+#[cfg(not(feature = "bench"))]
+pub const RAM_EV: usize = 13;
 /// Events that fit in one ring sector.
 pub const EV_PER_SECTOR: u32 = 4096 / EV as u32;
 /// Bottom of the Lookout writes. The Close Call copies sit above the old log and prefs.
@@ -103,14 +107,16 @@ pub enum Profile {
     Harbor = 1,
     Ham = 2,
     Air = 3,
+    Railroad = 4,
 }
 
 impl Profile {
-    pub const ALL: [Profile; 4] = [
+    pub const ALL: [Profile; 5] = [
         Profile::Everything,
         Profile::Harbor,
         Profile::Ham,
         Profile::Air,
+        Profile::Railroad,
     ];
 
     pub fn from_id(id: u8) -> Profile {
@@ -118,6 +124,7 @@ impl Profile {
             1 => Profile::Harbor,
             2 => Profile::Ham,
             3 => Profile::Air,
+            4 => Profile::Railroad,
             _ => Profile::Everything,
         }
     }
@@ -128,6 +135,7 @@ impl Profile {
             Profile::Harbor => "Harbor",
             Profile::Ham => "Ham",
             Profile::Air => "Air",
+            Profile::Railroad => "Railroad",
         }
     }
 
@@ -143,6 +151,7 @@ impl Profile {
             (Profile::Harbor, false) => &[Band::Marine, Band::Ham2m, Band::Ham70],
             (Profile::Ham, _) => &[Band::Ham2m, Band::Ham125, Band::Ham70, Band::Ham6],
             (Profile::Air, _) => &[Band::Air],
+            (Profile::Railroad, _) => &[Band::Public],
             (Profile::Everything, true) => &[
                 Band::Noaa,
                 Band::Marine,
@@ -241,6 +250,80 @@ pub fn band_of(f: Freq10) -> Band {
     } else {
         Band::Public
     }
+}
+
+/// One range a Ferrite VFO scan walks for a Busy-bands entry. `hi` is included.
+/// Public safety and 700/800 MHz are more than one range; each keeps the band's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScanSpan {
+    pub band: Band,
+    pub lo: Freq10,
+    pub hi: Freq10,
+    pub step: Freq10,
+    pub am: bool,
+}
+
+/// Busy-band ranges, NOAA first. Scan WX off skips that first row.
+/// Ends are stored alone; band, step, and AM follow the row.
+const SPAN_LH: &[(Freq10, Freq10)] = &[
+    (mhz(162) + 40_000, mhz(162) + 55_000),
+    (mhz(156), mhz(162) + 2_500),
+    (mhz(462) + 55_000, mhz(467) + 72_500),
+    (mhz(151) + 82_000, mhz(154) + 60_000),
+    (mhz(144), mhz(148) - 500),
+    (mhz(222), mhz(225) - 500),
+    (mhz(420), mhz(450) - 1_250),
+    (mhz(108), mhz(137) - 2_500),
+    (mhz(50), mhz(54) - 500),
+    (mhz(150) + 80_000, mhz(156) - 1_250),
+    (mhz(158) + 70_000, mhz(162) - 1_250),
+    (mhz(453), mhz(454) - 1_250),
+    (mhz(458), mhz(460) - 1_250),
+    (mhz(460), mhz(462) - 1_250),
+    (mhz(465), mhz(470) - 1_250),
+    (mhz(769), mhz(775) - 2_500),
+    (mhz(799), mhz(806) - 2_500),
+    (mhz(806), mhz(824) - 2_500),
+    (mhz(851), mhz(869) - 2_500),
+    (mhz(902), mhz(928) - 2_500),
+];
+
+fn span_row(i: usize) -> ScanSpan {
+    let (lo, hi) = SPAN_LH[i];
+    let (band, step, am) = match i {
+        0 => (Band::Noaa, 2_500, false),
+        1 => (Band::Marine, 2_500, false),
+        2 => (Band::Gmrs, 1_250, false),
+        3 => (Band::Murs, 500, false),
+        4 => (Band::Ham2m, 500, false),
+        5 => (Band::Ham125, 500, false),
+        6 => (Band::Ham70, 1_250, false),
+        7 => (Band::Air, 2_500, true),
+        8 => (Band::Ham6, 500, false),
+        9..=14 => (Band::Public, 1_250, false),
+        15..=18 => (Band::Wide, 2_500, false),
+        _ => (Band::Ism, 2_500, false),
+    };
+    ScanSpan { band, lo, hi, step, am }
+}
+
+/// How many Busy-band scan ranges. NOAA is included only when Scan WX is on.
+pub fn scan_span_count(scan_wx: bool) -> usize {
+    SPAN_LH.len() - usize::from(!scan_wx)
+}
+
+/// Scan range `i` of the Busy bands list. NOAA is included only when Scan WX is on.
+pub fn scan_span(scan_wx: bool, i: usize) -> Option<ScanSpan> {
+    let row = i + usize::from(!scan_wx);
+    (row < SPAN_LH.len()).then(|| span_row(row))
+}
+
+/// The span a frequency sits in, or none. Unlisted frequencies are not guessed as Public.
+pub fn span_at(f: Freq10, scan_wx: bool) -> Option<usize> {
+    (0..scan_span_count(scan_wx)).find(|&i| {
+        let s = scan_span(scan_wx, i).unwrap();
+        (s.lo..=s.hi).contains(&f)
+    })
 }
 
 /// One place the scanner listens.
@@ -606,6 +689,16 @@ impl Log {
         }
     }
 
+    /// `last_s` is `now_ms / 1000`. The millisecond clock wraps at 2^32, so these seconds wrap at 2^32/1000.
+    fn newer_s(a: u32, b: u32) -> bool {
+        const WRAP: u32 = u32::MAX / 1000 + 1;
+        if a == b {
+            return false;
+        }
+        let fwd = if a >= b { a - b } else { a + WRAP - b };
+        fwd < WRAP / 2
+    }
+
     /// The `i`th frequency by hit count, highest first. Ties keep the newer last-seen first.
     pub fn busiest(&self, i: usize) -> Option<Hit> {
         if i >= self.len() {
@@ -619,7 +712,17 @@ impl Log {
         let rows = self.rows();
         order[..n].sort_unstable_by(|&a, &b| {
             let (ha, hb) = (rows[a as usize], rows[b as usize]);
-            hb.count.cmp(&ha.count).then(hb.last_s.cmp(&ha.last_s))
+            // last_s is seconds of the millisecond clock, which wraps. A later time is the
+            // smaller wrapping distance forward, so a tie still puts the newer hit first.
+            hb.count.cmp(&ha.count).then_with(|| {
+                if ha.last_s == hb.last_s {
+                    core::cmp::Ordering::Equal
+                } else if Self::newer_s(ha.last_s, hb.last_s) {
+                    core::cmp::Ordering::Less
+                } else {
+                    core::cmp::Ordering::Greater
+                }
+            })
         });
         Some(rows[order[i] as usize])
     }
@@ -717,7 +820,8 @@ impl Log {
             for i in 1..LOG_CAP {
                 let a = rows[i];
                 let b = rows[drop];
-                if a.count < b.count || (a.count == b.count && a.last_s < b.last_s) {
+                let older = a.count < b.count || (a.count == b.count && Self::newer_s(b.last_s, a.last_s));
+                if older {
                     drop = i;
                 }
             }
@@ -988,6 +1092,38 @@ impl Log {
         self.dirty = false;
     }
 
+    /// Start a v1 log load. Records follow with [`Log::load_v1_record`].
+    pub fn begin_v1(&mut self) {
+        self.n = 0;
+        self.hours = [0; 24];
+        self.profile = 0;
+        self.dirty = false;
+        for h in self.rows_mut() {
+            *h = Hit::EMPTY;
+        }
+    }
+
+    /// One v1 record (24 bytes) while loading. [`Log::finish_load`] sets the count afterwards.
+    pub fn load_v1_record(&mut self, i: usize, b: &[u8]) {
+        if i >= LOG_CAP || b.len() < 24 {
+            return;
+        }
+        let mut h = Hit::EMPTY;
+        h.freq = u32::from_le_bytes(b[0..4].try_into().unwrap());
+        h.first_s = u32::from_le_bytes(b[4..8].try_into().unwrap());
+        h.last_s = h.first_s;
+        h.first_clock = u16::from_le_bytes(b[8..10].try_into().unwrap());
+        h.last_clock = h.first_clock;
+        h.rssi = i16::from_le_bytes(b[10..12].try_into().unwrap());
+        h.last_rssi = h.rssi;
+        h.tone = u16::from_le_bytes(b[12..14].try_into().unwrap());
+        h.dtmf = b[14..22].try_into().unwrap();
+        h.dtmf_n = b[22].min(8);
+        h.count = 1;
+        h.push_spark(h.rssi);
+        self.rows_mut()[i] = h;
+    }
+
     /// Place one saved record while loading. [`Log::finish_load`] sets the count afterwards.
     pub fn load_record(&mut self, i: usize, rec: &[u8]) {
         if i < LOG_CAP && rec.len() >= REC_V2 {
@@ -1137,6 +1273,7 @@ pub fn profile_len(profile: Profile) -> u16 {
                 + sweep_len(mhz(50), mhz(54), 2_000)
         }
         Profile::Air => sweep_len(mhz(108), mhz(137), 2_500),
+        Profile::Railroad => sweep_len(mhz(160) + 21_500, mhz(161) + 58_000, 1_500),
         Profile::Everything => {
             NOAA.len() as u32
                 + MARINE.len() as u32
@@ -1172,6 +1309,7 @@ pub fn profile_point(profile: Profile, i: u16) -> Option<Point> {
             .or_else(|| take_sweep(&mut left, mhz(420), mhz(450), 2_500, false))
             .or_else(|| take_sweep(&mut left, mhz(50), mhz(54), 2_000, false)),
         Profile::Air => take_sweep(&mut left, mhz(108), mhz(137), 2_500, true),
+        Profile::Railroad => take_sweep(&mut left, mhz(160) + 21_500, mhz(161) + 58_000, 1_500, false),
         Profile::Everything => {
             if let Some(p) = take_list(&mut left, NOAA, false) {
                 return Some(p);
@@ -1257,6 +1395,7 @@ pub fn priority(profile: Profile) -> &'static [Freq10] {
         mhz(52) + 52_500,
     ];
     const AIR: &[Freq10] = &[mhz(121) + 50_000, mhz(118), mhz(122) + 80_000];
+    const RAIL: &[Freq10] = &[mhz(160) + 21_500, mhz(160) + 80_000, mhz(161) + 10_000];
     const ALL: &[Freq10] = &[
         mhz(156) + 80_000,
         mhz(162) + 40_000,
@@ -1268,6 +1407,7 @@ pub fn priority(profile: Profile) -> &'static [Freq10] {
         Profile::Harbor => HARBOR,
         Profile::Ham => HAM,
         Profile::Air => AIR,
+        Profile::Railroad => RAIL,
         Profile::Everything => ALL,
     }
 }
@@ -1463,8 +1603,8 @@ pub struct Prefs {
     pub listen_hit: bool,
     /// How long Listen on hit stays after the carrier drops, ms.
     pub listen_hang_ms: u16,
-    /// Listen on hit while the unattended screen is dark. Personal default on, public default off.
-    /// A saved prefs copy keeps the value already stored in byte 150.
+    /// Listen on hit while the unattended watch is running. Default Off.
+    /// A saved prefs copy from before the v10.1 migration is forced Off once, then the saved bit is kept.
     pub listen_dark: bool,
     /// Close Call listen hold after a hit, ms. 2–30 s, default 5 s.
     pub cc_hold_ms: u16,
@@ -1476,9 +1616,9 @@ pub struct Prefs {
     pub unattended_batt: u8,
     /// Pause between unattended steps.
     pub unattended_duty: bool,
-    /// Keep the unattended screen lit and show the rotation. Off until the user turns it on.
+    /// Keep the unattended screen lit and show the rotation. On by default. Screen dark Off means this stays on.
     pub unattended_screen: bool,
-    /// With Screen on, use the low backlight. Off until the user turns it on.
+    /// While the unattended screen stays lit, use the low backlight. On by default, and still readable.
     pub unattended_dim: bool,
     pub self_mv: u16,
     /// [`TOKEN_ARMED`] after a self-test that is waiting for a power cycle.
@@ -1524,14 +1664,14 @@ impl Default for Prefs {
             scan_wx: false,
             listen_hit: true,
             listen_hang_ms: LISTEN_HANG_DEFAULT,
-            listen_dark: !cfg!(feature = "public"),
+            listen_dark: false,
             cc_hold_ms: crate::closecall::HOLD_DEFAULT,
             unattended_boot: !cfg!(feature = "public"),
             unattended_dwell_s: 20,
             unattended_batt: 15,
             unattended_duty: false,
-            unattended_screen: false,
-            unattended_dim: false,
+            unattended_screen: true,
+            unattended_dim: true,
         }
     }
 }
@@ -1668,8 +1808,7 @@ impl Prefs {
         // 0 is the default On, including a prefs copy written before Listen on hit existed. 2 is Off.
         out[147] = if self.listen_hit { 1 } else { 2 };
         out[148..150].copy_from_slice(&self.listen_hang_ms.to_le_bytes());
-        // 0 is Off and 1 is On. A copy written before this field existed reads as Off, so an upgrade
-        // keeps the saved value. Only a fresh Prefs uses the build default.
+        // 0 is Off and 1 is On.
         out[150] = self.listen_dark as u8;
         out[151..153].copy_from_slice(&self.cc_hold_ms.to_le_bytes());
         // 0 is the build default, including a prefs copy written before unattended existed.
@@ -1677,9 +1816,11 @@ impl Prefs {
         out[154] = self.unattended_dwell_s;
         out[155] = self.unattended_batt;
         out[156] = self.unattended_duty as u8;
-        // 0 is off, including a prefs copy written before Screen on existed.
+        // 1 keeps the unattended screen lit. Screen dark On stores 0.
         out[157] = self.unattended_screen as u8;
         out[158] = self.unattended_dim as u8;
+        // v10.1 migration marker. A copy without it is forced to Listen dark Off, Screen dark Off, and Dim On.
+        out[159] = 0xA5;
         let crc = prefs_crc(&out[..254]);
         out[254..256].copy_from_slice(&crc.to_le_bytes());
     }
@@ -1743,7 +1884,6 @@ impl Prefs {
         self.listen_hit = buf[147] != 2;
         let hang = u16::from_le_bytes([buf[148], buf[149]]);
         self.listen_hang_ms = if (1_000..=10_000).contains(&hang) { hang } else { LISTEN_HANG_DEFAULT };
-        // Keep the saved bit. Do not replace 0 with the personal default.
         self.listen_dark = buf[150] == 1;
         let hold = u16::from_le_bytes([buf[151], buf[152]]);
         self.cc_hold_ms = if (crate::closecall::HOLD_MIN..=crate::closecall::HOLD_MAX).contains(&hold) {
@@ -1761,7 +1901,15 @@ impl Prefs {
         self.unattended_duty = buf[156] == 1;
         self.unattended_screen = buf[157] == 1;
         self.unattended_dim = buf[158] == 1;
-        self.dirty = false;
+        // One-time v10.1 migration: the watch stays lit, Listen dark starts Off, and Dim stays readable.
+        if buf[159] != 0xA5 {
+            self.listen_dark = false;
+            self.unattended_screen = true;
+            self.unattended_dim = true;
+            self.dirty = true;
+        } else {
+            self.dirty = false;
+        }
     }
 }
 
@@ -1987,6 +2135,7 @@ pub fn profile_segment(profile: Profile, i: u16) -> Option<Segment> {
             .or_else(|| seg_sweep(&mut left, mhz(420), mhz(450), 2_500, false))
             .or_else(|| seg_sweep(&mut left, mhz(50), mhz(54), 2_000, false)),
         Profile::Air => seg_sweep(&mut left, mhz(108), mhz(137), 2_500, true),
+        Profile::Railroad => seg_sweep(&mut left, mhz(160) + 21_500, mhz(161) + 58_000, 1_500, false),
         Profile::Everything => seg_list(&mut left, NOAA)
             .or_else(|| seg_list(&mut left, MARINE))
             .or_else(|| seg_list(&mut left, GMRS))
@@ -2141,6 +2290,11 @@ mod tests {
         assert!(profile_len(Profile::Harbor) < all);
         assert!(profile_len(Profile::Ham) < all);
         assert!(profile_len(Profile::Air) < profile_len(Profile::Ham));
+        assert!(profile_len(Profile::Railroad) < profile_len(Profile::Ham));
+        assert_eq!(profile_point(Profile::Railroad, 0).unwrap().freq, mhz(160) + 21_500);
+        let last = profile_len(Profile::Railroad) - 1;
+        assert_eq!(profile_point(Profile::Railroad, last).unwrap().freq, mhz(161) + 56_500);
+        assert!(profile_point(Profile::Railroad, last + 1).is_none());
         let mut i = 0;
         while let Some(p) = profile_point(Profile::Air, i) {
             assert!(p.am && (mhz(108)..mhz(137)).contains(&p.freq));
@@ -2185,6 +2339,18 @@ mod tests {
         assert_eq!(n, 1);
         assert_eq!(log.ram_len(), 1);
         assert_eq!(log.ram_get(0).unwrap().kind, KIND_LORA);
+    }
+
+    #[test]
+    fn ram_events_keep_the_newest_ring() {
+        let mut log = Log::default();
+        for i in 0..(RAM_EV as u32 + 3) {
+            log.queue_v5(KIND_LORA, mhz(906) + 87_500, -70, 0, i, false, 0, 0, [0; 6]);
+            let _ = log.take_pending();
+        }
+        assert_eq!(log.ram_len() as usize, RAM_EV);
+        assert_eq!(log.ram_get(0).unwrap().at_s, 3);
+        assert_eq!(log.ram_get(RAM_EV as u8 - 1).unwrap().at_s, RAM_EV as u32 + 2);
     }
 
     #[test]
@@ -2300,22 +2466,34 @@ mod tests {
         assert_eq!((q.dwell_ms, q.squelch, q.pack, q.ignore_n, q.gen), (120, 12, 3, 2, 4));
         assert!(!q.scan_wx, "Scan WX defaults off");
         assert!(q.listen_hit && q.listen_hang_ms == LISTEN_HANG_DEFAULT);
-        assert_eq!(
-            Prefs::default().listen_dark,
-            !cfg!(feature = "public"),
-            "fresh Listen dark follows the build default"
-        );
+        assert!(!Prefs::default().listen_dark, "fresh Listen dark starts Off");
         assert_eq!(q.listen_dark, p.listen_dark, "a saved Listen dark value did not round-trip");
-        // A saved Off stays Off after the personal default became On.
         p.listen_dark = false;
         p.pack_prefs(&mut buf);
         q.unpack_prefs(&buf);
-        assert!(!q.listen_dark, "upgrade replaced a saved Listen dark Off");
+        assert!(!q.listen_dark, "a saved Listen dark Off did not stay Off");
         p.listen_dark = true;
         p.pack_prefs(&mut buf);
         q.unpack_prefs(&buf);
-        assert!(q.listen_dark, "upgrade dropped a saved Listen dark On");
-        assert!(!q.unattended_screen && !q.unattended_dim, "Screen on and Dim default off");
+        assert!(q.listen_dark, "a saved Listen dark On did not stay On");
+        assert!(q.unattended_screen && q.unattended_dim, "Screen dark starts Off and Dim starts On");
+        // A prefs copy from before the v10.1 marker migrates once.
+        p.listen_dark = true;
+        p.unattended_screen = false;
+        p.unattended_dim = false;
+        p.pack_prefs(&mut buf);
+        buf[150] = 1;
+        buf[157] = 0;
+        buf[158] = 0;
+        buf[159] = 0;
+        let crc = prefs_crc(&buf[..254]);
+        buf[254..256].copy_from_slice(&crc.to_le_bytes());
+        q.unpack_prefs(&buf);
+        assert!(!q.listen_dark && q.unattended_screen && q.unattended_dim, "v10.1 migration did not light the watch");
+        assert!(q.dirty, "migration did not mark prefs dirty");
+        q.pack_prefs(&mut buf);
+        q.unpack_prefs(&buf);
+        assert!(!q.listen_dark && q.unattended_screen, "migrated prefs did not round-trip");
         assert!(q.data_hit(mhz(156) + 52_500) && q.data_hit(APRS_FREQ) && q.data_hit(mhz(906) + 87_500));
         assert!(!q.data_hit(mhz(146) + 52_000));
         p.scan_wx = true;
@@ -2368,6 +2546,25 @@ mod tests {
         assert!(!old.get(0).unwrap().gps);
         assert!(close_len(0b0001) > 100);
         assert!(close_point(0b0010, 0).unwrap().am);
+    }
+
+    #[test]
+    fn scan_spans_follow_the_busy_bands() {
+        let names = |wx: bool| {
+            let mut out = std::vec::Vec::new();
+            for i in 0..scan_span_count(wx) {
+                let s = scan_span(wx, i).unwrap();
+                if out.last() != Some(&s.band) {
+                    out.push(s.band);
+                }
+                assert!(s.lo <= s.hi && s.step > 0);
+            }
+            out
+        };
+        assert_eq!(names(false), Profile::Everything.bands_wx(false));
+        assert_eq!(names(true), Profile::Everything.bands_wx(true));
+        assert_eq!(scan_span(false, span_at(mhz(146) + 52_000, false).unwrap()).unwrap().band, Band::Ham2m);
+        assert!(span_at(mhz(146) + 52_000, false).is_some());
     }
 
     #[test]

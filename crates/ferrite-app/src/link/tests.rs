@@ -614,7 +614,7 @@ fn remote_ptt_ends_with_the_session() {
     pc.link.set_port(false, 115_200); // Bluetooth took the session, or the cable took it back
     pc.pass(50, &LiveAll::default());
     assert!(cut(&pc.cmds()) && !pc.app.remote_keyed());
-    assert_eq!(text(&pc.ptt(Ptt::Alive).1), RemoteEnd::Session.text());
+    assert_eq!(pc.ptt(Ptt::Alive).0, Status::Refused as u8, "Bluetooth does not key or keep a remote transmission");
 }
 
 /// LINK-20.5: a new `HELLO` on the session that keyed is the session starting over: the transmission ends at once,
@@ -806,8 +806,8 @@ fn remote_ptt_needs_the_pin_on_bluetooth() {
     assert_eq!(bt.ptt(Ptt::On(key::ACTIVE)).0, Status::NotAuthorised as u8);
     assert!(!keyed(&bt.cmds()));
     assert_eq!(bt.ask(msg::AUTH, b"1234").0, 0);
-    assert_eq!(bt.ptt(Ptt::On(key::ACTIVE)).0, 0);
-    assert!(keyed(&bt.cmds()));
+    assert_eq!(bt.ptt(Ptt::On(key::ACTIVE)).0, Status::Refused as u8, "Bluetooth does not key");
+    assert!(!keyed(&bt.cmds()));
 }
 
 // ---- FRAME (LINK-83, Hybrid mode) ----
@@ -911,8 +911,8 @@ fn frame_needs_the_pin_on_bluetooth() {
     assert!(bt.take_frame().is_none() && !bt.app.link_frames.on());
     assert_eq!(bt.ask(msg::AUTH, b"1234").0, 0);
     assert_eq!(bt.ask(msg::SUBSCRIBE, &sub).0, 0);
-    assert_eq!(bt.ask(msg::FRAME, &frame_part(40, 0, &[7; 40])).0, 0);
-    assert_eq!(bt.take_frame(), Some(std::vec![7; 40]));
+    assert_eq!(bt.ask(msg::FRAME, &frame_part(40, 0, &[7; 40])).0, Status::Refused as u8, "Bluetooth does not send frames");
+    assert!(bt.take_frame().is_none());
 }
 
 /// LINK-83, KISS-13, TX-43: a frame sent while the radio is keyed is taken and waits in the APRS task's queue, as a
@@ -960,7 +960,7 @@ fn frames_are_one_sessions() {
     // the cable lets the frames go: the Bluetooth session may have them now, and the half frame is gone
     assert_eq!(pc.ask(msg::SUBSCRIBE, &[0]).0, Status::Ok as u8);
     assert_eq!(ask_on(&mut bt, &mut pc, msg::SUBSCRIBE, &sub).0, Status::Ok as u8);
-    assert_eq!(ask_on(&mut bt, &mut pc, msg::FRAME, &frame_part(300, 200, &[1; 100])).0, Status::BadArg as u8, "not the cable's half");
+    assert_eq!(ask_on(&mut bt, &mut pc, msg::FRAME, &frame_part(300, 200, &[1; 100])).0, Status::Refused as u8, "Bluetooth does not send frames");
     // and the cable, no longer the owner, can't send
     assert_eq!(pc.ask(msg::FRAME, &frame_part(40, 0, &[1; 40])).0, Status::Invalid as u8);
 
@@ -1565,7 +1565,8 @@ fn ui_readback_screens() {
     assert!(lines[3].starts_with("bar lock=0"), "{ui}");
     assert!(lines.last().unwrap().starts_with(&crate::tests::shown_hints("hints \"Hold ABC\"")), "{ui}");
     assert!(lines[4].starts_with("boot ") && lines[5].starts_with("sess "), "{ui}");
-    assert!(lines[6].starts_with("card A active=1 head=\"VFO") && lines[6].contains(" freq=146.52000 "), "{ui}");
+    assert!(lines[6].starts_with("counts ") && lines[7].starts_with("head ") && lines[8].starts_with("trail "), "{ui}");
+    assert!(lines[9].starts_with("card A active=1 head=\"VFO") && lines[9].contains(" freq=146.52000 "), "{ui}");
     assert!(ui.len() > MAX_PAYLOAD, "home is longer than one answer, so it pages");
     let mut term = std::string::String::new();
     let mut l = crate::term::cmd::Line::new();
@@ -1771,9 +1772,9 @@ fn full_and_status(pc: &Pc, live: &LiveAll) -> (std::string::String, std::string
 }
 
 /// Each slot's state word and meter in the status line are its home card's `state="..."` and `meter=` (`-` for
-/// idle, spaces as `_`); the line stays short (here at most 90 bytes; 140 at the very most: one answer).
+/// idle, spaces as `_`); the line stays short (here at most 120 bytes; 140 at the very most: one answer).
 fn status_matches_cards(full: &str, st: &str) {
-    assert!(st.len() <= 90, "{} bytes: {st}", st.len());
+    assert!(st.len() <= 120, "{} bytes: {st}", st.len());
     let kv: std::collections::HashMap<&str, &str> = st.split(' ').skip(1).filter_map(|w| w.split_once('=')).collect();
     for card in full.lines().filter(|l| l.starts_with("card ")) {
         let s = &card[5..6];
@@ -1800,7 +1801,7 @@ fn ui_status_line() {
     let (s, a) = pc.ask(msg::UI, &[2]);
     assert_eq!((s, a[0]), (0, 0), "one answer, nothing more");
     let line = text(&a[1..]);
-    assert_eq!(line, "st scr=Home act=A keyed=- remote=0 mode=off A=-/20 B=-/20 C=off/20 xb=0\n", "LiveAll::default(): rssi 0 dBm, a full meter");
+    assert_eq!(line, "st scr=Home act=A keyed=- remote=0 mode=off A=-/20 B=-/20 C=off/20 xb=0 charging=0 mv=0\n", "LiveAll::default(): rssi 0 dBm, a full meter");
     if cfg!(feature = "line-cmds") {
         assert_eq!(pc.cmd("ui status").unwrap(), line, "the terminal's ui status");
     }
@@ -1825,7 +1826,7 @@ fn ui_status_line() {
     assert!(pc.cmd("xb start").is_ok());
     live.mode = ferrite_core::msg::ModeLive::Xb(ferrite_core::msg::XbLive { state: 1, passes: 3, ..Default::default() });
     let (full, st) = full_and_status(&pc, &live);
-    assert!(st.starts_with("st scr=Crossband ") && st.contains(" mode=xb ") && st.ends_with(" xb=1,1,3"), "{st}");
+    assert!(st.starts_with("st scr=Crossband ") && st.contains(" mode=xb ") && st.contains(" xb=1,1,3 ") && st.contains(" charging="), "{st}");
     status_matches_cards(&full, &st);
     assert!(full.contains("xb running=1 state=1 ") && full.contains(" passes=3 "), "{full}");
     let (s, _) = pc.ask(msg::UI, &[5]);
@@ -2313,8 +2314,74 @@ fn raw_data_shapes_ranges_and_ports() {
     assert_eq!(pc.ask(msg::DATA_WRITE, &[ERASE, 0, 0, 1, 0]).0, Status::Busy as u8, "no store to queue it");
     assert_eq!(pc.ask(msg::DATA_WRITE, &[STAMP, 4, 0]).0, Status::Invalid as u8);
     let mut bt = Pc::new(false);
-    assert_eq!(bt.ask(msg::DATA_WRITE, &[ERASE, 0, 0, 1, 0]).0, Status::Refused as u8, "never over Bluetooth");
+    assert_eq!(bt.ask(msg::DATA_WRITE, &[ERASE, 0, 0, 1, 0]).0, Status::Refused as u8, "not over Bluetooth (but a picture)");
     assert_eq!(bt.ask(msg::DATA_READ, &[READ, 0, 0, 0, 0, 16]).0, Status::NotFound as u8, "reads go on over Bluetooth");
+}
+
+/// LINK-60, SSTV-4.5 (decision 642): from Bluetooth a `DATA_WRITE` is taken only wholly inside a send slot (0 or 1,
+/// their ranges from `ferrite_core::sstv`): an erase or a program there gets past the port check (`busy` here: the
+/// RAM sample has no flash to queue it, as the cable's "no store to queue it"); one crossing a send slot's end, one
+/// in a received slot (2 or 3), the stamp, the part mark and anything else stay `refused`. The cable is unchanged.
+#[test]
+fn raw_data_bluetooth_send_slots_only() {
+    use ferrite_core::link::data::{ERASE, PART, PROGRAM, SECTOR, STAMP};
+    use ferrite_core::sstv::{slot_addr, FIRST_RX, SLOTS, SLOT_LEN};
+    fn erase(a: u32) -> Vec<u8> {
+        let mut p = std::vec![ERASE];
+        p.extend_from_slice(&a.to_le_bytes());
+        p
+    }
+    fn program(a: u32, n: usize) -> Vec<u8> {
+        let mut p = std::vec![PROGRAM];
+        p.extend_from_slice(&a.to_le_bytes());
+        p.extend(core::iter::repeat_n(0x5Au8, n));
+        p
+    }
+    let (busy, refused) = (Status::Busy as u8, Status::Refused as u8);
+    let mut bt = Pc::new(false);
+    let mut pc = Pc::new(true);
+    for s in 0..FIRST_RX {
+        let (a, last) = (slot_addr(s), slot_addr(s) + SLOT_LEN);
+        for (p, why) in [
+            (erase(a), "the header sector"),
+            (erase(last - SECTOR), "the last sector"),
+            (program(a, 64), "the header"),
+            (program(a + 4096, 64), "a row"),
+            (program(last - 64, 64), "the last bytes"),
+        ] {
+            assert_eq!(bt.ask(msg::DATA_WRITE, &p).0, busy, "slot {s}: {why}");
+            assert_eq!(pc.ask(msg::DATA_WRITE, &p).0, busy, "slot {s}: {why}, the cable");
+        }
+        // crossing the slot's end (the program crosses a page too: the cable calls it a bad argument)
+        assert_eq!(bt.ask(msg::DATA_WRITE, &program(last - 2, 4)).0, refused, "slot {s}: crossing its end");
+        assert_eq!(pc.ask(msg::DATA_WRITE, &program(last - 2, 4)).0, Status::BadArg as u8, "the cable");
+    }
+    assert_eq!(bt.ask(msg::DATA_WRITE, &program(slot_addr(0) - 64, 64)).0, refused, "just before slot 0");
+    assert_eq!(bt.ask(msg::DATA_WRITE, &erase(slot_addr(0) - SECTOR)).0, refused, "the bootloader's fonts");
+    for s in FIRST_RX..SLOTS {
+        for p in [erase(slot_addr(s)), program(slot_addr(s) + 4096, 64)] {
+            assert_eq!(bt.ask(msg::DATA_WRITE, &p).0, refused, "received slot {s}");
+            assert_eq!(pc.ask(msg::DATA_WRITE, &p).0, busy, "received slot {s}, the cable");
+        }
+    }
+    for (p, why) in [
+        (erase(0), "the layout header"),
+        (erase(0xE000), "the migration mark"),
+        (erase(0xF000), "calibration"),
+        (erase(0x1_0000), "other data"),
+        (program(0x1_0000, 16), "other data"),
+        (erase(0x30_0000), "the update area"),
+    ] {
+        assert_eq!(bt.ask(msg::DATA_WRITE, &p).0, refused, "{why}");
+    }
+    assert_eq!(pc.ask(msg::DATA_WRITE, &erase(0x1_0000)).0, busy, "other data, the cable");
+    assert_eq!(bt.ask(msg::DATA_WRITE, &[STAMP, 3, 0]).0, refused, "the stamp");
+    assert_eq!(bt.ask(msg::DATA_WRITE, &[PART, 1, 1]).0, refused, "the part mark");
+    assert_eq!(bt.ask(msg::DATA_WRITE, &[ERASE, 0, 0]).0, refused, "no address");
+    // while the cable writes: a picture waits (`busy`), anything else is still refused
+    bt.link.set_other_writing(true);
+    assert_eq!(bt.ask(msg::DATA_WRITE, &erase(slot_addr(0))).0, busy, "the other port writes");
+    assert_eq!(bt.ask(msg::DATA_WRITE, &erase(0x1_0000)).0, refused, "refused first");
 }
 
 /// BOOT-20.5: a boot picture is taken over the cable only; Bluetooth is refused with the reason, and only for the
@@ -2358,7 +2425,35 @@ fn ssb_write_shapes() {
     (bt.app.set.pin, bt.app.set.pin_len, bt.app.set.pin_mode) = (1234, 4, 1);
     assert_eq!(bt.ask(msg::SSB_WRITE, &[CHECK]).0, Status::NotAuthorised as u8, "Bluetooth: the PIN first");
     assert_eq!(bt.ask(msg::AUTH, b"1234").0, Status::Ok as u8);
-    assert_eq!(bt.ask(msg::SSB_WRITE, &[CHECK]).0, Status::Ok as u8);
+    assert_eq!(bt.ask(msg::SSB_WRITE, &[CHECK]).0, Status::Refused as u8, "Bluetooth does not write the SSB patch");
+}
+
+/// Bluetooth refuses remote PTT, and still accepts the unkey. Cable PTT stays.
+#[test]
+fn bluetooth_refuses_ptt_and_allows_unkey() {
+    let mut bt = Pc::new(false);
+    bt.app.radio.tx_built = true;
+    bt.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    assert_eq!(bt.ask(msg::KEY, &[ferrite_core::link::key::PTT, ferrite_core::link::key::ON, ferrite_core::link::key::ACTIVE]).0, Status::Refused as u8);
+    assert_eq!(bt.ask(msg::KEY, &[ferrite_core::link::key::PTT, ferrite_core::link::key::OFF]).0, Status::Ok as u8);
+    let mut cable = Pc::tx();
+    cable.dev.tx_built = true;
+    assert_ne!(cable.ask(msg::KEY, &[ferrite_core::link::key::PTT, ferrite_core::link::key::ON, ferrite_core::link::key::ACTIVE]).0, Status::Refused as u8);
+}
+
+/// Bluetooth refuses beacon, message send, and a phone position that asks to transmit.
+#[test]
+fn bluetooth_refuses_beacon_message_and_phone_send() {
+    let mut bt = Pc::new(false);
+    assert_eq!(bt.ask(msg::BEACON, &[]).0, Status::Refused as u8);
+    assert_eq!(bt.ask(msg::MSG_SEND, &[3, b'A']).0, Status::Refused as u8);
+    let mut p = std::vec::Vec::new();
+    p.extend_from_slice(&492_827_000i32.to_le_bytes());
+    p.extend_from_slice(&(-1_231_207_000i32).to_le_bytes());
+    p.extend_from_slice(&[0xFF, 0x7F, 8, 0, 0, 0, ferrite_core::link::phone_pos::SEND]);
+    assert_eq!(bt.ask(msg::PHONE_POS, &p).0, Status::Refused as u8);
+    p.pop();
+    assert_eq!(bt.ask(msg::PHONE_POS, &p).0, Status::Ok as u8, "a position without SEND stays open");
 }
 
 /// UPD-16.2: `DATA_WRITE` `PART` names the part the installer writes now, for the Updating page; nothing is written.
@@ -2378,7 +2473,7 @@ fn raw_data_part_mark() {
     pc.ask(msg::DATA_WRITE, &[ERASE, 0, 0, 9, 0]);
     assert!(!pc.app.update_checking, "a write: writing");
     let mut bt = Pc::new(false);
-    assert_eq!(bt.ask(msg::DATA_WRITE, &[PART, 1, 1]).0, Status::Refused as u8, "the cable only, as every raw write");
+    assert_eq!(bt.ask(msg::DATA_WRITE, &[PART, 1, 1]).0, Status::Refused as u8, "the cable only, as every raw write but a picture");
 }
 
 /// CHAN-12.1: a zone deleted over the link leaves no slot in it, as the radio's own delete does, so a later edit

@@ -287,6 +287,7 @@ impl Twin {
                     l.put("pct", &mut d.battery_pct);
                     l.flag("low", &mut d.battery_low);
                     l.flag("cutoff", &mut d.battery_cutoff);
+                    l.flag("charging", &mut d.battery_charging);
                     l.flag("spkmic", &mut d.spkmic);
                 }
                 "gps" => {

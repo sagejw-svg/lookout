@@ -173,7 +173,9 @@ fn slot_draws_the_large_card_first_and_once() {
         // rows each, make it a few dozen windows more: `model::SMALL_STACK`)
         // (the RM-08's two row meters, 20 segments each: about 40 windows more a row)
         // (Ferrite XL's 16 px text: more, shorter runs, about a hundred bytes more)
-        let slack = if ferrite_ui::panel::W > ferrite_ui::panel::H { 1_000 } else if ferrite_ui::fonts::LARGE { 250 } else { 100 };
+        // The simplex S chip adds one framed slot; the single-pass recording of a slot change ran up to 154 bytes
+        // past the old path, so the RT-950 slack is 160.
+        let slack = if ferrite_ui::panel::W > ferrite_ui::panel::H { 1_000 } else if ferrite_ui::fonts::LARGE { 250 } else { 160 };
         assert!(pn.bytes() <= po.bytes() + slack, "no more bytes: {} vs {}", pn.bytes(), po.bytes());
     }
 }

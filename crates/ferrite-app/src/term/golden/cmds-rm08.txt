@@ -575,8 +575,8 @@
   | si4732 on=0 sent=0 tune=0
   | bar lock=0 scan=0 watch=0 inbox=0 alert=0 gps=off bt_on=0 bt=0 supply=7900 tier=2 dry=0 lpm=0 vox=0 spk=0 mcu=0 switches=0 held_us=0 why=0 clock=14:32 utc=0 call=""
   | card A active=0 head="VFO · VHF" state="off" freq=146.52000 name="" mode="AM" tone="D023I*" shift="SPLIT" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
-  | card B active=1 head="VFO · UHF" state="idle" freq=443.47500 name="" mode="FM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
-  | card C active=0 head="VFO · Airband" state="off" freq=118.95000 name="" mode="AM" tone="" shift="" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
+  | card B active=1 head="VFO · UHF" state="idle" freq=443.47500 name="" mode="FM" tone="" shift="S" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
+  | card C active=0 head="VFO · Airband" state="off" freq=118.95000 name="" mode="AM" tone="" shift="S" power="No TX" s="+60" meter=20 rx=0 scan=0 kind=slot
   | hints "Hold A/B" "Edit" "Push" "Quick"
 > ui keys
   writes true
@@ -607,7 +607,7 @@
 > ui status
   writes true
   list UiStatus
-  | st scr=Home act=B keyed=- remote=0 mode=off A=off/20 B=-/20 C=off/20 xb=0
+  | st scr=Home act=B keyed=- remote=0 mode=off A=off/20 B=-/20 C=off/20 xb=0 charging=0 mv=7900
 > ui frob
   writes true
   ! ui, ui keys, ui status or ui radio
@@ -668,7 +668,7 @@
 > dump
   writes false
   dump
-  | # Ferrite dump v1, firmware 0.9.20
+  | # Ferrite dump v1, firmware 0.9.21
   | # One command per line, as typed after : in the terminal; :load reads it back. # starts a note.
   | # Channels and zones are merged by number: lines replace what they name, nothing else is deleted.
   | # Settings, by their numbers in the radio's menu
@@ -741,7 +741,6 @@
   | set 0 7 3 3 Logo                  # Boot screen
   | set 0 7 3 4 2.5 s                 # Picture time
   | set 0 7 3 5 ICAO name             # Airband 8.33
-  | set 0 7 3 6 Auto                  # Drive view
   | set 0 7 4 1 1 min                 # Timeout
   | set 0 7 4 2 3                     # Brightness
   | set 0 7 4 3 On                    # On transmit
@@ -947,7 +946,7 @@
 > dump
   writes false
   dump
-  | # Ferrite dump v1, firmware 0.9.20
+  | # Ferrite dump v1, firmware 0.9.21
   | # One command per line, as typed after : in the terminal; :load reads it back. # starts a note.
   | # Channels and zones are merged by number: lines replace what they name, nothing else is deleted.
   | # Settings, by their numbers in the radio's menu
@@ -1020,7 +1019,6 @@
   | set 0 7 3 3 Logo                  # Boot screen
   | set 0 7 3 4 2.5 s                 # Picture time
   | set 0 7 3 5 ICAO name             # Airband 8.33
-  | set 0 7 3 6 Auto                  # Drive view
   | set 0 7 4 1 1 min                 # Timeout
   | set 0 7 4 2 10                    # Brightness
   | set 0 7 4 3 On                    # On transmit

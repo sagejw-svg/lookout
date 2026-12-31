@@ -254,7 +254,7 @@ impl View for Browse {
         "Channel browser"
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"Channels");
     }
 

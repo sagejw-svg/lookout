@@ -283,7 +283,13 @@ impl App {
             },
             Tune::Step(_) if sl.on_channel() && self.zlen(store, sl.zone) == 0 => return Err("the slot's zone is empty"),
             Tune::Zone(z) => {
-                let known = if z == crate::local::LOCAL { crate::local::on(self) } else { z < store.zones() };
+                let known = if z == crate::local::LOCAL {
+                    crate::local::on(self)
+                } else if z == crate::chan::CALLING {
+                    true
+                } else {
+                    z < store.zones()
+                };
                 if !known {
                     return Err("no such zone");
                 }

@@ -427,7 +427,7 @@ impl View for Entry {
         }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.freq_mode() { b"Freq" } else { b"Channel" }); // 8 or fewer (SBAR-5)
     }
 
@@ -537,6 +537,9 @@ pub(crate) fn tune_vfo(app: &mut App, slot: u8, f: Freq10) {
     }
     let from = s.vfo;
     (s.vfo, s.mem[new], s.vfo_mode) = (f, f, true);
+    if f != from {
+        crate::slot::clear_carried_shift(&mut s.cfg, f);
+    }
     app.hf_starts_low(slot, from); // TX-36
     app.send_slot(slot);
 }

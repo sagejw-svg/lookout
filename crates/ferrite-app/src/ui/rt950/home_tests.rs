@@ -68,10 +68,10 @@ fn chip_slots_never_move() {
     assert_eq!(grab(&fb, SLOT_MODE), mode);
     assert_eq!(grab(&fb, SLOT_SHIFT), shift);
     assert_eq!(grab(&fb, SLOT_POWER), power, "power never moves");
-    // Simplex: the shift slot empties too; power still where it was.
+    // Simplex: the shift slot shows S; power still where it was.
     t.app.set_vfo_cfg(0, crate::slot::SlotCfg { tx_tone: 0, offset: 0, ..base });
     t.render(&mut fb);
-    assert!(grab(&fb, SLOT_SHIFT).iter().all(|&c| c == SURFACE));
+    assert!(grab(&fb, SLOT_SHIFT).iter().any(|&c| c != SURFACE), "simplex shows S");
     assert_eq!(grab(&fb, SLOT_POWER), power);
     // The widest text each slot shows fits it.
     use ferrite_ui::fonts::BODY;

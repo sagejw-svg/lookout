@@ -1,16 +1,14 @@
 # Lookout
 
-Lookout is unofficial firmware for the Radtel RT-950 Pro. It adds a receive-only activity scanner and keeps ordinary amateur-radio use. It is built from [Ferrite](https://ferritefw.dev/) tag `v0.9.20`, commit `a6859551e48272c637498dae2465b8a7daee040f`. It is not a Ferrite release, and the Ferrite project does not support it.
+Lookout is unofficial firmware for the Radtel RT-950 Pro. It adds a receive-only activity scanner and keeps ordinary amateur-radio use. It is built from [Ferrite](https://ferritefw.dev/) tag `v0.9.21`, commit `d6213b5b5acc4bc84922a23763e9f317968afa73`. It is not a Ferrite release, and the Ferrite project does not support it.
 
 This build is for personal, noncommercial use by a licensed amateur. Transmit stays inside the US amateur bands.
 
-## Credits
-
-Lookout is an unofficial fork of Ferrite (https://ferritefw.dev), the free firmware for the Radtel RT-950 Pro by Alex Harvey (VA7IF). Huge thanks to Alex for writing Ferrite and publishing its source. Lookout is not affiliated with or endorsed by the Ferrite project.
+Lookout is experimental and can have bugs. Do not use it for public safety, aviation, or emergency use.
 
 ## Why this base
 
-`git merge-base` cannot name a shared commit: Lookout's history starts at its own initial commit, and the Ferrite tree was imported as a snapshot. This tree is Ferrite `v0.9.20` (`a685955`) with the Lookout changes applied on top. That tag adds dual scan (MENU 0 1 6), the faster scan engine, and the user boot picture. Channel scans that span VHF and UHF use Ferrite's dual scan. The activity scanner is a range scan, and dual scan walks a channel list of at most 512 stops, so the activity sweep stays on the range engine. The Lookout boot screen still draws during the logo time. A user boot picture still shows after that screen when 0 7 3 3 selects Picture. The boot line reads `Ferrite 0.9.20`.
+`git merge-base` cannot name a shared commit: Lookout's history starts at its own initial commit, and the Ferrite tree was imported as a snapshot. This tree is Ferrite `v0.9.21` (`d6213b5`) with the Lookout changes applied on top. That tag keeps dual scan (MENU 0 1 6), the faster scan engine, and the user boot picture, and it adds the RT-950 Pro fixes in Ferrite 0.9.21, including that a held PTT stays on the Transmit screen. Channel scans that span VHF and UHF use Ferrite's dual scan. The activity scanner is a range scan, and dual scan walks a channel list of at most 512 stops, so the activity sweep stays on the range engine. The Lookout boot screen still draws during the logo time. A user boot picture still shows after that screen when 0 7 3 3 selects Picture. The boot line reads `Ferrite 0.9.21`.
 
 Ferrite is the firmware that already runs as a daily transceiver on this radio: dual BK4829, the SI4732, the stock bootloader, calibration checks, CTCSS/DCS, DTMF, RSSI, and a US transmit plan. Its source is public at [github.com/FerriteFW/ferrite](https://github.com/FerriteFW/ferrite) under the PolyForm Noncommercial License 1.0.0. That license allows a personal changed build. It is not an OSI open-source license, and commercial use needs a separate license from the copyright holder.
 
@@ -101,7 +99,7 @@ The screen on the face is the simulator UI, drawn by the same firmware screens. 
 
 Launcher, key 8, then Unattended. OK on Start begins a receive-only rotation: an activity scan of every band, including 902-928 MHz, then Close Call, LoRa and Meshtastic presets, DSC on 156.525, NOAA and SAME when Scan WX is on, APRS on 144.390, an RDS survey, and a ham scan for repeaters. Each step stays for the dwell time, 20 s by default. A strong new carrier holds the current step. A SAME or DSC alert jumps the queue. Scan WX off skips the NOAA step.
 
-The screen goes dark unless Screen on is set. Screen on and Dim start Off. With Screen on, the backlight stays lit through the backlight timeout and the screen shows the current step, its frequency, the live RSSI, the dwell countdown, the latest hits, and the hit, new-signal, and alert counts. Dim, with Screen on, uses the low backlight. The speaker stays quiet unless Listen dark is on. Listen dark starts On in the personal build and Off in the public build. A saved setting keeps the value already stored. With Listen dark on, real hits play: ham, marine, air, and the other bands the watch scans. FM broadcast and the RDS survey stay quiet either way. A new signal after the first scan pass blinks the green LED. The watch stops at the low-battery percent, 15 by default. Duty cycle, when on, pauses between steps. A long BACK ends the watch from the dark screen and from the lit screen, and shows the summary: hit count, new signals, alerts, and the strongest frequencies with how long they were open. Any key wakes that summary. The list shows each frequency to 1 kHz, with its pack or band-plan label, its hit count, and its total open time, and leaves out sweep band edges and hits that were open for less than a second. Left or Right sorts that list by count or by time. Digit 3 on the summary, or a long Digit 3 on the hit list, zeros the running counts and keeps the frequencies. On the summary, BACK is labeled Exit and ends the watch if it is still running, then returns to the settings. OK is labeled Restart and asks before it starts the watch again. With Screen on, the lit watch shows `Hold BACK: Exit`. The watch never transmits.
+The screen stays lit. Screen dark starts Off, and Dim starts On so the lit watch uses the low backlight and stays readable. The backlight timeout does not blank a lit watch. Power-up start, manual Start, and Restart all keep the display on. Screen dark On blanks the watch for battery saving. The live view shows the frequency and band, a signal bar with dBm, an activity strip, the last hits with time, frequency, label, and count, the hit and alert totals, the top band, elapsed time, the pass count, GPS, and battery. The speaker stays quiet unless Listen dark is on. Listen dark starts Off. A radio that still has the old saved Listen dark On, Screen on Off, or Dim Off is migrated once to Listen dark Off, Screen dark Off, and Dim On. With Listen dark on, real hits play: ham, marine, air, and the other bands the watch scans. FM broadcast and the RDS survey stay quiet either way. A new signal after the first scan pass blinks the green LED. The watch stops at the low-battery percent, 15 by default. Duty cycle, when on, pauses between steps. A long BACK ends the watch from the dark screen and from the lit screen, and shows the summary: hit count, new signals, alerts, and the strongest frequencies with how long they were open. Any key wakes that summary. The list shows each frequency to 1 kHz, with its pack or band-plan label, its hit count, and its total open time, and leaves out sweep band edges. A hit that is still open stays on the list, so the hit count and the list use the same frequencies. Unattended ignores marine DSC channel 70 (156.525). An alert is one new SAME decode, at most once per frequency every 5 minutes, and at most 8 in a watch. The summary redraws when its counts change. Left or Right sorts that list by count or by time. Digit 3 on the summary, or a long Digit 3 on the hit list, zeros the running counts and keeps the frequencies. On the summary, BACK is labeled Exit and ends the watch if it is still running, then returns to the settings. OK is labeled Restart and asks before it starts the watch again. The lit watch hint bar shows Pause and Exit. The watch never transmits.
 
 The personal build starts the watch after power-up. The screen counts down 3 seconds, and any key cancels into normal mode. The public build leaves that off. Hold EXIT at power-on for safe boot, and the countdown does not start. On a bring-up image the summary says the log is not saved.
 
@@ -109,7 +107,7 @@ The link `ui` line `unattended on= step= hits= fresh= alerts=` is the watch stat
 
 ### Boot screen
 
-A Lookout image draws its own boot screen: the LOOKOUT wordmark, `v9` and the build (`TX` or `BRINGUP (safe)`), the Ferrite base version, `Unofficial build from Ferrite`, and the callsign from settings, or `NO CALL SET`. A radar sweep and a waterfall run inside the existing 1.5 s logo time. The backlight stays off until the first frame is fully painted. Later frames move the sweep and the waterfall without clearing the screen, and the backlight stays at the boot level. The waterfall is written one full row at a time. The owner card and a user boot picture still win when those options are set. Hold EXIT through the boot screen for safe boot.
+A Lookout image draws its own boot screen: the LOOKOUT wordmark, `v10.2.1` and the build (`TX` or `BRINGUP`), the Ferrite base version, `Unofficial build from Ferrite`, and the callsign from settings, or `NO CALL SET`. A radar sweep and a waterfall run inside the existing 1.5 s logo time. The backlight stays off until the first frame is fully painted. Later frames move the sweep and the waterfall without clearing the screen, and the backlight stays at the boot level. The waterfall is written one full row at a time. The owner card and a user boot picture still win when those options are set. Hold EXIT through the boot screen for safe boot.
 
 Hits are appended to an event ring at `0x0D6000`, eight sectors at the top of the free SPI region. Each event is 32 bytes and carries the frequency, RSSI, time, kind, and a GPS stamp when a fix is available. A sector is erased only when the ring wraps onto it. The bottom of the free region, from `0x0C8000` up to the ring, is left for Ferrite. Scanner settings use two copies with a checksum, at `0x0DE000` and `0x0DF000` (magic `LK05`). The config-growth sector at `0x00D000` is not written. An older log (`LK01`, `LK02`, `LK04`) is still read. The cable export writes the RAM log to CSV and JSON. If a flash write is refused, the scan keeps the RAM log and says so. Calibration at `0x00F000` is never written.
 
@@ -141,17 +139,17 @@ The radio cannot notch a birdie or offset-tune away from one. The BK4829 driver 
 
 ### Label packs
 
-MENU 0 4 9 6. Labels are off until a pack is chosen. The packs are best-effort public lists: San Diego, Phoenix, Bradley, CA, Morgan Hill, and All packs. The Bradley, CA pack is a local list. It lists NOAA weather, PRB and KIC airband, major ham repeaters, and other public channels that can reach that area. A label names a frequency. It does not mean that station is on the air. Frequencies and tones change. The pack name is the constant `BRADLEY_NAME` in `crates/ferrite-core/src/places.rs`.
+MENU 0 4 9 6. Labels are off until a pack is chosen. The packs are best-effort public lists: San Diego, Phoenix, Bradley, CA, Morgan Hill, and All packs. The Bradley, CA pack is centered on Bradley, CA. It lists NOAA weather, PRB and KIC airband, major ham repeaters, and other public channels that can reach that area. A label names a frequency. It does not mean that station is on the air. Frequencies and tones change. The pack name is the constant `BRADLEY_NAME` in `crates/ferrite-core/src/places.rs`.
 
 ### GPS
 
 MENU 0 4 9 7. Key 5 cycles the GPS page, the map, the satellites, and the raw NMEA view.
 
-The GPS page shows no fix, 2D, or 3D, satellites in view and used, HDOP, latitude, longitude, altitude, speed, course, UTC, and time to first fix. In view is the GSV total across constellations, and it is never shown below the satellites used in the fix. Altitude is the GGA metres above mean sea level. The geoid separation is not applied again. With a fix it also shows distance and bearing to the nearest label-pack center and names that pack. OK selects the pack. The map is north-up, with a north mark, a heading arrow from the course, Left and Right zoom, a scale label, latitude and longitude, the nearest pack, a trail of about the last 3 km, and squares for GPS-stamped scan and Close Call hits. If the fix is within about 40 km of a pack center, a coarse outline for that area is drawn. The outline has no street names. The only local place text is Bradley, CA.
+The GPS page shows no fix, 2D, or 3D, satellites in view and used, HDOP, latitude, longitude, altitude, speed, course, UTC, and time to first fix. In view is the GSV total across constellations, and it is never shown below the satellites used in the fix. Altitude is the GGA metres above mean sea level. The geoid separation is not applied again. With a fix it also shows distance and bearing to the nearest label-pack center and names that pack. OK selects the pack. The map is north-up, with a north mark, a heading arrow from the course, Left and Right zoom, a scale label, latitude and longitude, the nearest pack, a trail of about the last 12 km, and squares for GPS-stamped scan and Close Call hits. If the fix is within about 40 km of a pack center, a coarse outline for that area is drawn. The outline has no street names. The only local place text is Bradley, CA.
 
 The satellite page draws an SNR bar for each satellite in view and marks the ones used in the fix. The NMEA page wraps each stored sentence in full.
 
-GPS logging is on by default. Key 6 on the GPS page turns it off or on. Key 4 turns auto-pick of the nearest pack on or off. Auto-pick only changes the pack when the fix is within 80 km of a pack center.
+GPS logging is on by default. Number keys on the GPS page do not change settings. Auto-pick only changes the pack when the fix is within 80 km of a pack center.
 
 ### Close Call
 
@@ -203,11 +201,47 @@ The factory calibration windows still apply after that check. A band the radio i
 
 Slots, channels, repeater offsets, tones, the existing scan and band scope, APRS, weather alerts, GPS, HF receive, and FM broadcast are Ferrite's and stay in this build. Low Power Mode refuses the activity scan, the same way it refuses Ferrite's other sweeps.
 
+### Lookout v10.2.1
+
+v10.2 was flashed and passed the smoke checks: it boots, the Home zones switch, and menus open and exit. Calling was a Lookout tools list, not a Home zone. v10.2.1 adds a built-in Calling zone. On Home, Left and Right reach it after a zone named Phoenix, or after the last stored zone when no zone has that name. The zone is not written into saved memories. The four data channels in it stay receive only.
+
+### Lookout v10.2
+
+v10.2 was flashed and passed the smoke checks. Calling in that build is the Lookout tools list, not a Home zone. From Home: short BACK, key 0, key 0, DOWN ten times, OK. From the Tools menu: MENU 0 3 9, key 0, DOWN ten times, OK. A fresh Lookout tools list starts on RDS survey, and Calling is the eleventh row.
+
+Lookout live view accepts keypad keys 0-21 again. Bluetooth refuses remote PTT except the unkey, and refuses SSB writes, beacons, frames, message sends, and a phone position that asks to transmit. Channel and zone reads stay open.
+
+The unattended summary scrolls the heard stations. OK on a selected station tunes it and opens the receiver. Key 1 asks to restart the watch.
+
+ACARS labels show a plain-English meaning. Geiger keys 2-6 jump to fox-hunt frequencies. Key 6 on a scan hit skips that frequency until the next scan restart or power cycle. Key 7 skips it for good.
+
+Lookout tools add Calling, Slot C, Erase data, Antenna A/B, Quiet simplex, and Reverse check. Calling includes the simplex calling channels and four receive-only data channels. Slot C chooses APRS 144.390 or the POCSAG pager. Erase asks, then clears logs, labels, and skips. The Railroad profile sweeps AAR channels 07-97 and does not transmit.
+
+### Lookout v10.1
+
+v9 was flashed on the radio and passed the smoke checks. The v10 radio build was flashed and booted. v10.1 has not been run on a radio. The radio checks are in `TESTING.md`.
+
+Lookout lists move DOWN down and UP up. A fresh list starts on the first row, and BACK returns to the last used row. The selected row is an inverted bar. More tools digits 1–9 open the first nine rows and 0 opens Lookout tools. More tools clamps at the ends. A sustained receive drop reaches the battery curve after the sag hold. The charging bolt follows the same charging flag as `ui status`. Yagi bearing says `no peak yet` until a peak is found.
+
+On Ferrite's Scan screen, LEFT and RIGHT step a running VFO scan to the previous or next Busy band and the scan stays on that screen. The band name is on the card, the Target row, and the hint bar. The first SIDE2 scan is still Ferrite's band for the VFO. Channel scans still use digits for zones. A range preset keeps its own range. Home LEFT and RIGHT still step Ferrite bands and zones. Public safety and 700/800 MHz use more than one range; each press moves one range and the name stays the band's. Scan WX adds NOAA at the front of the same list Busy bands uses.
+
+HF mode MW, MENU 0 3 3, uses a 10 kHz step on the 530/540 grid when the region is the US, Canada, Latin America, or not set. That reaches US stations such as 610 kHz. A 9 kHz step stays selectable. Changing the step snaps the frequency onto the new grid. Digits without a point are kHz, so 610 then OK tunes 610 kHz. A point makes MHz, so 0, star, 610, OK tunes 0.610 MHz.
+
+MENU 0 3 9, **More tools**, opens the same list as launcher key 0. BACK from that list returns to the Tools menu. Launcher key 0 still opens it.
+
+Band scope Listen tunes the marker, or SIDE2 the strongest bar, and opens the speaker. A quiet channel is still heard. The cable `ui` line reports `listen=0` or `listen=1` and `lfreq`.
+
+BACK goes up one level. Lookout tools returns to More tools. The label picker returns to scan settings. Ferrite menus show OK on the left, UP in the center, and BACK on the right. OK on Battery Save opens the picker. Triangulate asks for a GPS fix only when the fix is missing. The GPS page, map scale, and distances follow Units. NMEA lines break after a comma. The cable `ui` readout includes hit counts, the heading arrow, and the map trail while the watch is dark. The map keeps a longer trail, labels hits when zoomed in, scales longitude by latitude, and draws major roads near a label pack. Map data is from OpenStreetMap.
+
+Unattended ignores 156.525. A busy carrier on that channel no longer chimes or counts as an alert. The summary lists every counted frequency, including one that is still open. The cable link keeps answering during the dark watch.
+
+The status-bar battery icon shows a small bolt while the pack is charging. The RT-950 Pro has no charger-present pin. PA1 is the pack voltage. Charging is inferred when that smoothed voltage rises steadily for a few minutes, and the bolt stays until the voltage falls and stays down. `ui status` reports `charging=0` or `charging=1` and the pack voltage in millivolts.
+
 ### Lookout v9
 
-v7 was flashed on the radio and mostly passed. v8 was checked on the radio. v9 still needs the radio checks in `TESTING.md`.
+v7 was flashed on the radio and mostly passed. v8 was checked on the radio. v9 was flashed and passed the smoke checks.
 
-Unattended settings add Screen on, default Off, and Dim under it. Screen on keeps the rotation on the lit screen. A tap opens the summary. BACK on the summary is Exit. OK asks before it restarts the watch. Hold BACK ends the watch from the dark screen and from the lit screen. The summary and the hit list show each frequency's hit count and open time. Left or Right sorts the summary. Digit 3 resets the running counts.
+Unattended settings add Screen dark, default Off, and Dim under it. Screen dark Off keeps the rotation on the lit screen. A tap opens the summary. BACK on the summary is Exit. OK listens to the selected station. Key 1 asks before it restarts the watch. Hold BACK ends the watch from the dark screen and from the lit screen. The summary and the hit list show each frequency's hit count and open time. Left or Right sorts the summary. Digit 3 resets the running counts.
 
 The Morse trainer shows four different letters. BACK from a MENU 0 4 9 tool returns to the Activity menu. On the RDS survey, OK starts the survey until UP or DOWN selects a station. Link `ui` samples stack free on the first UI pass, so a reading of 0 right after boot was the old 10-second sample, not an empty stack.
 
@@ -253,7 +287,7 @@ A setting picker shows a short line under the list for the highlighted choice. B
 | RDS survey | Start, Stop, or Open | Next | Back |
 | LoRa watch | Next | Next | Back |
 | Unattended | Start or Set | Next | Back |
-| Unattended, Screen on | Wake | Wake | Exit |
+| Unattended, lit watch | Pause | Pause | Exit |
 | Unattended summary | Restart | Exit | Exit |
 | Locations | Edit, Open, or Use | Next | Back |
 
@@ -395,7 +429,7 @@ After a restore, confirm the radio boots stock firmware and that a known repeate
 
 ## What was tested
 
-v7 was flashed on the radio and mostly passed. v8 was checked on the radio. v9 has been tested on the build machine. The v9 radio checks are still open.
+v7 was flashed on the radio and mostly passed. v8 was checked on the radio. v9 was flashed and passed the smoke checks. The v10 radio build was flashed and booted. v10.2 was flashed and passed the smoke checks. v10.2.1 has been tested on the build machine and has not been run on a radio.
 
 Tested on the build machine:
 
@@ -431,7 +465,7 @@ Until those checks are done, keep the backup, use a dummy load for any transmit 
 
 ## Risks
 
-- v7 and v8 were flashed on a radio. v9 has not. A firmware bug can still leave the radio unable to boot until you restore stock through the bootloader.
+- v7, v8, v9, the v10 radio build, and v10.2 were flashed on a radio. v10.2.1 has not. A firmware bug can still leave the radio unable to boot until you restore stock through the bootloader.
 - `flashdump.py` leaves the radio running the read-only reader. Flash Lookout or stock firmware before you expect the radio to transmit or scan.
 - The scanner can sit on public-safety, marine, and airband channels. Listening rules are yours. Lookout will not transmit there.
 - A scanner label is a band-plan guess. It is not a decode, and it is not a license to transmit.
@@ -466,13 +500,7 @@ Key 8 on the activity scan. Every tool is receive only. PTT still shows `receive
 
 **Console drop.** `tools/lookout_sync.py` reads the activity log and the event ring over the cable and writes `radtel.v1` JSON. The default path is `/var/lib/piconsole/cache/radtel_events.json`. The write is a temp file in that directory, then a rename. A status file `radtel_status.json` is written beside it. The schema is `docs/lookout-json-schema.md`. A sample with placeholder coordinates is `tools/fixtures/radtel_events.sample.json`. The pull is read-only: it does not write flash or config, and it does not key the transmitter. There is no root udev rule. A user systemd path unit watches `/dev/serial/by-id/*1a86*7523*` and runs the pull when that cable appears. If the serial device needs the dialout group, the one-time root command is `sudo usermod -aG dialout "$USER"`. This repository does not run that command, and it does not touch a Pi.
 
-Channel scans use Ferrite 0.9.20 dual scan (MENU 0 1 6) when the list spans both bands. The activity scanner stays a range scan: dual scan is a channel-list walk, and a range sweep does not fit that list.
-
-## Bugs and ideas
-
-Report Lookout bugs and ideas at [github.com/sagejw-svg/lookout/issues](https://github.com/sagejw-svg/lookout/issues). Only a bug that also happens on official Ferrite goes upstream to Ferrite. [Discussions](https://github.com/sagejw-svg/lookout/discussions) are for ideas and questions. Pull requests use a DCO sign-off under the PolyForm Noncommercial license. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Lookout Discord: https://discord.gg/e8VaTC8xrV
+Channel scans use Ferrite 0.9.21 dual scan (MENU 0 1 6) when the list spans both bands. The activity scanner stays a range scan: dual scan is a channel-list walk, and a range sweep does not fit that list.
 
 ## License
 

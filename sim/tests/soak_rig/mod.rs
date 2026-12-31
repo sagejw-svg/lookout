@@ -440,6 +440,7 @@ impl Ui {
         let app = &mut *self.app;
         extra.aprs.readings(self.dev.battery_mv, self.dev.mcu_temp, app.aprs_freq());
         let me = app.aprs_call();
+        let me = if ferrite_app::data::callsign_on_air(app.callsign()) { me } else { ferrite_ui::text::Buf::new() };
         extra.set_callsign(me.as_bytes());
         let send = app.aprs_sending();
         let paused = app.auto_tx_paused();

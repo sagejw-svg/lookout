@@ -191,7 +191,7 @@ fn ram_is_small() {
     // to 2456; the channel last used in the 8 most recent zones (CHAN-11.1: 6 bytes each), to 2504; the inbox's
     // pages counted once per data version (INBOX-6.2: 8 bytes), to 2512; the APRS settings' 70 cm frequency
     // (APRS-15.4: 2 bytes) and smart beaconing's preset and values (APRS-24.2: 8 bytes), 16 with padding, to 2528;
-    // 0 7 3 6's Auto (the RM-08's drive view: moving or not, and since when, 4 bytes) and Speaker mic gain in the
+    // four bytes since gone and Speaker mic gain in the
     // settings (VOX-15.4: 1 byte), 8 with padding, to 2536; the help card's page in a split help (HELP-3: Ferrite
     // XL's 16 px help over pages, 1 byte), 8 with padding, to 2544; the message card's message and its wait for
     // home (APRS-6.6: the sender, 10 bytes, the text, 67, and a flag), 80 with padding, to 2624; each VFO's mode per
@@ -227,7 +227,7 @@ fn ram_is_small() {
     // Lookout v5 keeps the RDS survey, drive-around readings and bearings on the App on the host: 912 bytes.
     // The radio keeps those rows in a static, so `App::new` does not build them on the UI task's stack.
     // User locations keep a place id on each of the 192 hits. The id pads each hit, 720 bytes in all.
-    // Host event ring, 21 records kept after the flash queue, so bring-up can still dump events.
+    // Host event ring, 13 records kept after the flash queue. Bring-up keeps 21, because it has no flash ring.
     // The ring sits in padding the earlier limit already allowed, and Scan WX plus the band-bar jump add the rest.
     // Session skips: 16 frequencies, 64 bytes.
     // Birdie search keeps the running candidates and the bring-up save flag: 80 bytes.
@@ -287,6 +287,47 @@ fn channel_mode_steps_and_zones() {
     t.tap(Key::VfoMem); // back to the VFO, unchanged
     assert!(!t.app.slot(0).on_channel());
     assert_eq!(t.freq(), 14_652_000);
+}
+
+/// v10.2.1: Calling is a Home zone. This store has no Phoenix, so Calling follows the last stored zone.
+#[test]
+fn calling_zone_follows_the_last_zone_on_home() {
+    let mut t = T::new();
+    t.tap(Key::VfoMem);
+    t.tap(Key::Right); // empty zone skipped, Repeaters
+    assert_eq!(t.app.slot(0).zone, 2);
+    t.tap(Key::Right);
+    assert_eq!(t.app.slot(0).zone, crate::chan::CALLING);
+    assert_eq!(t.app.slot(0).ch.unwrap().rx, 14_652_000);
+    assert_eq!(t.freq(), 14_652_000);
+    t.tap(Key::Up);
+    assert_eq!(t.app.slot(0).ch.unwrap().rx, 14_655_000);
+    t.tap(Key::Right);
+    assert_eq!(t.app.slot(0).zone, 0);
+}
+
+/// Calling sits immediately after a zone named Phoenix.
+#[test]
+fn calling_zone_follows_phoenix_on_home() {
+    static ZONES: [&[u8]; 3] = [b"Home", b"Phoenix", b"Travel"];
+    static CHANNELS: [Channel; 3] = [
+        channel(0, 0, 14_652_000, "Calling", DEFAULT_CFG),
+        channel(1, 1, 14_694_000, "North hill", DEFAULT_CFG),
+        channel(2, 2, 44_600_000, "UHF call", DEFAULT_CFG),
+    ];
+    let s = Table { zones: &ZONES, channels: &CHANNELS };
+    let mut t = T::new();
+    t.app.key_down(Key::VfoMem, t.t, &s);
+    t.app.key_up(Key::VfoMem, t.t + 100, &s);
+    t.app.key_down(Key::Right, t.t + 200, &s);
+    t.app.key_up(Key::Right, t.t + 300, &s);
+    assert_eq!(t.app.slot(0).zone, 1);
+    t.app.key_down(Key::Right, t.t + 400, &s);
+    t.app.key_up(Key::Right, t.t + 500, &s);
+    assert_eq!(t.app.slot(0).zone, crate::chan::CALLING);
+    t.app.key_down(Key::Right, t.t + 600, &s);
+    t.app.key_up(Key::Right, t.t + 700, &s);
+    assert_eq!(t.app.slot(0).zone, 2);
 }
 
 /// CHAN-11.1: ◀▶ back to a zone comes back on the channel last used there, not its first; the zone list's OK too.
@@ -614,6 +655,68 @@ fn menu_zero_and_status() {
 }
 
 #[test]
+fn nocall_is_not_a_callsign_on_the_air() {
+    assert!(!crate::data::callsign_on_air(b""));
+    assert!(!crate::data::callsign_on_air(b"NOCALL"));
+    assert!(!crate::data::callsign_on_air(b"NOCALL-7"));
+    assert!(crate::data::callsign_on_air(b"W6ABC"));
+    assert!(crate::data::callsign_missing(b"NOCALL"));
+    assert!(!crate::data::callsign_missing(b"VE7TEST"));
+    assert!(!crate::data::callsign_on_air(b"VE7TEST"));
+    assert_eq!(crate::screens::unattended::watch_freq(4), ferrite_core::freq::mhz(162) + 55_000);
+    assert_eq!(crate::screens::unattended::watch_freq(5), ferrite_core::freq::mhz(144) + 39_000);
+}
+
+#[test]
+fn simplex_vfo_drops_a_carried_shift_and_keeps_one_set_there() {
+    let mut t = T::new();
+    t.app.slots[0].cfg.offset = 60_000;
+    t.app.slots[0].vfo = ferrite_core::freq::mhz(147) + 12_000;
+    crate::screens::entry::tune_vfo(&mut t.app, 0, ferrite_core::freq::mhz(146) + 52_000);
+    assert_eq!(t.app.slots[0].cfg.offset, 0, "146.520 does not keep a carried +600");
+    assert_eq!(crate::screens::transmit::tx_freq(&t.app, 0), ferrite_core::freq::mhz(146) + 52_000);
+    t.app.slots[0].cfg.offset = 60_000; // set while already on 146.520
+    crate::screens::entry::tune_vfo(&mut t.app, 0, ferrite_core::freq::mhz(146) + 52_000);
+    assert_eq!(t.app.slots[0].cfg.offset, 60_000, "a shift set on this frequency stays");
+    t.app.slots[0].cfg.offset = -60_000;
+    t.app.slots[0].vfo = ferrite_core::freq::mhz(146) + 94_000;
+    crate::screens::entry::tune_vfo(&mut t.app, 0, ferrite_core::freq::mhz(146) + 52_000);
+    assert_eq!(t.app.slots[0].cfg.offset, 0);
+    t.app.slots[0].cfg.offset = 60_000;
+    t.app.slots[0].cfg.step = crate::slot::STEP_5K;
+    t.app.slots[0].vfo = ferrite_core::freq::mhz(146) + 60_000;
+    t.knob(-1);
+    assert_eq!(t.app.slots[0].vfo, ferrite_core::freq::mhz(146) + 59_500);
+    assert_eq!(t.app.slots[0].cfg.offset, 0, "a knob step onto simplex drops the carried shift");
+    let mut chip = ferrite_ui::text::Buf::<16>::new();
+    crate::slot::shift_chip(t.app.slot(0).cfg(), &mut chip);
+    assert_eq!(chip.as_bytes(), b"S");
+}
+
+#[test]
+fn safe_boot_digit_2_does_not_start_the_sweep() {
+    let mut t = T::new();
+    t.app.safe_boot = true;
+    t.app.screen = crate::screens::sigint::open_page(&mut t.app, 0);
+    assert!(matches!(t.app.screen(), Screen::ScanSig(s) if s.page == 16));
+    t.tap(Key::Digit(2));
+    assert!(matches!(t.app.screen(), Screen::ScanSig(s) if s.page == 16), "safe boot left the lock page");
+    t.tap(Key::Digit(2));
+    assert!(matches!(t.app.screen(), Screen::ScanSig(s) if s.page == 16), "second 2 started the scan");
+}
+
+/// A dimmed GPS position screen: the first short BACK leaves, it does not only wake the screen.
+#[test]
+fn dimmed_gps_position_short_back_leaves() {
+    let mut t = T::new();
+    t.app.open(Dest::GpsPosition);
+    assert_eq!(t.app.screen().name(), "GPS position");
+    t.app.lit |= 128; // lights::DIM
+    t.tap(Key::Exit);
+    assert_ne!(t.app.screen().name(), "GPS position", "short BACK only woke the screen");
+}
+
+#[test]
 fn hash_pauses_watch_while_a_watched_slot_receives() {
     let mut t = T::new();
     t.live.slots[1] = SlotLive { squelch_open: true, carrier: true, rssi: -90, ..Default::default() };
@@ -790,7 +893,7 @@ fn every_destination_draws() {
         t.app.open(dest);
         t.render(&mut fb);
         assert!(count_px(&fb, 20, 300, |c| c != BG) > 100, "{dest:?} drew nothing");
-        let mut b = ferrite_ui::text::Buf::<10>::new();
+        let mut b = ferrite_ui::text::Buf::<16>::new();
         t.app.screen().title(&t.app, &mut b);
         assert!(!b.is_empty(), "{dest:?}: no status bar name");
         if dest != Dest::Transmit {
@@ -799,7 +902,7 @@ fn every_destination_draws() {
         }
     }
     let ids: std::collections::BTreeSet<_> = ALL.iter().map(|d| d.info().2).collect();
-    assert_eq!(ids.len(), 73, "one inventory ID per destination ((B28 activity scan: MENU 0 4 9; B27 fox hunt: MENU 0 4 7; P1 talk permit: TONE-21; B26 ACARS: decision 454; B25 SSTV: decision 403; B11 FM broadcast: decision 352; groups and lists share D3; B16 weather radio removed: decision 63; C7 sensor reader: decision 75; D18-D20 approvals: decision 104; C5a contacts: decision 226; C3a sent beacons: APRS-53; C3b traffic: APRS-59; C3c map: APRS-60; C19 FM presets: decision 258; D25 finish the update: decision 333; B22 satellites: chapter 28a; A16b auto reply: APRS-57; A16c smart beacon: APRS-24.2)");
+    assert_eq!(ids.len(), 74, "one inventory ID per destination ((B29 more tools: MENU 0 3 9; B28 activity scan: MENU 0 4 9; B27 fox hunt: MENU 0 4 7; P1 talk permit: TONE-21; B26 ACARS: decision 454; B25 SSTV: decision 403; B11 FM broadcast: decision 352; groups and lists share D3; B16 weather radio removed: decision 63; C7 sensor reader: decision 75; D18-D20 approvals: decision 104; C5a contacts: decision 226; C3a sent beacons: APRS-53; C3b traffic: APRS-59; C3c map: APRS-60; C19 FM presets: decision 258; D25 finish the update: decision 333; B22 satellites: chapter 28a; A16b auto reply: APRS-57; A16c smart beacon: APRS-24.2)");
 }
 
 /// DISP-8: text contrast in every theme, as drawn (the harnesses' audit, its random walks and named states).

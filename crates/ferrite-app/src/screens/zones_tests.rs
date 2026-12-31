@@ -638,6 +638,8 @@ fn home_arrows_reach_local() {
     t.app.set_channel(0, 5, 0, &t.s); // Weather, the last zone
     t.app.go_home();
     t.tap(Key::Right);
+    assert_eq!(t.app.slot(0).zone, crate::chan::CALLING, "Calling follows the last stored zone");
+    t.tap(Key::Right);
     let l = *t.app.local();
     assert_eq!((t.app.slot(0).zone, t.app.slot(0).ch.map(|c| c.num)), (crate::local::LOCAL, l.num(0)));
     t.app.knob(1, t.t, &t.s);
@@ -650,7 +652,9 @@ fn home_arrows_reach_local() {
     t.tap(Key::Left); // Local turned off with the slot on it: the slot went to its channel's own zone
     t.app.set_channel(0, 5, 0, &t.s);
     t.tap(Key::Right);
-    assert_eq!(t.app.slot(0).zone, 0, "Local off: from the last zone round to the first");
+    assert_eq!(t.app.slot(0).zone, crate::chan::CALLING, "Local off: Calling follows the last stored zone");
+    t.tap(Key::Right);
+    assert_eq!(t.app.slot(0).zone, 0, "then round to the first zone");
 }
 
 /// CHAN-37 (decision 506): with no zones, the page lists the implicit zone, "No zone", with every channel (no

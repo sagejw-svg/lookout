@@ -115,6 +115,8 @@ pub struct State {
     pub floor: u8,
     pub heading: u16,
     pub peak: i16,
+    /// Heading, in degrees, where the current Yagi sweep heard its peak.
+    pub peak_deg: u16,
     pub sweep_at: u32,
     pub last_lat: i32,
     pub last_lon: i32,
@@ -153,6 +155,7 @@ impl State {
         floor: 8,
         heading: 0,
         peak: -127,
+        peak_deg: 0,
         sweep_at: 0,
         last_lat: 0,
         last_lon: 0,
@@ -201,6 +204,7 @@ fn radio_v5() -> *mut State {
             s.survey_khz = 8810;
             s.floor = 8;
             s.peak = -127;
+            s.peak_deg = 0;
             RADIO_V5_READY = true;
         }
         (*core::ptr::addr_of_mut!(RADIO_V5)).as_mut_ptr()
@@ -401,9 +405,11 @@ pub fn intersect(a: Bearing, b: Bearing) -> Option<(i32, i32)> {
 /// Standard US repeater input offset for an output frequency, in 10 Hz units. None if this is not a usual output.
 pub fn repeater_offset(out: Freq10) -> Option<i32> {
     // 600 kHz on 2 m, 1.6 MHz on 1.25 m, 5 MHz on 70 cm. Signs follow the common US plan.
-    if in_hz(out, 145_100_000, 145_500_000) || in_hz(out, 146_610_000, 147_390_000) {
+    // SoCal / ARRL 2 m: 146.61–146.97 and 145.11–145.49 take −600 kHz; 147.00–147.39 take +600 kHz.
+    // 147.60–147.99 are inputs or simplex, not outputs.
+    if in_hz(out, 145_110_000, 145_490_000) || in_hz(out, 146_610_000, 146_970_000) {
         Some(-60_000)
-    } else if in_hz(out, 147_600_000, 147_990_000) {
+    } else if in_hz(out, 147_000_000, 147_390_000) {
         Some(60_000)
     } else if in_hz(out, 223_000_000, 225_000_000) {
         Some(-160_000)
@@ -520,7 +526,9 @@ mod tests {
     #[test]
     fn repeater_offset_follows_the_us_plan() {
         assert_eq!(repeater_offset(mhz(146) + 94_000), Some(-60_000));
-        assert_eq!(repeater_offset(mhz(147) + 80_000), Some(60_000));
+        assert_eq!(repeater_offset(mhz(147) + 12_000), Some(60_000));
+        assert_eq!(repeater_offset(mhz(147) + 8_000), Some(60_000));
+        assert_eq!(repeater_offset(mhz(147) + 80_000), None);
         assert_eq!(repeater_offset(mhz(146) + 52_000), None);
         assert!(ham_tx(mhz(146) + 34_000));
         assert!(!ham_tx(mhz(156) + 80_000));

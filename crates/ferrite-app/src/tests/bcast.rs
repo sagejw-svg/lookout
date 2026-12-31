@@ -95,6 +95,11 @@ fn region_si_opts() {
     assert_eq!(flags(Region::LatinAmerica), 0);
     assert_eq!(flags(Region::Us), 0);
     assert_eq!(flags(Region::Philippines), SiOpts::DEEMPH_50 | SiOpts::MW_9K);
+    t.cmds();
+    t.app.set_region(None, false);
+    let unset = t.cmds().iter().find_map(|c| if let RadioCmd::SiOpts(o) = c { Some(o.flags) } else { None }).expect("SiOpts sent");
+    assert_eq!(unset & SiOpts::MW_9K, 0, "unset region seeks MW on 10 kHz");
+    assert_eq!(unset & SiOpts::DEEMPH_50, SiOpts::DEEMPH_50);
 }
 
 /// BCR-22: a second slot tuned in takes the broadcast; the first shows "WFM on B" until it is tuned out; when the

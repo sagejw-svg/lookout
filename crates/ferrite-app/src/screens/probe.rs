@@ -257,7 +257,7 @@ impl View for Probe {
         if self.count { "Frequency counter" } else { "Tone search" }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.count { b"Counter" } else { b"Search" });
     }
 

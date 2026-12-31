@@ -82,7 +82,7 @@ impl View for DtmfPad {
         if self.list { "DTMF memories" } else { "DTMF dialer" }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(if self.list { b"DTMF mem" } else { b"DTMF" });
     }
 

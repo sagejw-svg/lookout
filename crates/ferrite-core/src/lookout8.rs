@@ -23,6 +23,8 @@ pub struct State {
     pub peak_on: bool,
     pub wf_on: bool,
     pub centre: u32,
+    /// True after the spectrum has finished one pass of its bins.
+    pub swept: bool,
     pub geiger_lo: i16,
     pub geiger_hi: i16,
     pub geiger_at: u32,
@@ -45,6 +47,7 @@ impl State {
         peak_on: true,
         wf_on: true,
         centre: 0,
+        swept: false,
         geiger_lo: -110,
         geiger_hi: -60,
         geiger_at: 0,

@@ -25,6 +25,19 @@ pub type Name = ferrite_ui::text::Buf<16>;
 pub type ZoneId = u16;
 /// This zone number means "no zone" (CHAN-6).
 pub const NO_ZONE: ZoneId = 0xFFFF;
+/// Built-in Calling zone. Not stored, so saved zone numbers stay where they are.
+/// Home Left/Right stops here after a zone named Phoenix, or after the last stored zone.
+pub const CALLING: ZoneId = 0xFFFD;
+
+/// A zone name is Phoenix, ignoring case and trailing spaces.
+pub fn phoenix_name(name: &[u8]) -> bool {
+    let mut end = name.len();
+    while end > 0 && (name[end - 1] == 0 || name[end - 1] == b' ') {
+        end -= 1;
+    }
+    let name = &name[..end];
+    name.len() == 7 && name.iter().zip(b"Phoenix").all(|(a, b)| a.eq_ignore_ascii_case(b))
+}
 /// CHAN-37 (decision 506): with no zones on the radio, every channel is in one implicit zone, "No zone"
 /// ([`NO_ZONE`]), for every purpose: V/M, ◀▶ on home, the browser, the zones page and scans. With a zone made,
 /// channels in no zone are reached as before (the browser's All, by number).
@@ -190,16 +203,21 @@ pub trait ChannelStore {
     fn zones(&self) -> ZoneId;
     /// A zone's name, None if it doesn't exist. By value: the firmware's store reads it from SPI flash.
     fn zone_name(&self, zone: ZoneId) -> Option<Name>;
+    /// The first zone named Phoenix. Home puts Calling just after it.
+    fn phoenix_zone(&self) -> Option<ZoneId> {
+        (0..self.zones()).find(|&z| self.zone_name(z).is_some_and(|n| phoenix_name(n.as_bytes())))
+    }
     /// Whether zone `zone` exists, without reading its record (CHAN-29.2): a list asks it of every zone, many times a
     /// redraw.
     fn has_zone(&self, zone: ZoneId) -> bool {
-        zone < self.zones()
+        zone == CALLING || zone < self.zones()
     }
     /// A zone's name for display: `none` for no zone, `missing` when it doesn't exist.
     fn zone_label(&self, zone: ZoneId, none: &[u8], missing: &[u8]) -> Name {
         match self.zone_name(zone) {
             _ if zone == NO_ZONE => Name::from(none),
             _ if zone == crate::local::LOCAL => Name::from(b"Local".as_slice()), // CHAN-34
+            _ if zone == CALLING => Name::from(b"Calling".as_slice()),
             Some(n) => n,
             None => Name::from(missing),
         }
@@ -387,14 +405,14 @@ impl ChannelStore for NoChannels {
     fn zones(&self) -> ZoneId {
         0
     }
-    fn zone_name(&self, _: ZoneId) -> Option<Name> {
-        None
+    fn zone_name(&self, zone: ZoneId) -> Option<Name> {
+        (zone == CALLING).then(|| Name::from(b"Calling".as_slice()))
     }
-    fn zone_len(&self, _: ZoneId) -> u16 {
-        0
+    fn zone_len(&self, zone: ZoneId) -> u16 {
+        if zone == CALLING { crate::screens::lookout10::calling_len() } else { 0 }
     }
-    fn zone_at(&self, _: ZoneId, _: u16) -> Option<Channel> {
-        None
+    fn zone_at(&self, zone: ZoneId, i: u16) -> Option<Channel> {
+        (zone == CALLING).then(|| crate::screens::lookout10::calling_channel(i)).flatten()
     }
     fn count(&self) -> u16 {
         0
@@ -412,12 +430,21 @@ impl ChannelStore for Table<'_> {
         self.zones.len() as ZoneId
     }
     fn zone_name(&self, zone: ZoneId) -> Option<Name> {
+        if zone == CALLING {
+            return Some(Name::from(b"Calling".as_slice()));
+        }
         self.zones.get(zone as usize).map(|z| Name::from(z))
     }
     fn zone_len(&self, zone: ZoneId) -> u16 {
+        if zone == CALLING {
+            return crate::screens::lookout10::calling_len();
+        }
         self.channels.iter().filter(|c| c.zone == zone).count() as u16
     }
     fn zone_at(&self, zone: ZoneId, i: u16) -> Option<Channel> {
+        if zone == CALLING {
+            return crate::screens::lookout10::calling_channel(i);
+        }
         self.channels.iter().filter(|c| c.zone == zone).nth(i as usize).copied()
     }
     fn count(&self) -> u16 {

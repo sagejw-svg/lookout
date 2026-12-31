@@ -247,6 +247,8 @@ pub struct FlashStore<N: Nor, D: Data> {
     /// The records not in flash yet (see the module comment).
     pub extra: D,
     pub(crate) zones: Cell<ZoneId>,
+    /// First zone named Phoenix, or [`NO_ZONE`] when none. Home reads this instead of every zone name.
+    phoenix: Cell<ZoneId>,
     /// Decision 333 ([`crate::members`]): the member lists of the slots' zones, the zones the slots are on,
     /// the channels in all and in no zone, each zone's (and which zone sectors wait for theirs, a bit each, since
     /// when), and where the last page through flash ended (all channels, and a zone).
@@ -379,6 +381,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 f => |q| Flash::init(q, nor),
                 extra => extra,
                 zones: Cell::new(0),
+                phoenix: Cell::new(NO_ZONE),
                 lists: RefCell::new([Members::empty(FREE), Members::empty(FREE), Members::empty(FREE)]),
                 scan_zone: RefCell::new(Members::empty(FREE)),
                 scan_zone_ver: Cell::new(0),
@@ -481,14 +484,19 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         {
             // In a block: the buffers aren't kept across the waits below (they would grow the UI task).
             let mut n = 0;
+            let mut phoenix = NO_ZONE;
             let mut z = [0u8; ZONE_LEN];
             for k in 0..MAX_ZONES {
                 self.f.raw_read(zone_addr(k), &mut z)?;
-                if zone_decode(&z).is_some() {
+                if let Some((name, _)) = zone_decode(&z) {
                     n = k + 1;
+                    if phoenix == NO_ZONE && ferrite_app::chan::phoenix_name(name.as_bytes()) {
+                        phoenix = k;
+                    }
                 }
             }
             self.zones.set(n);
+            self.phoenix.set(phoenix);
         }
         // Decision 333: the channels counted, each zone's count checked against its record (a wrong one is
         // written again once things are quiet); the slots' lists are built when the App names their zones.
@@ -1284,11 +1292,14 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         while addr + EV as u32 <= end {
             if self.f.read(addr, &mut raw).is_ok() {
                 if let Some(ev) = ferrite_core::sigint::Event::unpack(&raw) {
-                    any = true;
+                    // Newest sequence wins, including across the 0x8000 wrap. The first record always counts:
+                    // `any` used to be set before this test, so once every seq was past 0x8000 the head stayed
+                    // at the start of the ring and every later append landed on a used slot.
                     if !any || ev.seq == best_seq || ev.seq.wrapping_sub(best_seq) < 0x8000 {
                         best_seq = ev.seq;
                         best_at = addr;
                     }
+                    any = true;
                 }
             }
             addr += EV as u32;
@@ -1334,9 +1345,22 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             return;
         }
         if head[..4] == MAGIC_V1 {
-            let mut v1 = [0u8; 4096];
-            if self.f.read(ferrite_core::layout::CONFIG_FREE.start, &mut v1).is_ok() {
-                app.sigint.unpack(&v1);
+            // One record at a time. A 4 KB stack frame here overflowed the UI task on a first boot.
+            let n = u16::from_le_bytes([head[4], head[5]]) as usize;
+            if n <= 48 {
+                app.sigint.begin_v1();
+                let mut rec = [0u8; 24];
+                let mut ok = true;
+                for i in 0..n {
+                    if self.f.read(ferrite_core::layout::CONFIG_FREE.start + 8 + (i * 24) as u32, &mut rec).is_err() {
+                        ok = false;
+                        break;
+                    }
+                    app.sigint.load_v1_record(i, &rec);
+                }
+                if ok {
+                    app.sigint.finish_load(n as u16);
+                }
             }
         } else if head[..4] == MAGIC || head[..4] == MAGIC_V2 {
             let rec_len = if head[..4] == MAGIC_V2 { REC_V2 } else { REC };
@@ -1704,11 +1728,26 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         }
         // SAFETY: the pointer was taken from the App that queued this write, and that App outlives the job.
         let prefs = unsafe { &mut *prefs };
-        prefs.gen = prefs.gen.wrapping_add(1);
+        // Write the copy that is not the newer valid one. Generation advances only after the new copy
+        // reads back, so a failed write cannot erase the only good copy on the retry.
+        let mut a = [0u8; PREFS_LEN];
+        let mut b = [0u8; PREFS_LEN];
+        let a_ok = self.f.read(PREFS_A, &mut a).is_ok() && ferrite_core::sigint::Prefs::prefs_ok(&a);
+        let b_ok = self.f.read(PREFS_B, &mut b).is_ok() && ferrite_core::sigint::Prefs::prefs_ok(&b);
+        let (dest, base_gen) = match (a_ok, b_ok) {
+            (true, true) => {
+                let ga = u16::from_le_bytes([a[144], a[145]]);
+                let gb = u16::from_le_bytes([b[144], b[145]]);
+                if ga >= gb { (PREFS_B, ga) } else { (PREFS_A, gb) }
+            }
+            (true, false) => (PREFS_B, u16::from_le_bytes([a[144], a[145]])),
+            (false, true) => (PREFS_A, u16::from_le_bytes([b[144], b[145]])),
+            (false, false) => (PREFS_A, 0),
+        };
+        let was = prefs.gen;
+        prefs.gen = base_gen.wrapping_add(1);
         let mut buf = [0u8; PREFS_LEN];
         prefs.pack_prefs(&mut buf);
-        // Write the copy that is not the newer one, so a cut leaves the previous copy intact.
-        let dest = if prefs.gen % 2 == 0 { PREFS_A } else { PREFS_B };
         let wrote = self.f.erase(dest).is_ok() && self.f.program(dest, &buf).is_ok();
         let mut back = [0u8; PREFS_LEN];
         let read = wrote && self.f.read(dest, &mut back).is_ok() && back == buf && ferrite_core::sigint::Prefs::prefs_ok(&back);
@@ -1716,6 +1755,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             prefs.probe_rw = if read { 1 } else { 2 };
         }
         if !read {
+            prefs.gen = was;
             prefs.dirty = true;
         } else {
             let mut now = [0u8; PREFS_LEN];
@@ -1767,9 +1807,26 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         if at < RING_SPI || at + EV as u32 > end {
             at = RING_SPI;
         }
-        if at % 4096 == 0 {
-            // Wrapping onto a sector drops the events that sector held.
-            if self.f.erase(at).is_err() {
+        // A slot that is not blank is a torn write or a head left on a used record. Skip to the next
+        // blank slot; a sector boundary still erases, which drops the events that sector held.
+        let mut hops = 0u32;
+        loop {
+            if at < RING_SPI || at + EV as u32 > end {
+                at = RING_SPI;
+            }
+            if at % 4096 == 0 {
+                if self.f.erase(at).is_err() {
+                    return false;
+                }
+                break;
+            }
+            let mut slot = [0u8; EV];
+            if self.f.read(at, &mut slot).is_ok() && slot.iter().all(|&b| b == 0xFF) {
+                break;
+            }
+            at += EV as u32;
+            hops += 1;
+            if hops > RING_SECTORS * EV_PER_SECTOR {
                 return false;
             }
         }
@@ -2393,6 +2450,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
     /// zone as on a new radio.
     fn wipe(&self) -> Result {
         self.zones.set(0);
+        self.phoenix.set(NO_ZONE);
         for r in [CHANNELS, ZONES, PRESETS, APRS, EVENT_LOG, TRIMS, WAYPOINTS, CONTACTS, HEARD, MESSAGES, SATELLITES, PAGER_NAMES] {
             for s in r.step_by(SECTOR as usize) {
                 if !self.f.blank(s, SECTOR)? {
@@ -2495,6 +2553,9 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         } else if let Some((name, cfg)) = self.read_zone(z) {
             self.write_zone(z, name.as_bytes(), &cfg)?; // its count, 0 now
         }
+        if self.phoenix.get() == z {
+            self.note_phoenix();
+        }
         Ok(())
     }
 
@@ -2502,7 +2563,26 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
     fn write_zone(&self, z: ZoneId, name: &[u8], cfg: &ZoneCfg) -> Result {
         self.put_rec(zone_addr(z), &zone_encode(name, cfg, self.counts.get(z)))?;
         self.cver.set(self.cver.get().wrapping_add(1)); // its priority channels and resume rule: a scan running takes them
+        self.note_phoenix_name(z, name);
         Ok(())
+    }
+
+    /// Keep the first Phoenix zone without reading every name on each zone write.
+    fn note_phoenix_name(&self, z: ZoneId, name: &[u8]) {
+        if ferrite_app::chan::phoenix_name(name) {
+            let cur = self.phoenix.get();
+            if cur == NO_ZONE || z < cur {
+                self.phoenix.set(z);
+            }
+        } else if self.phoenix.get() == z {
+            self.note_phoenix();
+        }
+    }
+
+    /// Remember the first zone named Phoenix. Used when the remembered zone is renamed or deleted.
+    fn note_phoenix(&self) {
+        let found = (0..self.zones.get()).find(|&z| self.read_zone(z).is_some_and(|(n, _)| ferrite_app::chan::phoenix_name(n.as_bytes())));
+        self.phoenix.set(found.unwrap_or(NO_ZONE));
     }
 
     fn new_zone(&self, name: &[u8], cfg: &ZoneCfg) -> Result {
@@ -2512,6 +2592,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         }
         self.write_zone(z, name, cfg)?;
         self.zones.set(z + 1);
+        self.note_phoenix_name(z, name);
         Ok(())
     }
 
@@ -2995,7 +3076,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             // APRS-13.2: ours that failed or was cancelled goes again as a new message (the old one stays as it ended).
             Op::ResendMessage(i) => match self.message(i) {
                 Some(m) if !m.inbound && matches!(m.state, MsgState::Failed | MsgState::Cancelled) => {
-                    let ok = self.extra.callsign().is_some_and(|c| ferrite_app::data::ax25_call_ok(c.as_bytes())) && self.extra.send_room();
+                    let ok = self.extra.callsign().is_some_and(|c| ferrite_app::data::callsign_on_air(c.as_bytes())) && self.extra.send_room();
                     ok && self.message_in(false, m.peer.as_bytes(), m.text.as_bytes(), 0) && self.extra.request(Op::Queue(m.peer, m.text))
                 }
                 _ => false,
@@ -3004,7 +3085,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 let d = self.draft.get();
                 // APRS-8: a callsign to send as, someone to send to, something to say; APRS-13.3: room to try it
                 // (checked before it is saved, so none is left pending for ever).
-                let ok = self.extra.callsign().is_some_and(|c| ferrite_app::data::ax25_call_ok(c.as_bytes())) && !d.to.is_empty() && !d.text.is_empty() && self.extra.send_room(); // SETUP-13
+                let ok = self.extra.callsign().is_some_and(|c| ferrite_app::data::callsign_on_air(c.as_bytes())) && !d.to.is_empty() && !d.text.is_empty() && self.extra.send_room(); // SETUP-13
                 if ok && self.message_in(false, d.to.as_bytes(), d.text.as_bytes(), 0) {
                     // The APRS task tries it.
                     self.extra.request(Op::Queue(Buf::from(d.to.as_bytes()), d.text));
@@ -3239,7 +3320,15 @@ impl<N: Nor, D: Data> ChannelStore for FlashStore<N, D> {
         self.zones.get()
     }
 
+    fn phoenix_zone(&self) -> Option<ZoneId> {
+        let z = self.phoenix.get();
+        (z != NO_ZONE).then_some(z)
+    }
+
     fn zone_name(&self, zone: ZoneId) -> Option<Name> {
+        if zone == ferrite_app::chan::CALLING {
+            return Some(Name::from(b"Calling".as_slice()));
+        }
         if zone >= self.zones.get() {
             return None;
         }
@@ -3261,6 +3350,9 @@ impl<N: Nor, D: Data> ChannelStore for FlashStore<N, D> {
     }
 
     fn zone_len(&self, zone: ZoneId) -> u16 {
+        if zone == ferrite_app::chan::CALLING {
+            return ferrite_app::screens::lookout10::calling_len();
+        }
         if zone == ALL || zone == FREE {
             return 0;
         }
@@ -3278,6 +3370,9 @@ impl<N: Nor, D: Data> ChannelStore for FlashStore<N, D> {
     }
 
     fn zone_at(&self, zone: ZoneId, i: u16) -> Option<Channel> {
+        if zone == ferrite_app::chan::CALLING {
+            return ferrite_app::screens::lookout10::calling_channel(i);
+        }
         if zone == ALL || zone == FREE {
             return None;
         }

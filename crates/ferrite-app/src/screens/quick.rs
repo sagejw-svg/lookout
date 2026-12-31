@@ -109,20 +109,16 @@ impl View for Quick {
 
     fn hints(self, app: &App) -> Hints {
         if bcast(app) {
-            return if self.row == 0 || self.row >= FM_ROWS {
-                hints!(UD "Move", "OK" "Open", "BACK" "Back")
-            } else {
-                hints!(UD "Move", "Knob" "Change", "BACK" "Back")
-            };
+            return hints!("OK" "Open", "UP" "Move", "BACK" "Back");
         }
         if app.undo.is_some() {
-            hints!("Knob" "Change", "*" "Undo", "BACK" "Back")
+            hints!("OK" "Open", "*" "Undo", "BACK" "Back")
         } else if self.row == 9 {
-            hints!(UD "Move", "OK" "Open", "BACK" "Back")
+            hints!("OK" "Open", "UP" "Move", "BACK" "Back")
         } else if QUICK[self.row as usize] == Item::Tones && heard(app) != 0 {
-            hints!(UD "Move", "OK" "Use heard", "BACK" "Back")
+            hints!("OK" "Use heard", "UP" "Move", "BACK" "Back")
         } else {
-            hints!(UD "Move", "Knob" "Change", "BACK" "Back")
+            hints!("OK" "Open", "UP" "Move", "BACK" "Back")
         }
     }
 }

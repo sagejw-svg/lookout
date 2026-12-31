@@ -407,3 +407,58 @@ fn boxes_whole() {
         assert_eq!(t.px(158, 159, ferrite_ui::gfx::SURFACE), w - 18, "a clear row under the bar");
     }
 }
+
+/// US MW defaults to 10 kHz on the 530/540 grid, so UP from 530 reaches 610. 9 kHz stays selectable and
+/// changing the step snaps onto that step's grid. Digits without a point are kHz; a point makes MHz.
+#[test]
+fn mw_us_ten_khz_reaches_610() {
+    let mut t = open(255);
+    for d in [5, 3, 0] {
+        t.tap(Key::Digit(d));
+    }
+    t.shows("Go to 530 kHz");
+    t.tap(Key::Menu);
+    assert_eq!((t.app.set.hf.freq, t.app.set.hf.step), (53_000, 3));
+    t.reads("step=\"10 kHz\"");
+    for _ in 0..8 {
+        t.tap(Key::Up);
+    }
+    assert_eq!(t.app.set.hf.freq, 61_000, "530 kHz with a 10 kHz step reaches 610");
+    t.tap(Key::Right);
+    assert_eq!(t.app.set.hf.step, 2);
+    t.reads("step=\"9 kHz\"");
+    assert_eq!(t.app.set.hf.freq, 61_200, "changing to 9 kHz snaps 610 onto 612");
+    t.tap(Key::Left);
+    assert_eq!((t.app.set.hf.step, t.app.set.hf.freq), (3, 61_000));
+    t.reads("step=\"10 kHz\"");
+    t.tap(Key::Digit(0));
+    t.tap(Key::Star);
+    t.tap(Key::Digit(6));
+    t.tap(Key::Digit(1));
+    t.tap(Key::Digit(0));
+    t.shows("Go to 0.610 MHz");
+    t.tap(Key::Menu);
+    assert_eq!(t.app.set.hf.freq, 61_000);
+}
+
+/// A region that uses 9 kHz still opens MW on 9 kHz. An unset region uses the US 10 kHz step.
+#[test]
+fn mw_step_follows_region() {
+    let mut t = open(255);
+    t.app.set_region(Some(ferrite_core::txplan::Region::Europe), false);
+    for d in [5, 3, 0] {
+        t.tap(Key::Digit(d));
+    }
+    t.tap(Key::Menu);
+    assert_eq!((t.app.set.hf.step, t.app.set.hf.freq), (2, 53_100));
+    t.reads("step=\"9 kHz\"");
+    let mut t = open(255);
+    t.app.set_region(None, false);
+    for _ in 0..5 {
+        t.tap(Key::Side(1));
+    }
+    t.reads("band=\"MW\"");
+    t.reads("step=\"10 kHz\"");
+    assert_eq!(t.app.set.hf.step, 3);
+    assert_eq!(t.app.set.hf.freq % 1_000, 0, "unset MW starts on the 10 kHz grid");
+}

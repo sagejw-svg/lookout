@@ -493,3 +493,69 @@ fn listens_in_the_slots_mode() {
     t.open(Dest::BandScope);
     assert_eq!(sc(&t).mode, 0);
 }
+
+/// Leaving Listen must not latch monitor or change the slot squelch.
+#[test]
+fn leaving_listen_restores_monitor_and_squelch() {
+    let mut t = open();
+    let sq = t.app.slot(t.app.active()).cfg().squelch;
+    assert_eq!(t.app.monitor, 0);
+    sweep(&mut t, 5, 90, 1, false);
+    t.tap(Key::Side(1));
+    assert_eq!(sc(&t).listen, 1);
+    assert_eq!(t.app.monitor, 0, "Listen latched monitor");
+    t.tap(Key::Exit);
+    assert_eq!(sc(&t).listen, 0);
+    t.tap(Key::Exit);
+    assert_eq!(t.name(), "Home");
+    assert_eq!(t.app.monitor, 0, "Home monitor after Listen");
+    assert_eq!(t.app.slot(t.app.active()).cfg().squelch, sq, "squelch changed");
+    assert!(!t.texts().contains("MON"), "Home shows MON after Listen");
+
+    // OK while listening is an exit too.
+    let mut t = open();
+    sweep(&mut t, 5, 90, 1, false);
+    t.tap(Key::Side(1));
+    t.tap(Key::Menu);
+    assert_eq!(t.name(), "Home");
+    assert_eq!(t.app.monitor, 0, "OK while listening latched monitor");
+    assert!(!t.texts().contains("MON"), "Home shows MON after OK from Listen");
+
+    // A monitor that was already on stays on. Listen does not clear it, and leaving puts it back.
+    let mut t = open();
+    t.app.go_home();
+    t.tap(Key::Side(1));
+    assert_eq!(t.app.monitor, 1);
+    t.open(Dest::BandScope);
+    sweep(&mut t, 5, 90, 1, false);
+    t.tap(Key::Side(1));
+    t.tap(Key::Exit);
+    t.tap(Key::Exit);
+    assert_eq!(t.name(), "Home");
+    assert_eq!(t.app.monitor, 1, "entry monitor was not restored");
+}
+
+/// SIDE1 Listen reports listen=1 and the marker frequency. SIDE1 again reports listen=0.
+#[test]
+fn listen_is_in_the_ui_report() {
+    let mut t = open();
+    sweep(&mut t, 5, 90, 1, false);
+    let idle = t.ui();
+    let line = idle.lines().find(|l| l.starts_with("scope centre=")).unwrap_or("");
+    assert!(line.contains(" listen=0 "), "{line}");
+    assert!(line.contains(" lfreq=0.00000"), "{line}");
+    t.tap(Key::Side(1));
+    let marker = sc(&t).marker;
+    let freq = scope::bar_freq(t.app.radio.centre, scope::step_of(&t.app), scope::bars_n(&t.app), marker as i32);
+    let ui = t.ui();
+    let line = ui.lines().find(|l| l.starts_with("scope centre=")).unwrap_or("");
+    assert!(line.contains(" listen=1 "), "{line}");
+    let mut want = String::from(" lfreq=");
+    let _ = std::fmt::Write::write_fmt(&mut want, format_args!("{}.{:05}", freq / 100_000, freq % 100_000));
+    assert!(line.contains(&want), "{line} {want}");
+    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::ScopeListen { freq: f, .. } if *f == freq)));
+    t.tap(Key::Side(1));
+    let ui = t.ui();
+    let line = ui.lines().find(|l| l.starts_with("scope centre=")).unwrap_or("");
+    assert!(line.contains(" listen=0 "), "{line}");
+}

@@ -2,7 +2,7 @@
 
 Do these in order on the first day with a real RT-950 Pro. Stop at the first failure. Keep the whole-chip backup and the stock firmware file until every step passes.
 
-v7 was flashed on the radio and mostly passed. v8 was checked on the radio. These steps are the hardware check for this build. v9 still needs the radio checks at the end of this file.
+v7 was flashed on the radio and mostly passed. v8 was checked on the radio. v9 was flashed and passed the smoke checks. The v10 radio build was flashed and booted. These steps are the hardware check for this build. v10.2 passed the smoke checks. v10.2.1 has not been run on a radio.
 
 ## 1. Flash the bring-up image
 
@@ -128,7 +128,7 @@ Open `tools/lookout_live.html` in Chrome or Edge. Connect the cable, or pair Blu
 
 Keep Bluetooth off except while syncing or viewing. The module advertises whenever it is powered.
 
-Console 0.9.20 installs an unsigned `.ffw` under Advanced when Allow unsigned files is ticked. This tree is based on Ferrite 0.9.20, so the boot line and the image version read 0.9.20. Channel scans that span both bands can use Dual scan at MENU 0 1 6. The activity scanner still uses the range scan.
+Console 0.9.21 installs an unsigned `.ffw` under Advanced when Allow unsigned files is ticked. This tree is based on Ferrite 0.9.21, so the boot line and the image version read 0.9.21. Channel scans that span both bands can use Dual scan at MENU 0 1 6. The activity scanner still uses the range scan.
 
 On boot, a Lookout image shows LOOKOUT, the build line, and the callsign. The radar sweep and waterfall move for 1.5 s. The backlight stays off until that first frame is fully painted, then stays steady. The screen must not blink or go blank between frames. The waterfall along the bottom must be a clean strip, not overlapping blocks. The owner card still replaces that screen when 0 7 3 3 selects it. A user boot picture still shows after the logo when 0 7 3 3 selects Picture. Hold EXIT through the boot screen: the scanner stays locked.
 
@@ -144,7 +144,7 @@ Use the antenna. Transmit only on amateur frequencies, into a dummy load when yo
 
 ### Listen on hit
 
-Listen on hit starts On. MENU 0 4 9 1, key 6, move to Listen. Left or Right turns it Off. Hang is the row under it, 1 to 10 seconds, default 3. On an analog hit the scan stops and the speaker opens with the slot volume and squelch. It stays while the signal is there, then the hang, then the scan resumes. A LoRa, DSC, APRS, or birdie hit still pauses and stays quiet. The overnight dark screen stays quiet unless Tools > Unattended, Listen dark is On. Listen dark starts On in the personal build and Off in the public build. Upgrading keeps a saved On or Off. With it on, real hits play and FM broadcast does not. The unattended RDS survey keeps the SI4732 muted. While the scan is paused or listening on a hit, the top-left key or key 1 continues the scan. On a hit, UP, `#`, or Down skips that hit and resumes. Key 6 on a hit skips that frequency for the rest of the session only. The hint bar shows `OK Cont`, `UP Skip`, and `BACK Exit`. The link `ui` line `sess n=` counts session skips.
+Listen on hit starts On. MENU 0 4 9 1, key 6, move to Listen. Left or Right turns it Off. Hang is the row under it, 1 to 10 seconds, default 3. On an analog hit the scan stops and the speaker opens with the slot volume and squelch. It stays while the signal is there, then the hang, then the scan resumes. A LoRa, DSC, APRS, or birdie hit still pauses and stays quiet. The overnight dark screen stays quiet unless Tools > Unattended, Listen dark is On. Listen dark starts Off. A saved copy from before v10.1 is migrated once to Off. With it on, real hits play and FM broadcast does not. The unattended RDS survey keeps the SI4732 muted. While the scan is paused or listening on a hit, the top-left key or key 1 continues the scan. On a hit, UP, `#`, or Down skips that hit and resumes. Key 6 on a hit skips that frequency until the next scan restart or power cycle. Key 7 skips it for good. The hint bar shows `OK Cont`, `UP Skip`, and `BACK Exit`. The link `ui` line `sess n=` counts session skips.
 
 ### Soft keys
 
@@ -158,7 +158,7 @@ Scan WX starts Off. MENU 0 4 9 1, key 6, move to Scan WX, Left or Right turns it
 
 ### NOAA receive
 
-Tune a NOAA weather frequency for the place you are in. For the **Bradley, CA** pack, that is 162.550, and also 162.450 and 162.525 where those transmitters reach.
+Tune a NOAA weather frequency for the place you are in. For the **Bradley, CA** pack, centered on Bradley, CA, that is 162.550, and also 162.450 and 162.525 where those transmitters reach.
 
 Pass: the speaker opens on the weather broadcast, or the activity scan stops on that frequency and labels it.
 
@@ -182,7 +182,7 @@ Fail: confirm DTMF decode is on and the signal is strong enough to open the sque
 
 ### Airband
 
-Listen on a local airband frequency in AM. With the **Bradley, CA** pack, PRB CTAF is 123.000 and PRB ASOS is 120.125. KIC CTAF is 122.900.
+Listen on a local airband frequency in AM. With the **Bradley, CA** pack, centered on Bradley, CA, PRB CTAF is 123.000 and PRB ASOS is 120.125. KIC CTAF is 122.900.
 
 Pass: the radio receives AM on that frequency. The activity scan can stop there and label it. PTT is refused.
 
@@ -212,11 +212,12 @@ From home, wait one second, then short BACK. The Lookout launcher opens. Key 8 o
 
 - RDS survey: launcher key 4. With no station selected, OK or key 1 starts the survey. UP or DOWN selects a station, and OK then opens that station. Start it with the active slot on a ham channel such as 147.885, not only with a slot already on broadcast FM. The survey must keep walking through 89.1 and reach 108. The survey keeps the SI4732 on by itself. A local FM station should show a name when the SI4732 has RDS. The HD flag is a hint only. The link `ui` line `si4732` shows whether the chip is on and the frequency it is tuned to.
 - Triangulation: OK starts logging RSSI with the GPS fix. The estimate needs a fix and more than one reading.
-- Yagi bearing: Left/Right sets the heading. OK sweeps for the peak.
-- DSC watch: the screen says activity only and never transmit marine. A carrier on 156.525 should alert.
+- Yagi bearing: Left/Right sets the heading. OK sweeps for the peak. The compass arrow follows the heading. Before a peak the line says `no peak yet` and a dim hollow tick sits on the heading. After a peak the amber tick marks the peak bearing.
+- HF MW: MENU 0 3 3, then SIDE1 to MW, or type 530 and OK. On a US radio, and on a radio whose region is not set, the step shows 10 kHz. From 530 kHz, UP eight times reaches 610 kHz. RIGHT selects 9 kHz and the frequency snaps onto that grid. LEFT returns to 10 kHz and snaps back. Digits without a point are kHz: 610 then OK. A point makes MHz: 0, star, 610, OK is 0.610 MHz.
+- DSC watch: the screen says activity only and never transmit marine. A carrier on 156.525 shows Activity heard. The soft-key bar stays visible.
 - Repeater save: after a repeater hit, OK saves a memory. No tone shows `no tone heard`.
 - Overnight: OK blanks the screen. A key shows the morning summary.
-- Unattended: launcher, key 8. The settings show Start, Scan WX, Listen dark, Power-up, Dwell, Stop at, Duty, Screen on, and Dim. Screen on and Dim start Off. OK on Start blanks the screen and starts the rotation. The link `ui` line shows `unattended on=1`. A long BACK ends the watch and shows the summary. A tap on the dark screen also opens the summary. BACK on that summary is labeled Exit. OK is labeled Restart and asks before the watch starts again. The list shows full frequencies, band labels, hit counts, and open time, and it leaves out band edges and 0 s hits. Left or Right switches the sort between count and time. Digit 3 resets the counts. Turn Screen on: the rotation stays lit, the screen shows the step, frequency, RSSI, dwell, and hit counts, and `Hold BACK: Exit`. The backlight timeout must not blank it. Dim lowers the backlight. A long BACK still ends the lit watch. PTT must not key. Scan WX off skips the NOAA step. On the personal build, Power-up starts On: after boot the screen counts down 3 seconds, and any key cancels. The public build leaves Power-up Off. A bring-up summary says the log is not saved.
+- Unattended: launcher, key 8. The settings show Start, Scan WX, Listen dark, Power-up, Dwell, Stop at, Duty, Screen dark, and Dim. Listen dark and Screen dark start Off. Dim starts On. OK on Start keeps the screen lit and starts the rotation. The link `ui` line shows `unattended on=1`. A long BACK ends the watch and shows the summary. A tap on the dark screen also opens the summary. BACK on that summary is labeled Exit. OK is labeled Restart and asks before the watch starts again. The list shows full frequencies, band labels, hit counts, and open time, and it leaves out band edges and 0 s hits. Left or Right switches the sort between count and time. Digit 3 resets the counts. The lit rotation shows the frequency, band, signal bar, activity strip, last hits, totals, elapsed time, pass count, GPS, and battery, and the hint bar shows Pause and Exit. The backlight timeout must not blank it. Dim lowers the backlight. Screen dark On blanks the watch. A long BACK still ends the lit watch. PTT must not key. Scan WX off skips the NOAA step. On the personal build, Power-up starts On: after boot the screen counts down 3 seconds, and any key cancels. The public build leaves Power-up Off. A bring-up summary says the log is not saved.
 - MENU 0 4 9: open scan settings, GPS, birdie search, and Close Call settings. BACK returns to the Activity menu, not the running scan. Key 6 on the scan still opens settings, and BACK from that path returns to the scan.
 - Morse trainer: the four choices are four different letters.
 - Link `ui` shows a non-zero `stack free` soon after boot. A 0 only before the first UI pass is the old sample delay.
@@ -232,12 +233,57 @@ python3 tools/lookout_sync.py --port auto --out /tmp/radtel_events.json
 
 Pass: the self-test prints `lookout_sync self-test passed`. The live pull writes `/tmp/radtel_events.json` with `"schema": "radtel.v1"` and `source.serial_id` set to the radio callsign, and `/tmp/radtel_status.json` with `"schema": "radtel_status.v1"`. The default callsign is `NOCALL`, and APRS uses SSID 7. The client sends no transmit command and no flash write. A whole-chip dump can be decoded with `--from-dump`. `--kml` and `--gpx` write stamped hits. `--share --places` drops points near the saved places. On the bring-up image the flash ring is not mounted, so the pull reads the RAM event list instead of stopping at `not found`. The link `ui` readback includes the Lookout screen lines, the `si4732` power and tune line, the boot line, and `sess n=` with every session-skip frequency.
 
+### v10.2.1 radio checks
+
+Flash the TX image for these. v10.2.1 has not been run on a radio.
+
+- On Home in channel mode, Left and Right reach a zone named Calling. It comes after a zone named Phoenix, or after the last stored zone when no zone has that name.
+- The knob steps the calling channels. The four data channels do not transmit.
+
+### v10.2 radio checks
+
+v10.2 was flashed and passed the smoke checks. Calling in that build is the Lookout tools list, not a Home zone. From Home: short BACK, key 0, key 0, DOWN ten times, OK. From the Tools menu: MENU 0 3 9, key 0, DOWN ten times, OK.
+
+- Live view: a keypad press moves the menu. Bluetooth PTT is refused. The unkey is accepted.
+- Unattended summary: UP and DOWN move the selected heard station. OK tunes it and opens the receiver.
+- Lookout tools: Calling, Slot C, Erase data, Antenna A/B, Quiet simplex, and Reverse check open. Erase asks before it clears.
+- Profile list includes Railroad. The sweep stays on 160.215-161.565 and does not transmit.
+- On a scan hit, key 6 skips until the scan restarts. Key 7 adds the frequency to the ignore list.
+
+### v10.1 radio checks
+
+Flash the TX image for these. v10.1 has not been run on a radio.
+
+- More tools and Lookout tools: DOWN moves the inverted bar down, UP moves it up. A fresh list starts on the first row. UP on the first More tools row stays there, and OK opens Hit log.
+- More tools digits: 1 opens Hit log, 9 opens Morse trainer, and 0 opens Lookout tools. The row labels show those digits.
+- On battery, a percent that sat high while the pack voltage stayed near 8000 mV should follow the curve after the sag hold. `ui status` millivolts are the live reading.
+- The status-bar bolt is present only when `ui status` shows `charging=1`. A flat or falling pack voltage does not keep the bolt.
+- Yagi bearing before a peak says `no peak yet` and shows a dim hollow tick. It does not say `Peak -127`.
+- Unattended, Screen dark Off: Start, power-up start, and Restart keep the screen lit. The live view shows the frequency, band, signal, activity strip, last hits, totals, elapsed time, pass count, GPS, and battery. The backlight timeout does not blank it.
+- SIDE2 on a VFO opens the Scan screen. LEFT or RIGHT steps to the next or previous Busy band without leaving the screen. The band name shows on the card and in the hint bar. SIDE2 still stops the scan. A channel scan still uses digits for zones.
+- HF MW: MENU 0 3 3. On a US radio, or before a region is set, MW shows a 10 kHz step. Type 530, OK, then UP to 610. RIGHT selects 9 kHz and snaps the frequency. Digits without a point are kHz.
+
+### v10 radio checks
+
+Flash the TX image for these. The v10 radio build was flashed and booted. These checks are the v10 list.
+
+- BACK from Lookout tools returns to More tools. BACK from the label picker returns to scan settings.
+- MENU 0 7 7 1, OK opens the Battery Save picker.
+- With a GPS fix, Triangulate does not say it needs a fix. With Units set to Imperial, the GPS page shows feet and mph, and the Triangulate radius uses feet or miles.
+- The status bar names the open tool. It does not say Scan on the launcher or a tool screen.
+- Home, daylight theme: Hold ABC Edit is dark on the white hint line.
+- Power-up with Unattended on: after the countdown the screen goes dark. The radio does not keep beeping. `ferrite_link ui` answers during the dark watch and shows `counts`, `head`, and `trail`.
+- A tap opens the summary. The text stays still. Hits and the by-count list name the same frequencies.
+- On battery, `ui status` shows `charging=0` and the pack voltage. After a few minutes on the cradle, the battery icon shows a bolt and `ui status` shows `charging=1`. Taking the radio off the cradle clears the bolt after the voltage falls and stays down.
+- MENU 0 3 9 opens More tools, the same list as launcher key 0. BACK returns to the Tools menu. Launcher key 0 still opens More tools.
+- Band scope: SIDE1 Listen plays the marker frequency even when the channel is quiet. SIDE1 again stops it. `ferrite_link ui` shows `listen=1` and `lfreq` while listening, and `listen=0` after.
+
 ### v9 radio checks
 
 Flash the TX image for these.
 
-- Unattended, Screen on Off: Start blanks the screen. A tap opens the summary. BACK Exit ends the watch. OK Restart asks, and a second OK starts the watch again. Hold BACK from the dark screen also ends it.
-- Unattended, Screen on On: the screen stays lit and shows the step, frequency, dwell, RSSI, and hits. The backlight timeout does not blank it. Dim lowers the light. Hold BACK ends the watch. The summary BACK key is labeled Exit. The summary list uses full frequencies, band labels, hit counts, and open time. Left or Right sorts by count or by time.
+- Unattended, Screen dark Off: Start, power-up start, and Restart keep the screen lit. The live view shows the frequency, band, signal, activity strip, last hits, totals, elapsed time, pass count, GPS, and battery. The backlight timeout does not blank it. A tap opens the summary. BACK Exit ends the watch. OK Restart asks, and a second OK starts the watch again with the screen still lit. Hold BACK ends the watch.
+- Unattended, Screen dark On: Start blanks the screen. A tap opens the summary. Hold BACK from the dark screen ends it.
 - Power-up countdown: any key still cancels it.
 - Morse trainer choices are distinct. MENU 0 4 9 submenu BACK returns to the Activity menu. RDS survey OK starts the survey when no station is selected.
 - Link `ui` stack free is not 0 after the radio has been up for a few seconds.

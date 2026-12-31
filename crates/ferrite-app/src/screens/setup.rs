@@ -415,7 +415,7 @@ fn summary(app: &App, n: u16) -> [Buf<32>; 7] {
 /// The summary's note (from the text pack, UPD-22: read when drawn).
 fn summary_note(app: &App) -> Buf<160> {
     let mut note = Buf::<160>::new();
-    if app.set.callsign.is_empty() {
+    if crate::data::callsign_missing(app.set.callsign.as_bytes()) {
         note.push(crate::text::load(txt!("No callsign: automatic transmissions stay off. ", rm08 = "", xl = "No callsign: no automatic TX. ")).as_bytes());
     }
     note.push(crate::text::load(txt!("Hold 9 on a VFO adds a channel. Setup again: MENU 0 9 7 1.", rm08 = "Add channels: hold 9 on a VFO, or Ferrite Console.", xl = "Add channels: hold 9 on a VFO, or Ferrite Console. Setup again: MENU 0 9 7 1.")).as_bytes());

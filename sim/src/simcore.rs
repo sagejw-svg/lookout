@@ -238,6 +238,7 @@ pub struct SimCore {
     aprs_s: u32,
     tx: Option<u8>,
     battery: usize,
+    charge: ferrite_core::battery::Charge,
     layout: u8,
     last_key: String,
     last_px: u64,
@@ -491,6 +492,7 @@ impl SimCore {
             aprs_s: u32::MAX,
             tx: None,
             battery: 0,
+            charge: ferrite_core::battery::Charge::default(),
             layout: 0,
             last_key: String::from("-"),
             last_px: 0,
@@ -693,7 +695,11 @@ impl SimCore {
                     app.dry_at_boot();
                 }
                 // the APRS task signs as the settings' callsign (APRS-8), as the firmware's UI task copies it
-                store.extra.call.set(Some(app.aprs_call()).filter(|c| !c.is_empty()).map(|c| ferrite_ui::text::Buf::from(c.as_bytes())));
+                store.extra.call.set(
+                    ferrite_app::data::callsign_on_air(app.callsign())
+                        .then_some(app.aprs_call())
+                        .map(|c| ferrite_ui::text::Buf::from(c.as_bytes())),
+                );
             }
             if let Some(a) = radio.take_same() {
                 app.same_alert(&a.header, a.slot, a.freq); // WX-4: the decoder's alert, over any screen
@@ -790,6 +796,7 @@ impl SimCore {
                     app.supply(dev.battery_mv); // the RM-08: the supply's volts
                 } else {
                     app.battery(dev.battery_pct);
+                    dev.battery_charging = self.charge.update(dev.battery_mv, now, radio.live.tx.keyed);
                 }
             }
             // Satellite mode (SAT-5): the clock (a fixed day when the simulator's isn't set) and the fix or fixed position.

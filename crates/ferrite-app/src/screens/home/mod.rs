@@ -82,8 +82,6 @@ fn render(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>) {
     // stayed behind under the strip's one card before. On a fresh screen (regions all forgotten) nothing more.
     // Low Power Mode's home keeps its own page state in R_PAGE (lowpower.rs); leaving it clears once from here.
     let key = Mix::new().h(&app.home_layout()).get() | 1;
-    // 0 7 3 6: the drive view coming or going is a new page too (never on a UI without it: a constant false)
-    let key = if app.drive_view() { key ^ 2 } else { key };
     let was = app.drawn.hash[R_PAGE];
     if was != key && !app.low_power() {
         if was != 0 {
@@ -330,7 +328,7 @@ impl View for Home {
         Some("HomeA.png")
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.clear(); // home's status bar shows no screen name
     }
 
@@ -424,6 +422,9 @@ impl View for Home {
                 app.active = if const { crate::C_DATA_ONLY } { (app.active == 0) as u8 } else { (app.active + 1) % SLOTS as u8 };
                 app.out.push(RadioCmd::Active(app.active));
                 app.monitor_off_leaving(old); // SQL-14.1
+            }
+            (Key::Slot, Long) if app.slots[app.active as usize].on_channel() && app.slots[app.active as usize].zone == crate::chan::CALLING => {
+                app.show_toast(b"Calling", b"built-in", false);
             }
             (Key::Slot, Long) if app.slots[app.active as usize].on_channel() => app.screen = Screen::ChEdit(super::chedit::ChEdit::slot(0)), // EDIT-2
             (Key::Slot, Long) => app.screen = Screen::Edit(super::edit::Edit { cell: 0 }), // EDIT-1
@@ -552,10 +553,6 @@ impl Home {
         let group = if app.bcast_slot() == Some(a) && !app.slots[a as usize].on_channel() { "Seek" } else { group }; // BCR-25
         // HOME-10.1: hold ABC (the SLOT key, as marked), the slot's settings (EDIT-1, EDIT-2), where a tap's A·B·C
         // told nothing new
-        // 0 7 3 6: on the RM-08's drive view the passenger's way out leads, editing is no driving thing
-        if app.drive_view() {
-            return HintList::new(&[("MENU+EXIT", "Hide"), mid, (ARROWS_LR, group)]);
-        }
         HintList::new(&[("Hold ABC", "Edit"), mid, (ARROWS_LR, group)])
     }
 }
@@ -689,9 +686,14 @@ pub(crate) fn step(app: &mut App, d: i32, big: bool, store: &impl ChannelStore) 
         let f = ferrite_core::freq::over_gap(to.clamp(mhz(18) as i32, mhz(1300) as i32) as Freq10, d > 0);
         let from = s.vfo;
         (s.vfo, s.clar) = (f, 0); // VFO-22: a retune clears the clarifier
+        let had = (s.cfg.offset, s.cfg.split);
+        if f != from {
+            crate::slot::clear_carried_shift(&mut s.cfg, f);
+        }
+        let cleared = had != (s.cfg.offset, s.cfg.split);
         s.mem[band_near(f)] = f;
-        if app.hf_starts_low(a as u8, from) {
-            app.send_slot(a as u8); // TX-36: the power went to Low with it
+        if cleared || app.hf_starts_low(a as u8, from) {
+            app.send_slot(a as u8); // TX-36, and a simplex landing drops the carried shift on the radio too
         } else {
             // VFO-7: reversed, the receiver goes with the input (a step put it back on the output)
             let freq = app.slots[a].cfg.rx_of(f);
@@ -714,25 +716,18 @@ pub(crate) fn group(app: &mut App, d: i32, store: &impl ChannelStore) {
         let from = app.slots[a].zone;
         // CHAN-37: with no zones, the implicit one ("No zone") stands in their place, so Local and it take turns
         let implicit = crate::chan::implicit_zone(store);
-        let zones = if implicit { 1 } else { store.zones() as i32 };
-        let ring = zones + crate::local::on(app) as i32;
-        let zone = |r: i32| match r {
-            _ if r == zones => LOCAL,
-            0 if implicit => crate::chan::NO_ZONE,
-            _ => r as ZoneId,
-        };
-        let mut r = match from {
-            LOCAL => zones,
-            crate::chan::NO_ZONE if implicit => 0,
-            _ => from as i32,
-        };
+        let local = crate::local::on(app);
+        // One name pass: Calling follows Phoenix, and the ring walk must not read every zone again.
+        let after = if implicit { None } else { store.phoenix_zone() };
+        let ring = home_ring_len(store, implicit, local);
+        let mut r = home_ring_index(store, implicit, local, after, from).unwrap_or(0);
         let mut round = (0..ring).map(|_| {
             r = (r + d).rem_euclid(ring);
-            zone(r)
+            home_ring_at(store, implicit, after, r)
         });
-        // CHAN-11 (ferrite#494): a zone not marked "Shown on home" is passed over; Local and the implicit zone
+        // CHAN-11 (ferrite#494): a zone not marked "Shown on home" is passed over; Local, Calling and the implicit zone
         // have no such setting
-        let shown = |z| z == LOCAL || z == crate::chan::NO_ZONE || store.data().zone_cfg(z).shown;
+        let shown = |z| z == LOCAL || z == crate::chan::NO_ZONE || z == crate::chan::CALLING || store.data().zone_cfg(z).shown;
         let Some((z, first)) = next_zone(app, store, &mut round, &shown).filter(|&(z, _)| z != from) else { return };
         // CHAN-11.1: the zone left keeps its channel; the zone reached comes back on its own, else its first
         if let Some(c) = app.slots[a].ch {
@@ -755,6 +750,7 @@ pub(crate) fn group(app: &mut App, d: i32, store: &impl ChannelStore) {
         if s.cfg.offset != 0 && !s.cfg.split {
             s.cfg.offset = s.cfg.offset.signum() * crate::slot::shift_at(s.vfo, region); // a split's TX stays where it is
         }
+        crate::slot::clear_carried_shift(&mut s.cfg, s.vfo);
         app.hf_starts_low(a as u8, from); // TX-36
         app.send_slot(a as u8);
     }
@@ -884,26 +880,81 @@ fn next_zone(app: &App, store: &impl ChannelStore, zones: &mut dyn Iterator<Item
     None
 }
 
+/// Home Left/Right ring: stored zones, Calling after Phoenix (or after the last stored zone), then Local.
+fn home_ring_len(store: &impl ChannelStore, implicit: bool, local: bool) -> i32 {
+    let stored = if implicit { 1 } else { store.zones() as i32 };
+    stored + 1 + local as i32
+}
+
+fn home_ring_at(store: &impl ChannelStore, implicit: bool, after: Option<ZoneId>, r: i32) -> ZoneId {
+    if implicit {
+        return match r {
+            0 => crate::chan::NO_ZONE,
+            1 => crate::chan::CALLING,
+            _ => LOCAL,
+        };
+    }
+    let zones = store.zones() as i32;
+    let call = after.map_or(zones, |z| z as i32 + 1);
+    if r < call {
+        r as ZoneId
+    } else if r == call {
+        crate::chan::CALLING
+    } else if r <= zones {
+        (r - 1) as ZoneId
+    } else {
+        LOCAL
+    }
+}
+
+fn home_ring_index(store: &impl ChannelStore, implicit: bool, local: bool, after: Option<ZoneId>, from: ZoneId) -> Option<i32> {
+    if from == LOCAL {
+        return local.then_some(home_ring_len(store, implicit, local) - 1);
+    }
+    if implicit {
+        return match from {
+            crate::chan::NO_ZONE => Some(0),
+            crate::chan::CALLING => Some(1),
+            _ => None,
+        };
+    }
+    if from == crate::chan::CALLING {
+        return Some(after.map_or(store.zones() as i32, |z| z as i32 + 1));
+    }
+    if from >= store.zones() {
+        return None;
+    }
+    let mut i = from as i32;
+    if after.is_some_and(|z| from > z) {
+        i += 1;
+    }
+    Some(i)
+}
+
 fn toggle_vfo(app: &mut App, store: &impl ChannelStore) {
     let a = app.active as usize;
     let need = app.slots[a].vfo_mode && app.slots[a].ch.is_none();
     // CHAN-37: with no zones, the implicit one ("No zone") holds every channel
     let implicit = crate::chan::implicit_zone(store).then_some(crate::chan::NO_ZONE);
-    let first = if need { next_zone(app, store, &mut (0..store.zones()).chain(implicit), &|_| true) } else { None };
-    let s = &mut app.slots[a];
-    if s.vfo_mode {
-        if s.ch.is_none() {
+    let first = if need {
+        next_zone(app, store, &mut (0..store.zones()).chain(implicit).chain(core::iter::once(crate::chan::CALLING)), &|_| true)
+    } else {
+        None
+    };
+    if app.slots[a].vfo_mode {
+        if app.slots[a].ch.is_none() {
             match first {
                 Some((z, p)) => {
-                    (s.zone, s.pos) = (z, p);
-                    s.ch = store.zone_at(z, p);
+                    let ch = app.zat(store, z, p);
+                    let s = &mut app.slots[a];
+                    (s.zone, s.pos, s.ch) = (z, p, ch);
                 }
                 None => return app.show_toast(b"No channels yet", b"", false),
             }
         }
-        s.vfo_mode = false;
+        app.slots[a].vfo_mode = false;
     } else {
-        s.vfo_mode = true;
+        app.slots[a].vfo_mode = true;
     }
     app.send_slot(a as u8);
 }

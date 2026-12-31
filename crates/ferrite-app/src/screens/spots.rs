@@ -66,7 +66,14 @@ pub fn key(mut s: SigScan, app: &mut App, e: KeyEvent, _store: &impl ChannelStor
     }
     match e.key {
         Key::Exit => {
-            s.page = if s.page == 34 { 9 } else { 34 };
+            s.page = if s.page == 34 {
+                9
+            } else if s.page == 37 {
+                // Return to the screen that opened the picker.
+                if app.lookout_pick_from == 0 { 9 } else { app.lookout_pick_from }
+            } else {
+                34
+            };
             s.sel = 0;
         }
         Key::Up | Key::Down => {
@@ -78,7 +85,7 @@ pub fn key(mut s: SigScan, app: &mut App, e: KeyEvent, _store: &impl ChannelStor
                 _ => 1,
             };
             if n > 0 {
-                s.sel = if e.key == Key::Up { (s.sel + 1).min(n - 1) } else { s.sel.saturating_sub(1) };
+                s.sel = super::lookout_nav::step_list(s.sel, n, e.key == Key::Down, false);
             }
         }
         Key::Menu if s.page == 34 => {
@@ -244,16 +251,35 @@ fn title(lcd: &mut impl Panel, t: &[u8]) {
 }
 
 fn row(lcd: &mut impl Panel, sel: u16, i: u16, text: &[u8]) {
-    let y = 54 + (i as i32) * 22;
+    row_at(lcd, sel, i, 0, text);
+}
+
+fn vis_rows() -> u16 {
+    let mut n = 0u16;
+    loop {
+        let y = 54 + n as i32 * 22;
+        if y + 20 > w::HINT_Y {
+            return n;
+        }
+        n += 1;
+    }
+}
+
+fn row_at(lcd: &mut impl Panel, sel: u16, i: u16, first: u16, text: &[u8]) {
+    if i < first {
+        return;
+    }
+    let y = 54 + (i - first) as i32 * 22;
     if y + 20 > w::HINT_Y {
         return;
     }
-    let color = if i == sel { BLUE } else { TEXT };
-    w::field(lcd, 8, W - 16, y, y + 20, y + 16, text, &w::st(&BODY, color, BG, Align::Left));
+    let (fg, bg) = super::lookout_nav::pick_colors(i == sel);
+    w::field(lcd, 8, W - 16, y, y + 20, y + 16, text, &w::st(&BODY, fg, bg, Align::Left));
 }
 
 fn draw_list(lcd: &mut impl Panel, s: SigScan) {
     title(lcd, b"Locations");
+    let first = super::lookout_nav::window_start(s.sel, list_len(), vis_rows());
     let mut i = 0u16;
     for p in 1..=5 {
         if !ferrite_core::places::preset_present(p) {
@@ -261,14 +287,14 @@ fn draw_list(lcd: &mut impl Panel, s: SigScan) {
         }
         let mut line = Buf::<22>::new();
         let _ = uwrite!(line, "{} *", ferrite_core::places::pack_name(p));
-        row(lcd, s.sel, i, line.as_bytes());
+        row_at(lcd, s.sel, i, first, line.as_bytes());
         i += 1;
     }
     for sp in spots::book().spots.iter().filter(|s| s.used) {
-        row(lcd, s.sel, i, sp.name());
+        row_at(lcd, s.sel, i, first, sp.name());
         i += 1;
     }
-    row(lcd, s.sel, i, b"Add location");
+    row_at(lcd, s.sel, i, first, b"Add location");
     w::field(lcd, 8, W - 16, w::HINT_Y - 20, w::HINT_Y, w::HINT_Y - 4, b"* preset  OK copy/edit  3 del", const { &w::st(&BODY, SUB, BG, Align::Left) });
 }
 
@@ -300,30 +326,33 @@ fn draw_labels(lcd: &mut impl Panel, s: SigScan) {
     let Some(sp) = spots::book().spots.get(s.profile as usize) else {
         return;
     };
+    let n = sp.label_n as u16 + 1;
+    let first = super::lookout_nav::window_start(s.sel, n, vis_rows());
     for i in 0..sp.label_n as u16 {
         let lab = spots::label_get(s.profile as usize, i as usize);
         let mut line = Buf::<16>::new();
         push_freq(&mut line, lab.freq);
         line.push(lab.text());
-        row(lcd, s.sel, i, line.as_bytes());
+        row_at(lcd, s.sel, i, first, line.as_bytes());
     }
-    row(lcd, s.sel, sp.label_n as u16, b"Add label");
+    row_at(lcd, s.sel, sp.label_n as u16, first, b"Add label");
 }
 
 fn draw_picker(lcd: &mut impl Panel, s: SigScan) {
     title(lcd, b"Label picker");
-    row(lcd, s.sel, 0, b"Manual: off");
-    row(lcd, s.sel, 1, b"Auto nearest");
-    row(lcd, s.sel, 2, b"All");
+    let first = super::lookout_nav::window_start(s.sel, picker_len(), vis_rows());
+    row_at(lcd, s.sel, 0, first, b"Manual: off");
+    row_at(lcd, s.sel, 1, first, b"Auto nearest");
+    row_at(lcd, s.sel, 2, first, b"All");
     let mut i = 3u16;
     for p in 1..=5 {
         if ferrite_core::places::preset_present(p) {
-            row(lcd, s.sel, i, ferrite_core::places::pack_name(p).as_bytes());
+            row_at(lcd, s.sel, i, first, ferrite_core::places::pack_name(p).as_bytes());
             i += 1;
         }
     }
     for sp in spots::book().spots.iter().filter(|s| s.used) {
-        row(lcd, s.sel, i, sp.name());
+        row_at(lcd, s.sel, i, first, sp.name());
         i += 1;
     }
 }

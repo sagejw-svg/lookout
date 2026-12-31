@@ -34,6 +34,21 @@ fn gps_status_nmea_and_map() {
     let status = r.sim.screen_text();
     assert!(status.contains("GPS"), "{status}");
     assert!(status.contains("Alt 74 m"), "sample fix altitude is the GGA metres, not metres plus geoid: {status}");
+    let mut imperial_radio = Radio::new();
+    imperial_radio.menu("0 6 4");
+    imperial_radio.wait(200);
+    // Units cycles metric, imperial, nautical. One step from the default is imperial.
+    imperial_radio.press(Key::Right);
+    imperial_radio.wait(200);
+    open_gps(&mut imperial_radio);
+    let imperial = imperial_radio.sim.screen_text();
+    assert!(imperial.contains("ft") && imperial.contains("mph"), "imperial units: {imperial}");
+    assert!(!imperial.contains("km/h"), "imperial units still metric: {imperial}");
+    imperial_radio.press(Key::Digit(5));
+    imperial_radio.wait(200);
+    let imperial_map = imperial_radio.sim.screen_text();
+    assert!(imperial_map.contains("mi") || imperial_map.contains("ft"), "imperial map: {imperial_map}");
+    assert!(!imperial_map.contains(" km"), "imperial map still metric: {imperial_map}");
     assert!(!status.contains("Alt -"), "{status}");
     let sats = status.lines().find(|l| l.contains("Sats")).unwrap_or("");
     if let Some(rest) = sats.strip_prefix("Sats ") {
@@ -51,9 +66,10 @@ fn gps_status_nmea_and_map() {
     r.press(Key::Digit(5));
     r.wait(200);
     let map = r.sim.screen_text();
-    assert!(map.contains("Map") && map.contains("UP"), "{map}");
+    assert!(map.contains("Map") && map.contains("Zoom"), "{map}");
     assert!(map.contains('N'), "north mark: {map}");
     assert!(map.contains("km") || map.contains(" m"), "scale: {map}");
+    assert!(!map.contains("OK Next") || map.matches("Next").count() == 1, "map hint repeats Next: {map}");
     save(&r, "/tmp/gps-after/map.png");
     std::fs::write("/tmp/gps-after/map.txt", &map).unwrap();
     r.press(Key::Right);
@@ -61,7 +77,7 @@ fn gps_status_nmea_and_map() {
     let zoomed = r.sim.screen_text();
     save(&r, "/tmp/gps-after/map-zoom.png");
     std::fs::write("/tmp/gps-after/map-zoom.txt", &zoomed).unwrap();
-    assert!(map.contains("1 km"), "default zoom is a 1 km half-width: {map}");
+    assert!(map.contains("1.0 km") || map.contains("1 km"), "default zoom is a 1 km half-width: {map}");
     assert!(zoomed.contains("500 m"), "Right zooms in: {zoomed}");
 
     // A short track and one GPS-stamped hit, so the map markers can be seen.

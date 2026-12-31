@@ -23,7 +23,8 @@
 //! sent whole when it changes), so the delta is exact. Pure logic: the radio and the host tests run the same code.
 
 /// The most lines the compact form carries (the readback's first ones).
-pub const LINES: usize = 48;
+/// Lookout adds the hit-count, heading, and trail lines, so the cap is 52.
+pub const LINES: usize = 52;
 /// The text kept of what the session has; lines past it are kept by hash and sent whole when they change.
 pub const TEXT: usize = 1024;
 /// A coded line's most bytes: a LINE op always fits an otherwise empty event ([`HEAD`] + 2 + this <= 240).

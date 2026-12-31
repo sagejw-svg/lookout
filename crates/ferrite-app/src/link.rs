@@ -284,7 +284,7 @@ impl Session {
         self.trusted || self.pin_ok || !app.pin_required()
     }
 
-    /// Lookout live view subscribed: keypad keys are allowed, transmit and writes are not.
+    /// Lookout live view subscribed: reads and keypad keys. Transmit and writes are refused.
     pub fn lookout_ro(&self) -> bool {
         self.sub.lookout()
     }
@@ -609,7 +609,7 @@ impl Session {
             msg::AUTH => self.auth(app, p),
             // LINK-30: on Bluetooth with the PIN lock on, nothing else until AUTH.
             _ if !self.authorised(app) => Status::NotAuthorised,
-            // Lookout live view: reads, the screen subscription, and keypad keys. TUNE, writes, and PTT stay refused.
+            // Lookout live view: reads, the screen subscription, and keypad keys 0-21. TUNE, writes, and PTT stay refused.
             _ if self.lookout_ro() && !lookout_read(ty, p) => Status::Refused,
             msg::INFO => info(app, st, dev, &mut o),
             msg::READ => read(app, st.data().fix(), &|| st.data().acars_own(), p, &mut o),
@@ -651,9 +651,10 @@ impl Session {
             msg::SIGINT_READ => sigint_read(app, p, &mut o),
             msg::SPOT_READ => spot_read(app, p, &mut o),
             msg::SPOT_WRITE => spot_write(app, p),
-            // LINK-60: raw writes from the cable only, not while the other port writes
-            // BOOT-20.5: a boot picture too, with the reason
-            msg::DATA_WRITE if self.by != crate::remote::BY_CABLE => {
+            // LINK-60: raw writes from the cable; from Bluetooth only a picture to send, each erase or program
+            // wholly inside send slot 0 or 1 (decision 642); not while the other port writes
+            // BOOT-20.5: a boot picture is refused with the reason
+            msg::DATA_WRITE if self.by != crate::remote::BY_CABLE && !send_slot_write(p) => {
                 if p.get(1..5).is_some_and(|a| ferrite_core::layout::in_boot_picture(u32::from_le_bytes([a[0], a[1], a[2], a[3]]), 1)) {
                     o.say(b"boot picture: over the cable only")
                 } else {
@@ -675,7 +676,8 @@ impl Session {
                 self.reboot |= stamp; // LINK-62: the radio restarts on the stamped layout
                 s
             }
-            // LINK-8, LINK-73: either port (past AUTH above), not while the other port writes
+            // LINK-8, LINK-73: the cable (past AUTH above), not while the other port writes. Bluetooth is refused.
+            msg::SSB_WRITE if self.by != crate::remote::BY_CABLE => Status::Refused,
             msg::SSB_WRITE if self.other_writing && p.first() != Some(&ferrite_core::link::ssb::CHECK) => Status::Busy,
             msg::SSB_WRITE => self.ssb_write(st, p, &mut o),
             msg::REBOOT if app.radio.keyed.is_some() || live.tx.keyed => Status::Busy, // LINK-24.3: a data key-up too
@@ -701,6 +703,7 @@ impl Session {
             msg::TUNE => tune(app, st, p, &mut o),
             // LINK-69: a beacon now, as the radio's own; transmits, so a PIN lock's Bluetooth needs AUTH first
             // (LINK-30, as every request)
+            msg::PHONE_POS if self.by != crate::remote::BY_CABLE && p.get(14).is_some_and(|f| f & ferrite_core::link::phone_pos::SEND != 0) => Status::Refused,
             msg::PHONE_POS => phone_pos(st, p, &mut o), // LINK-72
             // LINK-82: the RM-08's speaker off or on, the cable's session only
             #[cfg(feature = "usb-head")]
@@ -721,6 +724,7 @@ impl Session {
             msg::FIXED_POS => fixed_pos(app, p, &mut o), // LINK-76
             msg::ACARS => acars(app, st, live, p, &mut o), // LINK-77
             msg::SCOPE => self.scope(app, live, now, p, &mut o), // LINK-84
+            msg::BEACON if self.by != crate::remote::BY_CABLE => Status::Refused,
             msg::BEACON if !p.is_empty() => Status::BadArg,
             msg::BEACON => match crate::screens::opts::send_beacon(app, st) {
                 Ok(()) => Status::Ok,
@@ -749,9 +753,11 @@ impl Session {
             msg::SUBSCRIBE => self.subscribe(app, st, now, p, &mut o),
             msg::HEARD => sub::heard(st, p, &mut o),
             msg::MSGS => sub::msgs(st, p, &mut o),
+            msg::MSG_SEND if self.by != crate::remote::BY_CABLE => Status::Refused,
             msg::MSG_SEND => sub::msg_send(app, st, dev, p, &mut o),
             msg::MSG_STOP => sub::msg_stop(st, p, &mut o),
             msg::MSG_DELETE => sub::msg_delete(app, st, p, &mut o),
+            msg::FRAME if self.by != crate::remote::BY_CABLE => Status::Refused,
             msg::FRAME => frame(app, self, dev, p, &mut o),
             msg::MSG_READ => sub::msg_read(app, st, p, &mut o), // LINK-52.1
             // LINK-13.4: receive audio, the cable only (Bluetooth can't carry 4-12 KB/s, research/ble-speed.md)
@@ -1273,6 +1279,7 @@ fn key<S: ChannelStore>(app: &mut App, st: &S, by: u8, now: u32, p: &[u8], o: &m
             None => Err(KeyRefusal::Invalid("")),
         },
         (Some(k::KNOB), Some(n), 2) => keypad(app, st, &mut |app| app.remote_knob(n as i8, now, st)),
+        (Some(k::PTT), ..) if by != crate::remote::BY_CABLE && p.get(1) != Some(&k::OFF) => return Status::Refused,
         (Some(k::PTT), ..) => return remote_ptt(app, st, by, now, p, o),
         _ => return Status::BadArg,
     };
@@ -1594,6 +1601,18 @@ fn data_read<S: ChannelStore>(st: &S, p: &[u8], o: &mut Out) -> Status {
     }
 }
 
+/// LINK-60 (decision 642): a `DATA_WRITE` Bluetooth may make: an erase or a program wholly inside a send slot
+/// (`ferrite_core::sstv::in_send_slot`). Never the stamp, the part mark or anything else; the shape is checked after.
+fn send_slot_write(p: &[u8]) -> bool {
+    use ferrite_core::link::data::{ERASE, PROGRAM, SECTOR};
+    use ferrite_core::sstv::in_send_slot;
+    match p {
+        [ERASE, a @ ..] if a.len() == 4 => in_send_slot(le32(a), SECTOR),
+        [PROGRAM, a0, a1, a2, a3, bytes @ ..] => in_send_slot(le32(&[*a0, *a1, *a2, *a3]), bytes.len() as u32),
+        _ => false,
+    }
+}
+
 /// LINK-60 (decision 339): the layout header and the migration mark are the store's own (the begin and the stamp
 /// write them), never a raw write's.
 fn stores_own(addr: u32, len: u32) -> bool {
@@ -1817,13 +1836,13 @@ fn name_of<const N: usize>(b: &[u8]) -> Option<Buf<N>> {
 }
 
 /// Lookout live view: the requests a live session may send. `CLOCK` and `SLOT` only when they read.
-/// `KEY` only for a keypad key or the knob. Remote PTT (`0x80`) and every other transmit request stay out.
+/// A two-byte keypad `KEY` with a code 0-21 is allowed. Remote PTT and every other transmit request stay out.
 fn lookout_read(ty: u8, p: &[u8]) -> bool {
     match ty {
         msg::INFO | msg::READ | msg::USED | msg::READ_MANY | msg::LOG_READ | msg::SIGINT_READ | msg::SPOT_READ | msg::SPOT_WRITE | msg::SUBSCRIBE | msg::STATE | msg::UI | msg::MORE | msg::HEARD | msg::MSGS | msg::DATA_READ => true,
+        msg::KEY => p.len() == 2 && p[0] <= ferrite_core::link::key::LAST_CODE,
         msg::CLOCK | msg::SLOT => p.is_empty() || (ty == msg::SLOT && p.len() == 1),
         msg::STREAM => p.first().is_some_and(|&t| matches!(t, msg::READ_MANY | msg::HEARD | msg::MSGS | msg::LOG_READ | msg::UI)),
-        msg::KEY => matches!(p, [c, _] if *c <= ferrite_core::link::key::LAST_CODE || *c == ferrite_core::link::key::KNOB),
         _ => false,
     }
 }

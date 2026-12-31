@@ -45,7 +45,6 @@ pub mod chanscan;
 pub mod chfield;
 pub mod cw;
 pub mod data;
-pub mod drive;
 pub mod frames;
 pub mod gpsdata;
 pub mod keys;
@@ -73,9 +72,6 @@ pub mod words;
 #[cfg(feature = "bt-audio")]
 #[path = "ui/rm08/z_bluetooth.rs"]
 pub mod z_bluetooth;
-#[cfg(feature = "drive-view")]
-#[path = "ui/rm08/z_drive.rs"]
-mod z_drive;
 pub mod term;
 pub mod uistate;
 
@@ -539,8 +535,6 @@ pub struct App {
     last_input: u32,
     /// HOME-13: the last knob step, while home holds its heavier redraws ([`App::knob_busy`]).
     pub(crate) knob_at: Option<u32>,
-    /// 0 7 3 6's Auto: whether the GPS says the car moves ([`drive`]; the RM-08's drive view). Not saved.
-    pub(crate) drive: drive::Drive,
     paused_until: Option<u32>,
     /// The pause is the one after a transmission (WATCH-16): a key press ends it, a signal on the active slot
     /// extends it. The # pause (WATCH-6) is neither.
@@ -584,6 +578,8 @@ pub struct App {
     pub(crate) range_feed: Option<(u8, u8, u8, u8)>,
     /// SCAN-17: the slot scanning a range preset and the preset, while the scan runs (# adds a hit to its skips).
     pub(crate) range_scan: Option<(u8, u8, Freq10, Freq10)>,
+    /// Busy-bands span a VFO scan was stepped to (index + 1; 0: Ferrite's own band scan). RAM only.
+    pub(crate) scan_span: [u8; SLOTS],
     relay_mask: u8,
     /// The tone hint per slot (TSRCH-13, TSRCH-16): the tone word the Radio task heard, kept from the last tick
     /// for the quick settings' Tones row.
@@ -598,6 +594,8 @@ pub struct App {
     pub(crate) monitor: u8,
     /// SQL-9.1: the slot (plus 1; 0 none) whose squelch SIDE1 held alone opened, closed when SIDE1 is let go.
     pub(crate) mon_held: u8,
+    /// Band scope entry: monitor bits, and the active slot's squelch in the high byte. Put back on every exit.
+    scope_was: u16,
     /// Quick mute (\* on home, HOME-15): slots received but never heard, a bit per slot. RAM only.
     pub(crate) mute: u8,
     /// Slots turned off (\* \* on home, HOME-15.1): not received or watched, a bit per slot. Never with a mute bit.
@@ -673,10 +671,14 @@ pub struct App {
     pub(crate) sigint_tuned: bool,
     /// A held scanner page stopped the range scan. The sweep starts that segment again.
     pub(crate) sigint_resume: bool,
-    /// Frequencies skipped for this scanner session only. Cleared when the scanner opens or closes.
+    /// After a hit, the sweep continues from this frequency in the same segment. 0 starts at the segment low end.
+    pub(crate) sigint_from: u32,
+    /// Frequencies skipped until the next scan restart or power cycle.
     pub(crate) scan_skip: [u32; 16],
     /// How many of [`App::scan_skip`] are in use.
     pub(crate) scan_skip_n: u8,
+    /// Calling-list frequency tuned as receive only. 0 when the last Calling listen was not receive only.
+    pub(crate) calling_rx: Freq10,
     /// Frequency the activity sweep last moved on, and when. A sweep that stays put is restarted.
     pub(crate) scan_watch_freq: u32,
     pub(crate) scan_watch_at: u32,
@@ -693,6 +695,13 @@ pub struct App {
     pub(crate) lookout_entry: u8,
     /// A MENU 0 4 9 submenu is open. BACK returns to the Activity menu.
     pub(crate) lookout_menu_sub: bool,
+    /// Pages BACK should return to, oldest first. Empty means the older fixed parent.
+    pub(crate) lookout_up: [u8; 6],
+    /// Row selected on each remembered page, so BACK restores the last used item.
+    pub(crate) lookout_up_sel: [u8; 6],
+    pub(crate) lookout_up_n: u8,
+    /// Page that opened the label picker. BACK returns there.
+    pub(crate) lookout_pick_from: u8,
     /// Birdie candidates for the search now running. The last finished list stays in `prefs.birdie`.
     pub birdie_run: [(u32, i16); ferrite_core::sigint::BIRDIE_CAP],
     pub birdie_run_n: u8,
@@ -728,8 +737,8 @@ pub struct App {
     /// Milliseconds when the GPS search started, and seconds to the first fix. 0 means not yet.
     pub gps_search_ms: u32,
     pub gps_ttff_s: u16,
-    /// Map trail as east/north metres from the current fix, oldest overwritten. 8 points about 400 m apart.
-    pub trail: [(i16, i16); 8],
+    /// Map trail as east/north metres from the current fix, oldest overwritten. 32 points about 400 m apart.
+    pub trail: [(i16, i16); 32],
     pub trail_n: u8,
     /// Next Close Call point while a normal scan is running.
     pub cc_at: u16,
@@ -738,6 +747,18 @@ pub struct App {
 /// Metres for a difference in 1e-7 degree units. Latitude is about 0.0111 m per unit.
 fn metres_e7(delta: i64) -> i32 {
     (delta * 111_195 / 10_000_000) as i32
+}
+
+/// cos(latitude) × 256. Longitude metres shrink by this factor.
+pub(crate) fn lon_cos256(lat_e7: i32) -> i32 {
+    const COS: [u16; 91] = [
+        256, 256, 256, 256, 255, 255, 255, 254, 254, 253, 252, 251, 250, 249, 248, 247, 246, 245, 243, 242, 241, 239,
+        237, 236, 234, 232, 230, 228, 226, 224, 222, 219, 217, 215, 212, 210, 207, 204, 202, 199, 196, 193, 190, 187,
+        184, 181, 178, 175, 171, 168, 165, 161, 158, 154, 150, 147, 143, 139, 136, 132, 128, 124, 120, 116, 112, 108,
+        104, 100, 96, 92, 88, 83, 79, 75, 71, 66, 62, 58, 53, 49, 44, 40, 36, 31, 27, 22, 18, 13, 9, 4, 0,
+    ];
+    let deg = (lat_e7.unsigned_abs() / 10_000_000).min(90) as usize;
+    COS[deg] as i32
 }
 
 /// Screens remembered for BACK: menu, group, item and one more.
@@ -833,7 +854,6 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).pin_wait_at).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).last_input).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).knob_at).write(None); }
-        unsafe { core::ptr::addr_of_mut!((*dst).drive).write(drive::Drive::DEFAULT); }
         unsafe { core::ptr::addr_of_mut!((*dst).paused_until).write(None); }
         unsafe { core::ptr::addr_of_mut!((*dst).tx_pause).write(false); }
         unsafe { core::ptr::addr_of_mut!((*dst).seen).write(0); }
@@ -856,12 +876,14 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).hit_no).write([0; SLOTS]); }
         unsafe { core::ptr::addr_of_mut!((*dst).range_feed).write(None); }
         unsafe { core::ptr::addr_of_mut!((*dst).range_scan).write(None); }
+        unsafe { core::ptr::addr_of_mut!((*dst).scan_span).write([0; SLOTS]); }
         unsafe { core::ptr::addr_of_mut!((*dst).relay_mask).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).scan_hit).write([NO_STOP; SLOTS]); }
         unsafe { core::ptr::addr_of_mut!((*dst).heard).write([0; SLOTS]); }
         unsafe { core::ptr::addr_of_mut!((*dst).last_rx).write((0xFF, 0, 0, i16::MIN)); }
         unsafe { core::ptr::addr_of_mut!((*dst).monitor).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).mon_held).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).scope_was).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).mute).write(((set.aprs_mode && set.aprs_mute) as u8) << aprs::APRS_SLOT); }
         unsafe { core::ptr::addr_of_mut!((*dst).off).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).star_at).write(0); }
@@ -897,8 +919,10 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_open_at).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_tuned).write(false); }
         unsafe { core::ptr::addr_of_mut!((*dst).sigint_resume).write(false); }
+        unsafe { core::ptr::addr_of_mut!((*dst).sigint_from).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).scan_skip).write([0; 16]); }
         unsafe { core::ptr::addr_of_mut!((*dst).scan_skip_n).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).calling_rx).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).scan_watch_freq).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).scan_watch_at).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).lookout_home).write(false); }
@@ -907,6 +931,10 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).lookout_from).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).lookout_entry).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).lookout_menu_sub).write(false); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_up).write([0; 6]); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_up_sel).write([0; 6]); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_up_n).write(0); }
+        unsafe { core::ptr::addr_of_mut!((*dst).lookout_pick_from).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).birdie_run).write([(0, 0); ferrite_core::sigint::BIRDIE_CAP]); }
         unsafe { core::ptr::addr_of_mut!((*dst).birdie_run_n).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).store_ro).write(false); }
@@ -929,7 +957,7 @@ impl App {
         unsafe { core::ptr::addr_of_mut!((*dst).nmea_i).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).gps_search_ms).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).gps_ttff_s).write(0); }
-        unsafe { core::ptr::addr_of_mut!((*dst).trail).write([(0, 0); 8]); }
+        unsafe { core::ptr::addr_of_mut!((*dst).trail).write([(0, 0); 32]); }
         unsafe { core::ptr::addr_of_mut!((*dst).trail_n).write(0); }
         unsafe { core::ptr::addr_of_mut!((*dst).cc_at).write(0); }
     }
@@ -1036,12 +1064,12 @@ impl App {
             // Shift the trail so each point stays put while the map stays centred on the new fix.
             if self.trail_n > 0 {
                 // Coverage walks jump from one pole to the other. Subtract in i64 so that jump cannot overflow.
-                let east = metres_e7(f.pos.lon as i64 - self.gps_lon as i64) * 4 / 5;
+                let east = (metres_e7(f.pos.lon as i64 - self.gps_lon as i64) as i64 * lon_cos256(f.pos.lat) as i64 / 256) as i32;
                 let north = metres_e7(f.pos.lat as i64 - self.gps_lat as i64);
                 if east.unsigned_abs() > 30_000 || north.unsigned_abs() > 30_000 {
                     self.trail_n = 0;
                 } else {
-                    let n = self.trail_n.min(8) as usize;
+                    let n = self.trail_n.min(32) as usize;
                     for p in &mut self.trail[..n] {
                         p.0 = p.0.saturating_sub(east as i16);
                         p.1 = p.1.saturating_sub(north as i16);
@@ -1055,20 +1083,20 @@ impl App {
                 let s = self.now.wrapping_sub(self.gps_search_ms) / 1000;
                 self.gps_ttff_s = s.min(u16::MAX as u32) as u16;
             }
-            // Keep a point about every 400 m, so 8 points cover about 3 km.
+            // Keep a point about every 400 m, so 32 points cover about 12 km.
             let moved = if self.trail_n == 0 {
                 true
             } else {
-                let (east, north) = self.trail[(self.trail_n as usize - 1) % 8];
+                let (east, north) = self.trail[(self.trail_n as usize - 1) % 32];
                 let d = (east as i32) * (east as i32) + (north as i32) * (north as i32);
                 d >= 400 * 400
             };
             if moved {
-                let i = self.trail_n as usize % 8;
+                let i = self.trail_n as usize % 32;
                 self.trail[i] = (0, 0);
                 self.trail_n = self.trail_n.wrapping_add(1);
                 if self.trail_n == 0 {
-                    self.trail_n = 8;
+                    self.trail_n = 32;
                 }
             }
             if self.prefs.auto_pack || ferrite_core::spots::book().mode == ferrite_core::spots::MODE_AUTO {
@@ -1424,6 +1452,10 @@ impl App {
     /// The channel the active slot is on was changed (a setting, its zone, number, name): save it (EDIT-4).
     pub(crate) fn save_channel(&mut self, slot: u8, from: Option<u16>) {
         if let Some(ch) = self.slots[slot as usize].ch.filter(|_| self.slots[slot as usize].on_channel()) {
+            // The built-in Calling zone is not in the store. A setting change stays on the slot.
+            if ch.zone == crate::chan::CALLING {
+                return;
+            }
             self.write(ChanWrite::Put { ch, from });
         }
     }
@@ -1470,6 +1502,7 @@ impl App {
     pub(crate) fn range_forget(&mut self, slot: u8) {
         self.range_feed = self.range_feed.filter(|f| f.0 != slot);
         self.range_scan = self.range_scan.filter(|r| r.0 != slot);
+        self.scan_span[slot as usize % SLOTS] = 0;
     }
 
     /// The range preset `slot`'s scan is of, by its range: another deleted meanwhile moved it in the list. None for any
@@ -2004,18 +2037,16 @@ impl App {
         // A dark screen: the key only wakes it, and its release and holds are ignored; PTT acts at once. A remote
         // key (LINK-19, DISP-*) wakes it and acts too: the PC or phone can't see that the screen is dark.
         if self.wake(now) && !matches!(key, Key::Ptt(_)) && !self.remote_in {
-            self.swallow(true);
-            self.keys.down(key, now);
-            self.last_input = now; // PWR-26.1: the wake's redraw at full speed
-            return;
+            // A GPS screen that dimmed while the fix was coming in: BACK still leaves it.
+            if !(key == Key::Exit && self.gps_wait()) {
+                self.swallow(true);
+                self.keys.down(key, now);
+                self.last_input = now; // PWR-26.1: the wake's redraw at full speed
+                return;
+            }
         }
         // PWR-24.4: SIDE1 + SIDE2 held in Low Power Mode leaves it; neither does its own thing meanwhile.
         if self.lpm_combo_down(key, now) {
-            self.last_input = now;
-            return;
-        }
-        // 0 7 3 6: front MENU + EXIT on home hide the RM-08's drive view for a passenger (a constant: not on the RT-950)
-        if self.drive_combo_down(key, now) {
             self.last_input = now;
             return;
         }
@@ -2313,11 +2344,9 @@ impl App {
         }
         // MENU-28: a menu's timeout is 0 7 9's (Off never); other screens keep their own (EDIT-6)
         let timeout = self.screen.timeout().and_then(|t| if t == MENU_TIMEOUT_MS { self.set.menu_timeout_ms() } else { Some(t) });
-        if timeout.is_some_and(|t| now.wrapping_sub(self.last_input) >= t) {
+        // GPS menus stay until BACK: a cold fix takes about as long as the 30 s menu timeout.
+        if !self.gps_wait() && timeout.is_some_and(|t| now.wrapping_sub(self.last_input) >= t) {
             self.home_or_hf();
-        }
-        if const { ferrite_ui::panel::W > ferrite_ui::panel::H } {
-            self.drive.step(now, store.data().fix().map(|f| f.speed_kmh)); // 0 7 3 6's Auto (a constant: not on the RT-950)
         }
         self.aprs_tick(store.data());
         self.radio_tick(live);
@@ -2409,6 +2438,8 @@ impl App {
         }
         let e = match keys::logical(e) {
             keys::Mapped::Key(e) => e,
+            // TX-22: nor does a key that opens a page of its own (hold "—", APRS) leave the Transmit screen
+            keys::Mapped::Open(_) if self.radio.keyed.is_some() => return,
             keys::Mapped::Open(d) => return self.open(d),
             keys::Mapped::Nothing => return,
         };
@@ -2416,9 +2447,16 @@ impl App {
         let home = matches!(self.screen, Screen::Home) && self.qmenu.is_none();
         let e = self.keys.home_exit(e, home, self.now);
         // DTMF-11, TX-22: while it transmits # and MENU are the digits # and A for as long as each is held: not the key
-        // lock or the options. (Hold BACK still goes home, KEY-5.)
-        if self.radio.keyed.is_some() && matches!(self.screen, Screen::Transmit(_)) && matches!(e.key, Key::Hash | Key::Menu) {
-            return;
+        // lock or the options. Hold BACK is a D as long, and leaves neither the Transmit screen nor a satellite's: every
+        // other screen would have to say the radio transmits (ferrite#935). A dialled call has no PTT to let go: hold
+        // BACK ends it (KEY-5).
+        if self.radio.keyed.is_some() {
+            let back = (e.key, e.press) == (Key::Exit, Long);
+            match self.screen {
+                Screen::Transmit(t) if matches!(e.key, Key::Hash | Key::Menu) || back && !t.dial => return,
+                Screen::Sat(_) if back => return,
+                _ => {}
+            }
         }
         if self.screen.modal() {
             return self.screen.key(self, e, store); // the PIN at power on, power off, a link write
@@ -2518,8 +2556,8 @@ impl App {
             self.back = [None; BACK_DEPTH];
             return;
         }
-        // TX-22: PTT up unkeys a transmission left with hold BACK; a dialled one has no PTT to let go, and HF mode's
-        // and a satellite's mode ends with its screen: unkeyed first
+        // TX-22: no key gets here with PTT held (hold BACK stays on the Transmit screen). A dialled call has no PTT to let
+        // go, and HF mode's and a satellite's mode ends with its screen: unkeyed first
         if matches!(self.screen, Screen::Transmit(t) if t.dial) || self.radio.keyed.is_some_and(|s| s as usize >= SLOTS) {
             self.ptt_released();
         }
@@ -2745,6 +2783,41 @@ impl App {
 
     /// HOME-15.4: what an off active slot can't do (PTT, a scan, monitor) is refused with a toast and the refusal
     /// beep. True when refused.
+    /// GPS screens and the menus that open them. A fix or the clock can take half a minute, and these stay up.
+    pub(crate) fn gps_wait(&self) -> bool {
+        match self.screen {
+            Screen::Gps(_) => true,
+            Screen::ScanSig(s) => matches!(s.page, 17..=20),
+            Screen::Group(g) => g.g == 6,
+            Screen::Options(o) => matches!(o.of, screens::opts::Of::Gps | screens::opts::Of::Waypoints),
+            _ => false,
+        }
+    }
+
+    /// Remember monitor and the active slot's squelch when the band scope starts.
+    pub(crate) fn scope_keep(&mut self) {
+        let sq = self.slots[self.active as usize % SLOTS].cfg().squelch;
+        self.scope_was = self.monitor as u16 | (sq as u16) << 8;
+    }
+
+    /// Put back the monitor and squelch the band scope found on entry. Listen never leaves MON on Home.
+    pub(crate) fn scope_restore(&mut self) {
+        let mon = self.scope_was as u8;
+        let sq = (self.scope_was >> 8) as u8;
+        let a = self.active;
+        if self.monitor != mon {
+            self.monitor = mon;
+        }
+        for slot in 0..SLOTS as u8 {
+            self.out.push(RadioCmd::Monitor { slot, on: mon & 1 << slot != 0 });
+        }
+        let cfg = self.slots[a as usize % SLOTS].cfg_mut();
+        if cfg.squelch != sq {
+            cfg.squelch = sq;
+        }
+        self.send_slot(a);
+    }
+
     /// SQL-9: SIDE1 on the active slot. A tap latches monitor until tapped again (its card says MON); held alone,
     /// the squelch is open while it is held ([`App::tick_keys`] closes it at the release, SQL-9.1). The same on
     /// every screen that doesn't give SIDE1 a job of its own (SQL-9.3).
@@ -2831,9 +2904,14 @@ impl App {
         use ferrite_core::txplan::Region;
         let r = self.set.region();
         let americas = r.is_some_and(Region::americas);
+        // Unset region (NOCALL, and a radio before setup) seeks MW on 10 kHz, matching the HF step.
+        let mw_10 = r.is_none() || americas;
         let mut flags = (self.set.fm_step.min(2)) << 4;
         if !americas {
-            flags |= SiOpts::DEEMPH_50 | SiOpts::MW_9K;
+            flags |= SiOpts::DEEMPH_50;
+        }
+        if !mw_10 {
+            flags |= SiOpts::MW_9K;
         }
         if r == Some(Region::Japan) {
             flags |= SiOpts::BAND_JAPAN;
@@ -2855,13 +2933,17 @@ impl App {
     /// radio-wide ones and the callsign for CW ID (each slot's end tone and tail go with the slot).
     pub(crate) fn send_tx_tones(&mut self) {
         let s = &self.set;
-        self.out.push(RadioCmd::TxTones { phase: s.tail_phase % 4, cw: s.cw_id % 3, sidetone: s.dtmf_sidetone });
+        let cw = if !crate::data::callsign_missing(s.callsign.as_bytes()) { s.cw_id % 3 } else { 0 };
+        self.out.push(RadioCmd::TxTones { phase: s.tail_phase % 4, cw, sidetone: s.dtmf_sidetone });
         self.cw_sent = screens::shared::Mix::new().h(&s.callsign).get();
         let call = s.callsign.as_bytes();
+        let on_air = !crate::data::callsign_missing(call);
         for chunk in 0..2u8 {
             let mut text = [0u8; 5];
-            for (k, t) in text.iter_mut().enumerate() {
-                *t = call.get(chunk as usize * 5 + k).copied().unwrap_or(0);
+            if on_air {
+                for (k, t) in text.iter_mut().enumerate() {
+                    *t = call.get(chunk as usize * 5 + k).copied().unwrap_or(0);
+                }
             }
             self.out.push(RadioCmd::CwCall { chunk, text });
         }
@@ -2911,8 +2993,12 @@ impl App {
     pub(crate) fn rx_only(&self, slot: u8) -> bool {
         slot < SLOTS as u8
             && !self.aprs_slot(slot)
-            && self.slot(slot).on_channel()
-            && self.slot(slot).ch.is_some_and(|c| c.flags & crate::chan::FLAG_RX_ONLY != 0)
+            && ((self.slot(slot).on_channel()
+                && self.slot(slot).ch.is_some_and(|c| c.flags & crate::chan::FLAG_RX_ONLY != 0))
+                || (self.calling_rx != 0
+                    && slot == self.active
+                    && crate::screens::lookout10::calling_rx_only(self.slot(slot).freq())
+                    && self.calling_rx.abs_diff(self.slot(slot).freq()) <= 50))
     }
 
     /// The slot's frequency and every setting, to the Radio task (made when popped: [`App::pop_cmd`]).

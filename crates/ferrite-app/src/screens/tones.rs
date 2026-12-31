@@ -192,7 +192,7 @@ impl View for Tones {
         "Tone picker"
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"Tones");
     }
 

@@ -386,7 +386,7 @@ impl View for Crossband {
         Some("XbStart.png")
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(b"Repeater");
     }
 

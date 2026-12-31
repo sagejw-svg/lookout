@@ -916,6 +916,9 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
             mode_chip(&cfg, &mut cols[0]);
             card_tone(&cfg, &mut cols[1]);
             shift_text(&cfg, false, &mut cols[2]); // "TX 146.520" for a split
+            if cols[2].is_empty() {
+                cols[2].set(b"S");
+            }
         }
         if !LARGE && app.dirty(R_SUB + p, Mix::new().h(&lv.scanning).h(&cols).get()) {
             // Off-screen, sent once (DISP-25).

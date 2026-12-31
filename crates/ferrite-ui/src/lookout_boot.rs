@@ -172,12 +172,12 @@ fn sincos(deg: u32) -> (i32, i32) {
     }
 }
 
-/// Build line for this image: Lookout v9 and the Ferrite base.
-/// `BRINGUP (safe)` plus `Ferrite 0.9.20` is longer than the old 28-byte line.
+/// Build line for this image: Lookout v10.2.1 and the Ferrite base.
+/// The bold 12 px face advances 7 px. `BRINGUP (safe)` ran past the 240 px panel, so the safe image says `BRINGUP`.
 pub fn build_line(tx: bool, bringup: bool) -> Buf<40> {
     let mut b = Buf::<40>::new();
-    let kind = if bringup { "BRINGUP (safe)" } else if tx { "TX" } else { "RX" };
-    let _ = uwrite!(b, "v9 · {} · Ferrite {}", kind, crate_version());
+    let kind = if bringup { "BRINGUP" } else if tx { "TX" } else { "RX" };
+    let _ = uwrite!(b, "v10.2.1 · {} · Ferrite {}", kind, crate_version());
     b
 }
 

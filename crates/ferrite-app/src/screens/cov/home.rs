@@ -239,7 +239,7 @@ fn channel_step_in_an_empty_zone() {
     t.app.slots[a].ch = None;
     t.app.key_down(Key::VfoMem, t.t, &empty);
     t.app.key_up(Key::VfoMem, t.t + 100, &empty);
-    assert_eq!(t.toast(), "No channels yet / ");
+    assert_eq!((t.app.slots[a].zone, t.app.slots[a].ch.map(|c| c.rx)), (crate::chan::CALLING, Some(14_652_000)));
 }
 
 /// CHAN-37 (decision 506): with no zones, every channel is in the implicit zone: V/M goes to the first channel a
@@ -271,7 +271,9 @@ fn no_zones_vm_takes_the_channels() {
     assert_eq!(t.app.slots[a].ch.map(|c| c.num), Some(12));
     press(&mut t, Key::Down);
     assert_eq!(t.app.slots[a].ch.map(|c| c.num), Some(9), "round, past the 40 m one (HF mode's)");
-    // ◀▶ with nowhere else to go stays
+    // ◀▶ leaves the implicit zone for Calling, then comes back
+    press(&mut t, Key::Right);
+    assert_eq!(t.app.slots[a].zone, crate::chan::CALLING);
     press(&mut t, Key::Right);
     assert_eq!((t.app.slots[a].zone, t.app.slots[a].ch.map(|c| c.num)), (NO_ZONE, Some(9)));
     // V/M back to the VFO and again to the channel it was on

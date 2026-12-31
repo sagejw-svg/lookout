@@ -131,7 +131,7 @@ impl View for QGrid {
         "Quick page"
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(self.page.name().as_bytes());
     }
 
@@ -193,7 +193,7 @@ impl View for QGrid {
         if app.set_undo.is_some() || app.undo.is_some() {
             hints!("Knob" "Change", "*" "Undo", "BACK" "Done") // MENU-22
         } else {
-            hints!(ARROWS "Pick", "Knob" "Change", "BACK" "Done")
+            hints!("OK" "Open", ARROWS "Pick", "BACK" "Done")
         }
     }
 }

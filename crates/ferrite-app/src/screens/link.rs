@@ -106,7 +106,7 @@ impl View for Link {
         }
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         b.set(match self.page {
             LinkPage::Status => b"Link".as_slice(),
             LinkPage::Progress => b"Writing",

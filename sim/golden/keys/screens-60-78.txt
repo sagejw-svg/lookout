@@ -1,0 +1,931 @@
+## 60 D17 Link status
+MENU       -> =
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 61 D21 Writing
+MENU       -> =
+BACK       -> Home | VoxScreen(true) | toast "Write cancelled" ""
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> =
+SIDE2      -> =
+hold MENU  -> =
+hold BACK  -> Home | VoxScreen(true) | toast "Write cancelled" ""
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> =
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> =
+hold SIDE2 -> =
+PTT        -> =
+knob +1    -> =
+knob -1    -> =
+
+## 62 D22 Power off
+MENU       -> =
+BACK       -> =
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> =
+SIDE2      -> =
+hold MENU  -> =
+hold BACK  -> =
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> =
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> =
+hold SIDE2 -> =
+PTT        -> =
+knob +1    -> =
+knob -1    -> =
+
+## 63 D23 Empty battery
+MENU       -> =
+BACK       -> =
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> =
+SIDE2      -> =
+hold MENU  -> =
+hold BACK  -> =
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> =
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> =
+hold SIDE2 -> =
+PTT        -> =
+knob +1    -> =
+knob -1    -> =
+
+## 64 D24 Mailbox
+MENU       -> =
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 65 D3 Settings group
+MENU       -> = | Watch(0)
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> = | Watch(3)
+RIGHT      -> = | Watch(0)
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> = | Watch(3)
+0          -> = | toast "No item" "with that number"
+1          -> =
+2          -> =
+3          -> =
+4          -> Range presets
+5          -> Skip list
+6          -> =
+7          -> =
+8          -> = | toast "No item" "with that number"
+9          -> = | toast "No item" "with that number"
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> = | Watch(3); Watch(0); Watch(7); Watch(3); Watch(0)
+hold RIGHT -> = | Watch(0); Watch(3); Watch(7); Watch(0); Watch(3)
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> = | Watch(0)
+knob -1    -> = | Watch(3)
+
+## 66 D3 Settings list
+MENU       -> Event log
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> = | toast "No item" "with that number"
+1          -> Event log
+2          -> =
+3          -> Frequency entry
+4          -> Text entry
+5          -> =
+6          -> =
+7          -> = | toast "No item" "with that number"
+8          -> = | toast "No item" "with that number"
+9          -> = | toast "No item" "with that number"
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 67 A5 Value editor
+MENU       -> Home | VoxScreen(true)
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> = | SlotParam { slot: 0, param: Power, value: 2 }
+RIGHT      -> = | SlotParam { slot: 0, param: Power, value: 1 }
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> = | SlotParam { slot: 0, param: Power, value: 2 }; SlotParam { slot: 0, param: Power, value: 1 }; SlotParam { slot: 0, param: Power, value: 0 }; SlotParam { slot: 0, param: Power, value: 2 }; SlotParam { slot: 0, param: Power, value: 1 }
+hold RIGHT -> = | SlotParam { slot: 0, param: Power, value: 1 }; SlotParam { slot: 0, param: Power, value: 2 }; SlotParam { slot: 0, param: Power, value: 0 }; SlotParam { slot: 0, param: Power, value: 1 }; SlotParam { slot: 0, param: Power, value: 2 }
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> = | SlotParam { slot: 0, param: Power, value: 1 }
+knob -1    -> = | SlotParam { slot: 0, param: Power, value: 2 }
+
+## 68 D25 Finish the update
+MENU       -> =
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 69 B22 Satellites
+MENU       -> = | SatRx(43779379); SatUp(14599207); SatTone { tone: 670, hd: false, power: 0 }
+BACK       -> Home | SatRx(0); Monitor { slot: 0, on: false }; VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: false } | toast "Squelch" "on: SIDE1 opens"
+SIDE2      -> =
+hold MENU  -> =
+hold BACK  -> Home | SatRx(0); Monitor { slot: 0, on: false }; VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> =
+hold SIDE2 -> =
+PTT        -> Home | SatRx(0); Monitor { slot: 0, on: false }; TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 70 A16b Auto reply
+MENU       -> =
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 71 B25 SSTV
+MENU       -> =
+BACK       -> Home | Watch(7); VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true); Watch(7)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Watch(7); Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 72 B26 ACARS
+MENU       -> ACARS message
+BACK       -> Home | AcarsRx(0); VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> = | AcarsRx(14652000)
+RIGHT      -> = | AcarsRx(13172500)
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | AcarsRx(0); VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> = | AcarsRx(14652000); AcarsRx(13152500); AcarsRx(13182500); AcarsRx(13690000); AcarsRx(13145000)
+hold RIGHT -> = | AcarsRx(13172500); AcarsRx(13002500); AcarsRx(12912500); AcarsRx(13045000); AcarsRx(13145000)
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | AcarsRx(0); TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 73 C3b APRS traffic
+MENU       -> APRS station
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 74 A16c Smart beacon
+MENU       -> =
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 75 B27 Fox hunt
+MENU       -> =
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 76 B28 Activity scan
+MENU       -> = | Scan { slot: 0, on: false }
+BACK       -> Home | Scan { slot: 0, on: false }; Counter(false); TuneSlot { slot: 0, freq: 14652000 }; SlotParam { slot: 0, param: Mode, value: 0 }; TuneSlot { slot: 0, freq: 14652000 }; SlotParam { slot: 0, param: Mode, value: 0 }; SlotParam { slot: 0, param: Bandwidth, value: 0 }; SlotParam { slot: 0, param: Squelch, value: 4 }; SlotParam { slot: 0, param: RxTone, value: 0 }; SlotParam { slot: 0, param: TxTone, value: 1000 }; SlotParam { slot: 0, param: Offset, value: -60000 }; SlotParam { slot: 0, param: Power, value: 0 }; SlotParam { slot: 0, param: BusyLock, value: 0 }; SlotParam { slot: 0, param: Reverse, value: 0 }; SlotParam { slot: 0, param: Split, value: 0 }; SlotParam { slot: 0, param: EndTone, value: 0 }; SlotParam { slot: 0, param: Tail, value: 0 }; SlotParam { slot: 0, param: RxOnly, value: 0 }; VoxScreen(true); TuneSlot { slot: 0, freq: 14652000 }; SlotParam { slot: 0, param: Mode, value: 0 }; SlotParam { slot: 0, param: Bandwidth, value: 0 }; SlotParam { slot: 0, param: Squelch, value: 4 }; SlotParam { slot: 0, param: RxTone, value: 0 }; SlotParam { slot: 0, param: TxTone, value: 1000 }; SlotParam { slot: 0, param: Offset, value: -60000 }; SlotParam { slot: 0, param: Power, value: 0 }; SlotParam { slot: 0, param: BusyLock, value: 0 }; SlotParam { slot: 0, param: Reverse, value: 0 }; SlotParam { slot: 0, param: Split, value: 0 }; SlotParam { slot: 0, param: EndTone, value: 0 }; SlotParam { slot: 0, param: Tail, value: 0 }; SlotParam { slot: 0, param: RxOnly, value: 0 } | toast "Scan stopped" ""
+UP         -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true } | toast "Skipped" "until scan restart"
+DOWN       -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+LEFT       -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+RIGHT      -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+ABC        -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+V/M        -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+STAR       -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+HASH       -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+0          -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+1          -> = | Scan { slot: 0, on: false }
+2          -> = | Scan { slot: 0, on: false }
+3          -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+4          -> = | Scan { slot: 0, on: false }
+5          -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+6          -> = | Scan { slot: 0, on: false }
+7          -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+8          -> = | Scan { slot: 0, on: false }
+9          -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+SIDE1      -> = | Scan { slot: 0, on: false }; Monitor { slot: 0, on: true }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold MENU  -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true } | toast "No options here" ""
+hold BACK  -> Home | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; VoxScreen(true); Scan { slot: 0, on: false }; Counter(false); TuneSlot { slot: 0, freq: 14652000 }; SlotParam { slot: 0, param: Mode, value: 0 }; TuneSlot { slot: 0, freq: 14652000 }; SlotParam { slot: 0, param: Mode, value: 0 }; SlotParam { slot: 0, param: Bandwidth, value: 0 }; SlotParam { slot: 0, param: Squelch, value: 4 }; SlotParam { slot: 0, param: RxTone, value: 0 }; SlotParam { slot: 0, param: TxTone, value: 1000 }; SlotParam { slot: 0, param: Offset, value: -60000 }; SlotParam { slot: 0, param: Power, value: 0 }; SlotParam { slot: 0, param: BusyLock, value: 0 }; SlotParam { slot: 0, param: Reverse, value: 0 }; SlotParam { slot: 0, param: Split, value: 0 }; SlotParam { slot: 0, param: EndTone, value: 0 }; SlotParam { slot: 0, param: Tail, value: 0 }; SlotParam { slot: 0, param: RxOnly, value: 0 }; TuneSlot { slot: 0, freq: 14652000 }; SlotParam { slot: 0, param: Mode, value: 0 }; SlotParam { slot: 0, param: Bandwidth, value: 0 }; SlotParam { slot: 0, param: Squelch, value: 4 }; SlotParam { slot: 0, param: RxTone, value: 0 }; SlotParam { slot: 0, param: TxTone, value: 1000 }; SlotParam { slot: 0, param: Offset, value: -60000 }; SlotParam { slot: 0, param: Power, value: 0 }; SlotParam { slot: 0, param: BusyLock, value: 0 }; SlotParam { slot: 0, param: Reverse, value: 0 }; SlotParam { slot: 0, param: Split, value: 0 }; SlotParam { slot: 0, param: EndTone, value: 0 }; SlotParam { slot: 0, param: Tail, value: 0 }; SlotParam { slot: 0, param: RxOnly, value: 0 } | toast "Scan stopped" ""
+hold UP    -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true } | toast "Skipped" "until scan restart"
+hold DOWN  -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold LEFT  -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold RIGHT -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold ABC   -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold V/M   -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold STAR  -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold HASH  -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true } | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 1     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 2     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 3     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 4     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 5     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 6     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 7     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 8     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold 9     -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold SIDE1 -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Monitor { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Monitor { slot: 0, on: false }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+hold SIDE2 -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15650000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15650000 }; ScanRangeSet { slot: 0, what: 1, f: 15650000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15655000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15655000 }; ScanRangeSet { slot: 0, what: 1, f: 15655000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15660000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15660000 }; ScanRangeSet { slot: 0, what: 1, f: 15660000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15665000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15665000 }; ScanRangeSet { slot: 0, what: 1, f: 15665000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15670000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15670000 }; ScanRangeSet { slot: 0, what: 1, f: 15670000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }
+PTT        -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15680000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15680000 }; ScanRangeSet { slot: 0, what: 1, f: 15680000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15645000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15645000 }; ScanRangeSet { slot: 0, what: 1, f: 15645000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true } | toast "Scanner" "receive only"
+knob +1    -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }
+knob -1    -> = | Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15630000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15630000 }; ScanRangeSet { slot: 0, what: 1, f: 15630000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15635000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15635000 }; ScanRangeSet { slot: 0, what: 1, f: 15635000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15640000 }; SlotParam { slot: 0, param: Mode, value: 0 }; ScanRangeSet { slot: 0, what: 0, f: 15640000 }; ScanRangeSet { slot: 0, what: 1, f: 15640000 }; ScanRangeSet { slot: 0, what: 2, f: 1 }; ScanRangeSet { slot: 0, what: 4, f: 10 }; ScanResume { slot: 0, code: 1 }; Scan { slot: 0, on: true }; Scan { slot: 0, on: false }
+
+## 77 C3c Map
+MENU       -> Home | TuneSlot { slot: 0, freq: 44420000 }; SlotParam { slot: 0, param: Mode, value: 1 }; SlotParam { slot: 0, param: Bandwidth, value: 1 }; SlotParam { slot: 0, param: Squelch, value: 4 }; SlotParam { slot: 0, param: RxTone, value: 0 }; SlotParam { slot: 0, param: TxTone, value: 32787 }; SlotParam { slot: 0, param: Offset, value: 500000 }; SlotParam { slot: 0, param: Power, value: 0 }; SlotParam { slot: 0, param: BusyLock, value: 0 }; SlotParam { slot: 0, param: Reverse, value: 0 }; SlotParam { slot: 0, param: Split, value: 0 }; SlotParam { slot: 0, param: EndTone, value: 0 }; SlotParam { slot: 0, param: Tail, value: 0 }; SlotParam { slot: 0, param: RxOnly, value: 0 }; VoxScreen(true) | toast "Slot A" "Downtown DCS"
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> =
+1          -> =
+2          -> =
+3          -> =
+4          -> =
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> Home | TxPlan { tx: 14592000, region: 0, extend: false, confirmed: false }; Transmit { slot: 0, on: true }; Transmit { slot: 0, on: false }; PauseWatch(30); VoxScreen(true)
+knob +1    -> =
+knob -1    -> =
+
+## 78 B29 More tools
+MENU       -> = | Scan { slot: 1, on: false }; Scan { slot: 2, on: false }
+BACK       -> Home | VoxScreen(true)
+UP         -> =
+DOWN       -> =
+LEFT       -> =
+RIGHT      -> =
+ABC        -> =
+V/M        -> =
+STAR       -> =
+HASH       -> =
+0          -> = | Scan { slot: 1, on: false }; Scan { slot: 2, on: false }
+1          -> = | Scan { slot: 1, on: false }; Scan { slot: 2, on: false }
+2          -> = | Scan { slot: 1, on: false }; Scan { slot: 2, on: false }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 14652000 }
+3          -> = | Scan { slot: 1, on: false }; Scan { slot: 2, on: false }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 15652500 }
+4          -> = | Scan { slot: 1, on: false }; Scan { slot: 2, on: false }; Scan { slot: 0, on: false }; TuneSlot { slot: 0, freq: 90687500 }
+5          -> =
+6          -> =
+7          -> =
+8          -> =
+9          -> =
+SIDE1      -> = | Monitor { slot: 0, on: true } | toast "Monitor" "on: tap SIDE1 again"
+SIDE2      -> =
+hold MENU  -> = | toast "No options here" ""
+hold BACK  -> Home | VoxScreen(true)
+hold UP    -> =
+hold DOWN  -> =
+hold LEFT  -> =
+hold RIGHT -> =
+hold ABC   -> =
+hold V/M   -> =
+hold STAR  -> =
+hold HASH  -> = | popup "Keypad locked" "* all · 0 all but PTT"
+hold 0     -> =
+hold 1     -> =
+hold 2     -> =
+hold 3     -> =
+hold 4     -> =
+hold 5     -> =
+hold 6     -> =
+hold 7     -> =
+hold 8     -> =
+hold 9     -> =
+hold SIDE1 -> = | Monitor { slot: 0, on: true }; Monitor { slot: 0, on: false }
+hold SIDE2 -> =
+PTT        -> = | toast "Scanner" "receive only"
+knob +1    -> =
+knob -1    -> =
+

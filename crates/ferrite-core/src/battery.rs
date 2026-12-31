@@ -21,6 +21,10 @@ const CURVE: [(u32, u8); 6] = [(7070, 5), (7250, 10), (7350, 20), (7510, 50), (8
 /// the speaker's amplifier is a load, not charge gone, and on the curve's flat stretch it showed as points. Not above a
 /// full pack's voltage, so a pack off the charger comes down as fast as before.
 const SAG_MV: u32 = 50;
+/// PWR-22.4: the sag cap lasts this long. A drop that stays more than [`SAG_MV`] below the slow average after that
+/// is the pack under the receiver's load, and the slow average follows it. The cable `ui` millivolts are the live
+/// PA1 reading; the percentage follows this slow average.
+pub const SAG_HOLD_MS: u32 = 60_000;
 /// A new reading is taken at most this often (the Radio task reads PA1 every 2 s).
 pub const SAMPLE_MS: u32 = 2_000;
 /// Held this long after an unkey: the pack recovers from the transmit sag.
@@ -63,6 +67,82 @@ pub fn percent(g: &Gauge, raw: u16) -> u8 {
         (x0, p0) = (x, p);
     }
     100
+}
+
+/// Charging from the pack voltage. The RT-950 Pro exposes battery volts on PA1 and no charger-detect pin.
+/// A smoothed reading that rises by [`CHARGE_RISE_MV`] over [`CHARGE_WINDOW_MS`], without falling on the way,
+/// counts as charging. It stays set until the smoothed reading falls [`CHARGE_FALL_MV`] below the peak and
+/// stays there for [`CHARGE_FALL_MS`].
+pub const CHARGE_WINDOW_MS: u32 = 180_000;
+pub const CHARGE_RISE_MV: u16 = 40;
+pub const CHARGE_FALL_MV: u16 = 20;
+pub const CHARGE_FALL_MS: u32 = 60_000;
+const CHARGE_SAMPLE_MS: u32 = 10_000;
+const CHARGE_NOISE_MV: u16 = 12;
+
+/// Voltage-trend charging detector.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Charge {
+    avg: u16,
+    win_mv: u16,
+    win_at: u32,
+    peak: u16,
+    fall_at: u32,
+    last: u32,
+    charging: bool,
+}
+
+impl Charge {
+    /// `mv` is the pack voltage in millivolts. `keyed` freezes the trend: transmit sag is not a discharge.
+    pub fn update(&mut self, mv: u16, now: u32, keyed: bool) -> bool {
+        if mv == 0 || keyed {
+            return self.charging;
+        }
+        if self.last != 0 && now.wrapping_sub(self.last) < CHARGE_SAMPLE_MS {
+            return self.charging;
+        }
+        self.last = now;
+        self.avg = if self.avg == 0 { mv } else { ((self.avg as u32 * 3 + mv as u32) / 4) as u16 };
+        if !self.charging {
+            if self.win_at == 0 || self.avg.saturating_add(CHARGE_NOISE_MV) < self.win_mv {
+                self.win_mv = self.avg;
+                self.win_at = now;
+            } else if now.wrapping_sub(self.win_at) >= CHARGE_WINDOW_MS {
+                // A flat or falling window is not a charge. The bolt follows this flag.
+                if self.avg >= self.win_mv.saturating_add(CHARGE_RISE_MV) && self.avg > self.win_mv {
+                    self.charging = true;
+                    self.peak = self.avg;
+                    self.fall_at = 0;
+                }
+                self.win_mv = self.avg;
+                self.win_at = now;
+            }
+        } else {
+            if self.avg > self.peak {
+                self.peak = self.avg;
+            }
+            // Still charging only while the smoothed voltage holds near the peak. A flat reading below
+            // the peak, or a fall, clears the bolt after CHARGE_FALL_MS.
+            let holding = self.avg.saturating_add(CHARGE_NOISE_MV) >= self.peak;
+            if !holding || self.avg.saturating_add(CHARGE_FALL_MV) < self.peak {
+                if self.fall_at == 0 {
+                    self.fall_at = now;
+                } else if now.wrapping_sub(self.fall_at) >= CHARGE_FALL_MS {
+                    self.charging = false;
+                    self.win_mv = self.avg;
+                    self.win_at = now;
+                    self.fall_at = 0;
+                }
+            } else {
+                self.fall_at = 0;
+            }
+        }
+        self.charging
+    }
+
+    pub fn charging(&self) -> bool {
+        self.charging
+    }
 }
 
 /// The status bar icon's fill, 1-4 (SBAR-9).
@@ -124,6 +204,8 @@ pub struct Battery {
     level: u8,
     /// Since when the few seconds' average has been above what `level` says.
     clear_since: Option<u32>,
+    /// Since when the few seconds' average has stayed more than [`SAG_MV`] below the slow average.
+    sag_since: Option<u32>,
 }
 
 /// `t` has come by `now` (wrapping ms).
@@ -163,13 +245,29 @@ impl Battery {
                 self.slow = a << 4;
                 self.pct = percent(g, ((self.slow + 128) >> 8) as u16);
                 self.step = None;
+                self.sag_since = None;
             } else {
                 let a = a << 4;
                 self.slow = if a >= self.slow {
+                    self.sag_since = None;
                     self.slow + (a - self.slow) / SLOW_DIV
                 } else {
-                    let most = if self.slow > (FULL_MV * 160 / 482) << 8 { u32::MAX } else { (SAG_MV * 160 / 482) << 8 };
-                    self.slow - (self.slow - a).min(most) / SLOW_DIV
+                    let gap = self.slow - a;
+                    let full = (FULL_MV * 160 / 482) << 8;
+                    let sag = (SAG_MV * 160 / 482) << 8;
+                    let capped = self.slow <= full && gap > sag;
+                    let most = if capped {
+                        let since = *self.sag_since.get_or_insert(now);
+                        if now.wrapping_sub(since) >= SAG_HOLD_MS {
+                            u32::MAX
+                        } else {
+                            sag
+                        }
+                    } else {
+                        self.sag_since = None;
+                        u32::MAX
+                    };
+                    self.slow - gap.min(most) / SLOW_DIV
                 };
                 self.walk(percent(g, ((self.slow + 128) >> 8) as u16), now);
             }
@@ -336,6 +434,31 @@ mod tests {
             assert!(s.pct.abs_diff(want) <= 6, "{mv} mV: shows {}, the curve {want}", s.pct);
             last = s.pct;
         }
+    }
+
+    /// A sustained receiver-load drop: the live reading stays near 8025 mV (about 90 % on the curve) while the
+    /// shown percentage was 99. The cable `ui` millivolts are that live reading. Within a few minutes the
+    /// percentage reaches the curve for it.
+    #[test]
+    fn a_sustained_rx_drop_reaches_the_curve() {
+        let g = Gauge::defaults();
+        let (mut b, mut t) = settled(&g, 8140);
+        let p0 = b.update(&g, raw_mv(8140), t, false).unwrap().pct;
+        assert!(p0 >= 97, "settled high: {p0}");
+        let want = percent(&g, raw_mv(8025));
+        assert!(want <= 92, "8025 mV is near 90 % on the curve: {want}");
+        let start = t;
+        let mut at_two = p0;
+        let mut last = p0;
+        while t - start < 6 * 60 * 1000 {
+            t += SAMPLE_MS;
+            last = b.update(&g, raw_mv(8025), t, false).unwrap().pct;
+            if t - start == 2 * 60 * 1000 {
+                at_two = last;
+            }
+        }
+        assert!(at_two + 4 <= p0, "still near {p0} after two minutes: {at_two}");
+        assert!(last.abs_diff(want) <= DEADBAND, "{last}, the curve {want}, from {p0}");
     }
 
     /// PWR-22.4: a short dip (10 s, 300 mV: the speaker's amplifier on a loud signal) moves the number a point at
@@ -506,5 +629,65 @@ mod tests {
         assert_eq!((s(t(1)).low, s(t(1) - 1).low), (false, true));
         assert_eq!((s(t(0)).cutoff, s(t(0) - 1).cutoff), (false, true));
         assert_eq!(s(t(0)).pct, 0);
+    }
+
+    #[test]
+    fn charging_follows_a_steady_rise_and_holds_until_the_voltage_falls() {
+        let mut c = Charge::default();
+        let mut t = 0;
+        let mut mv = 7400u16;
+        for _ in 0..24 {
+            assert!(!c.update(mv, t, false), "a flat pack is not charging");
+            t += 10_000;
+        }
+        // About 20 mV every 10 s: more than 40 mV over three minutes.
+        for _ in 0..24 {
+            mv = mv.saturating_add(20);
+            c.update(mv, t, false);
+            t += 10_000;
+        }
+        assert!(c.charging(), "a steady rise is charging");
+        // A short dip does not clear it.
+        assert!(c.update(mv - 10, t, false), "a small dip does not clear charging");
+        t += 10_000;
+        // The smoother lags, so an 80 mV drop shows as about 30 mV on the average.
+        let low = mv - 80;
+        for _ in 0..14 {
+            c.update(low, t, false);
+            t += 10_000;
+        }
+        assert!(!c.charging(), "a sustained fall ends charging");
+    }
+
+    /// A flat or falling pack voltage is not charging, so the bolt stays off.
+    #[test]
+    fn flat_or_falling_voltage_is_not_charging() {
+        let mut c = Charge::default();
+        let mut t = 0;
+        for mv in [8049u16, 8030, 8010, 8001, 8020, 8015] {
+            for _ in 0..24 {
+                assert!(!c.update(mv, t, false), "flat or falling {mv} mV is not charging");
+                t += 10_000;
+            }
+        }
+        // A real rise still counts, and a later flat stretch below the peak clears it.
+        let mut mv = 7800u16;
+        for _ in 0..24 {
+            mv = mv.saturating_add(20);
+            c.update(mv, t, false);
+            t += 10_000;
+        }
+        assert!(c.charging(), "a steady rise is charging");
+        for _ in 0..8 {
+            c.update(mv, t, false);
+            t += 10_000;
+        }
+        assert!(c.charging(), "holding at the peak stays charging");
+        let held = mv - 40;
+        for _ in 0..16 {
+            c.update(held, t, false);
+            t += 10_000;
+        }
+        assert!(!c.charging(), "a flat voltage below the peak clears charging");
     }
 }

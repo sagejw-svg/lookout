@@ -121,6 +121,8 @@ pub enum Dest {
     FoxHunt,
     /// Activity scanner (MENU 0 4 9): labeled receive-only sweep.
     ActivityScan,
+    /// More tools (MENU 0 3 9 on the RT-950): the same list as launcher key 0.
+    MoreTools,
     /// B15: frequency counter (MENU 0 3 2).
     Counter,
     /// B17: an alert (SAME, DSC distress).
@@ -275,6 +277,7 @@ impl Dest {
             Acars => ("ACARS", "27b", "B26"),
             FoxHunt => ("Fox hunt", "-", "B27"),
             ActivityScan => ("Activity scan", "-", "B28"),
+            MoreTools => ("More tools", "-", "B29"),
             Counter => ("Frequency counter", "22", "B15"),
             Alert => ("Alert", "23", "B17"),
             Crossband => ("Crossband repeater", "19", "B18"),
@@ -359,7 +362,7 @@ impl Dest {
 }
 
 /// Every destination once (groups and lists by one example each), for tests and the screen inventory.
-pub const ALL: [Dest; 77] = {
+pub const ALL: [Dest; 78] = {
     use Dest::*;
     [
         Entry(1), ChannelEdit, Value(Item::Squelch), Tones, Text(super::text::TextFor::Callsign), PositionEntry, SaveChannel, AddRepeater, RangePreset,
@@ -369,13 +372,13 @@ pub const ALL: [Dest; 77] = {
         Browse, Zones, RangePresets, SkipList, Waypoints, WaypointGo, GpsPosition, HfRecent, Quick,
         Advanced, Group(5), Sub(9, 1), Status, About, Calibration, KeyTest, AdvSquelch, SsbConfirm, SsbPatch,
         LinkStatus, WriteProgress, PowerOff, EmptyBattery, Mailbox,
-        Group(1), Sub(4, 2), Value(Item::Power), FinishUpdate, Satellites, AutoReply, Sstv, Acars, AprsTraffic, SmartBeacon, FoxHunt, ActivityScan, Map,
+        Group(1), Sub(4, 2), Value(Item::Power), FinishUpdate, Satellites, AutoReply, Sstv, Acars, AprsTraffic, SmartBeacon, FoxHunt, ActivityScan, Map, MoreTools,
     ]
 };
 
 /// MENU 0 paths that open a screen or a third-level list (manual Appendix A). Every other path
 /// is a plain value, edited in its group's list.
-pub const MENU0: [(&[u8], Dest); 64 + 3 * cfg!(feature = "bt-audio") as usize] = [
+pub const MENU0: [(&[u8], Dest); 64 + cfg!(not(feature = "bt-audio")) as usize + 3 * cfg!(feature = "bt-audio") as usize] = [
     (&[1, 7], Dest::Sub(1, 7)),
     (&[1, 4], Dest::RangePresets),
     (&[1, 5], Dest::SkipList),
@@ -392,6 +395,8 @@ pub const MENU0: [(&[u8], Dest); 64 + 3 * cfg!(feature = "bt-audio") as usize] =
     (&[3, 6], Dest::Satellites), // SAT-1
     (&[3, 7], Dest::Sstv), // SSTV-1
     (&[3, 8], Dest::Acars), // ACARS-1
+    #[cfg(not(feature = "bt-audio"))]
+    (&[3, 9], Dest::MoreTools),
     (&[4, 1], Dest::EventLog),
     (&[4, 2], Dest::Sub(4, 2)),
     (&[4, 2, 1], Dest::Pages), // DEC-22
@@ -578,6 +583,7 @@ pub fn enter(dest: Dest, app: &mut App) -> Screen {
         Dest::Acars => super::acars::open(app),
         Dest::FoxHunt => super::fox::open(app),
         Dest::ActivityScan => super::sigint::open(app),
+        Dest::MoreTools => super::lookout_nav::open_more_tools(app),
         Dest::Alert => Screen::Alert(super::alert::Alert { silenced: false }),
         // Every destination has its own screen now; a new one shows the placeholder until it is built (in the
         // simulator: the radio's build stops here until the screen has its arm).

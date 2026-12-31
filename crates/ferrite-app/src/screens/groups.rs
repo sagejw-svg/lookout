@@ -92,31 +92,18 @@ macro_rules! cable_log {
     };
 }
 
-/// MENU 0 7 3 6: the RM-08's drive view's row, with `drive-view` only.
-#[cfg(feature = "drive-view")]
-macro_rules! drive_row {
+// RT-950 Tools has room for More tools. The RM-08 list is already nine rows with Bluetooth.
+#[cfg(not(feature = "bt-audio"))]
+macro_rules! more_tools_row {
     () => {
-        crate::z_drive::row!()
+        concat!("More tools||", txtc!("The same list as launcher key 0."), "\0")
     };
 }
-#[cfg(not(feature = "drive-view"))]
-macro_rules! drive_row {
-    () => {
-        ""
-    };
-}
-
 /// MENU 0 3 9: the RM-08's Bluetooth group's row in Tools, with its module (`bt-audio`) only.
 #[cfg(feature = "bt-audio")]
-macro_rules! bt_row {
+macro_rules! more_tools_row {
     () => {
         crate::z_bluetooth::row!()
-    };
-}
-#[cfg(not(feature = "bt-audio"))]
-macro_rules! bt_row {
-    () => {
-        ""
     };
 }
 
@@ -188,7 +175,7 @@ const G3: Items = items!(
     "Satellites||", txtc!("Passes, pointing and Doppler for FM satellites."),
     "SSTV||", txtc!("Receive and send pictures."),
     "ACARS||", txtc!("Aircraft data messages (on trial)."),
-    ; bt_row!() // the RM-08's Bluetooth module (UI-RULES rule 13: the radio's own group)
+    ; more_tools_row!() // RT-950: the same More tools list as launcher key 0
 );
 const G4: Items = items!(
     "Event log||", txtc!("Every decode and alert."),
@@ -227,11 +214,11 @@ const G6: Items = items!(
 const G7: Items = items!(
     "Theme|Dark|", txtc!("Dark, daylight, night red, cyberpunk or colour."),
     "Layout|Watch|", txtc!("What home shows."),
-    "Display|Bars|", txtc!("S-meter, power-on message, boot screen, airband 8.33 kHz names.", rm08 = "S-meter, power-on message, boot screen, airband 8.33 kHz names, drive view."),
+    "Display|Bars|", txtc!("S-meter, power-on message, boot screen, airband 8.33 kHz names."),
     "Backlight|15 s|", txtc!("Timeout, brightness, wake, dim."),
     "Sounds|Beep on|", txtc!("Key beep, volume, alert tones."),
     "LEDs|RX, TX, heartbeat|", txtc!("And a flash while the screen is dark."),
-    "Power saving|Level 1|", txtc!("Battery Save, Low Power Mode.", rm08 = "Low Power Mode, by the supply's voltage."),
+    "Power saving|Level 1|", txtc!("Battery Save, Low Power Mode.", rm08 = "None here: it runs on its supply."),
     "Auto power off|Off|", txtc!("Off after a time without key or signal."),
     "Menu timeout|30 s|", txtc!("An idle menu returns home."),
 );
@@ -350,7 +337,6 @@ pub(crate) const SUBS: [((u8, u8), Items); 25 + cfg!(feature = "bt-audio") as us
         "Boot screen|Logo|", txtc!("Logo, the owner card, or your picture after the logo."),
         "Picture time|2.5 s|", txtc!("How long your picture shows; any key skips it."),
         "Airband 8.33|ICAO name|", txtc!("8.33 kHz airband as ICAO name 118.010 or frequency 118.008."),
-        ; drive_row!()
     )),
     ((7, 4), items!(
         "Timeout|1 min|", txtc!("Backlight off after this."),
@@ -521,8 +507,9 @@ pub(crate) fn greyed(app: &App, p: &[u8]) -> Option<&'static str> {
     match p {
         [4, 5, ..] if !app.set.wx_region() => Some("US/CA only"), // WX-3
         [5, 6, 1] if app.kiss_holds_aprs().is_some() => app.kiss_holds_aprs(), // KISS-10, LINK-83 (0 5 3 stays open)
-        [7, 7, 1] if crate::NO_BSAVE => Some(crate::NO_BSAVE_WHY), // Battery Save: the RM-08 has none (13.8 V)
-        [7, 7, 2 | 3] if ferrite_core::model::NO_LPM => Some(crate::NO_BSAVE_WHY), // Low Power Mode: none on the RM-08
+        // Power saving, Battery Save and Low Power Mode: the RM-08 has neither (13.8 V), so its row is greyed too
+        [7, 7] | [7, 7, 1] if crate::NO_BSAVE => Some(crate::NO_BSAVE_WHY),
+        [7, 7, 2 | 3] if ferrite_core::model::NO_LPM => Some(crate::NO_BSAVE_WHY),
         [8, 8, 5] if !app.radio.tx_built => Some("not in this build"), // TX-48
         [8, 8, 5] if ferrite_core::model::DRY_ONLY => Some(DRY_ONLY_WHY), // TX-48: the RM-08 transmits dry only
         [8, 8, 5] if app.remote_in => Some("on the radio only"), // TX-48: never the link's (LINK-19)
@@ -548,7 +535,7 @@ pub(crate) fn greyed_on_menu(app: &App, p: &[u8]) -> Option<&'static str> {
         [7, 1, 2] if app.set.theme != ferrite_ui::theme::COLOR => Some("Colour theme only"),
         // DISP-16 on the RM-08: the light is full or off (its PWM is heard in the receiver); the setting is kept for
         // dumps and Console, the hardware ignores it (`hal::backlight::set`)
-        [7, 4, 2] if ferrite_core::model::NO_DIMMING => Some("full only"),
+        [7, 4, 2 | 6 | 7] if ferrite_core::model::NO_DIMMING => Some("full only"),
         // DISP-22: the RM-08 has no keypad light; kept for dumps and Console as Brightness is
         [7, 4, 5] if ferrite_core::model::NO_KEYPAD_LIGHT => Some(crate::NO_BSAVE_WHY),
         // BOOT-20.3: kept, and set from the terminal and Console, whatever the boot screen is
@@ -645,9 +632,6 @@ enum At {
     /// ([`crate::z_bluetooth`]).
     #[cfg(feature = "bt-audio")]
     Bt(u8),
-    /// The RM-08's drive view (0 7 3 6), in a spare byte ([`Settings::drive`]).
-    #[cfg(feature = "drive-view")]
-    Drive,
 }
 
 impl Setting {
@@ -674,8 +658,6 @@ impl Setting {
             At::Bt(2) => crate::z_bluetooth::use_byte(s),
             #[cfg(feature = "bt-audio")]
             At::Bt(_) => crate::z_bluetooth::ptt_byte(s),
-            #[cfg(feature = "drive-view")]
-            At::Drive => s.drive(),
         }
     }
 
@@ -701,8 +683,6 @@ impl Setting {
             At::Bt(2) => crate::z_bluetooth::set_use(s, v),
             #[cfg(feature = "bt-audio")]
             At::Bt(_) => crate::z_bluetooth::set_ptt(s, v),
-            #[cfg(feature = "drive-view")]
-            At::Drive => s.set_drive(v),
         }
     }
 }
@@ -884,7 +864,7 @@ pub(crate) fn all_values() -> std::vec::Vec<([u8; 3], std::vec::Vec<std::string:
 /// that change only on the radio: PIN, region, Extend TX), and for most of them all the menu needs. A new
 /// setting is one row here (and its field, default and place in `persist.rs`).
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
-static SETTINGS: [Setting; 117 + cfg!(feature = "bench") as usize + 5 * cfg!(feature = "bt-audio") as usize + cfg!(feature = "drive-view") as usize] = [
+static SETTINGS: [Setting; 117 + cfg!(feature = "bench") as usize + 5 * cfg!(feature = "bt-audio") as usize] = [
     field!([1, 1, 0], special),
     field!([1, 2, 0], special),
     field!([1, 3, 0], scan_prio: u8, Kind::Round(SCAN_PRIOS, prio_text), Nothing),
@@ -959,8 +939,6 @@ static SETTINGS: [Setting; 117 + cfg!(feature = "bench") as usize + 5 * cfg!(fea
     field!([7, 3, 3], boot_card: u8, pick!(BOOT_SCREENS), Nothing),
     field!([7, 3, 4], picture_time: u8, pick!(PICTURE_TIMES), Nothing), // BOOT-20.3
     field!([7, 3, 5], air_freq: bool, Kind::Flip(&AIR_833), Nothing), // VFO-18.3
-    #[cfg(feature = "drive-view")]
-    Setting { path: [7, 3, 6], kind: Kind::Pick(&DRIVE_VIEWS), at: At::Drive, tell: Tell::Nothing }, // the RM-08's drive view
     field!([7, 4, 1], backlight: u8, Kind::Round(BACKLIGHT_TIMES.len() as u8, backlight_text), Nothing),
     field!([7, 4, 2], special),
     field!([7, 4, 3], tx_light: bool, Kind::Flip(&ON_OFF), Nothing),
@@ -1060,7 +1038,7 @@ pub(crate) const CW_ID_NO_CALL: &str = "set a callsign first";
 /// `set` (and so the link's `CMD`) gives the same reason instead of a bare "one of".
 pub(crate) fn refusal(app: &App, p: &[u8]) -> Option<&'static str> {
     match p {
-        [8, 6, 2] if app.set.callsign.as_bytes().is_empty() => Some(CW_ID_NO_CALL), // VOX-10
+        [8, 6, 2] if crate::data::callsign_missing(app.set.callsign.as_bytes()) => Some(CW_ID_NO_CALL), // VOX-10
         _ => None,
     }
 }
@@ -1587,7 +1565,7 @@ pub(crate) fn change(app: &mut App, p: &[u8], d: i32) -> bool {
         [8, 2] => return change(app, &[8, 2, 1], d),
         [8, 3] => return change(app, &[8, 3, 1], d),
         // VOX-10: CW ID needs a callsign
-        [8, 6, 2] if s.callsign.as_bytes().is_empty() => app.show_toast(b"CW ID", CW_ID_NO_CALL.as_bytes(), false),
+        [8, 6, 2] if crate::data::callsign_missing(s.callsign.as_bytes()) => app.show_toast(b"CW ID", CW_ID_NO_CALL.as_bytes(), false),
         [8, 8, 4] => set_extend(app, !app.set.extend_tx),
         // TX-48: the radio's own keys only, never the link's remote keys (also greyed for them).
         [8, 8, 5] if ferrite_core::model::DRY_ONLY => return false, // always on (greyed)
@@ -1791,7 +1769,7 @@ impl View for Group {
         (self.sub == 0).then_some("MenuGroup.png")
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         if self.sub == 0 {
             b.set(SHORT[(self.g as usize).clamp(1, 9) - 1].as_bytes());
         } else {
@@ -1837,7 +1815,7 @@ impl View for Group {
         if app.set_undo.is_some() || app.undo.is_some() {
             hints!("Knob" "Change", "*" "Undo", "BACK" "Back") // MENU-22
         } else {
-            hints!("Knob" "Change", "OK" "Open", "BACK" "Back")
+            hints!("OK" "Open", "UP" "Next", "BACK" "Back")
         }
     }
 }
@@ -2039,6 +2017,10 @@ pub(crate) fn open_path(app: &mut App, p: &[u8], name: &str, ok: bool) {
             if let Some(s) = super::sigint::open_checked(app, 22) {
                 app.open_screen(s);
             }
+        }
+        // OK opens the same picker the quick menu uses. The knob still steps the level.
+        [7, 7, 1] if ok => {
+            app.open(Dest::Value(Item::BatterySave));
         }
         _ => {
             if let Some(d) = nav::menu0(p) {

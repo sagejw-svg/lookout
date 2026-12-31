@@ -28,7 +28,7 @@ impl View for Coming {
         self.dest.name()
     }
 
-    fn title(self, _: &App, b: &mut Buf<10>) {
+    fn title(self, _: &App, b: &mut Buf<16>) {
         let mut h = Buf::<32>::new();
         self.dest.heading(&mut h);
         b.set(super::bar_title(h.as_bytes()));

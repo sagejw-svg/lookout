@@ -269,7 +269,7 @@ pub fn shift_text(c: &SlotCfg, long: bool, b: &mut Buf<16>) {
 }
 
 /// The shift for the big card's fixed shift slot (HOME-4): "+600k", "-5M", "SPLIT" (the card's header shows the
-/// split's TX frequency), with "R" in front while reversed ("R+600k", "R SPLIT"); empty for simplex. At most 7
+/// split's TX frequency), with "R" in front while reversed ("R+600k", "R SPLIT"); "S" for simplex. At most 7
 /// characters, the slot's width.
 pub fn shift_chip(c: &SlotCfg, b: &mut Buf<16>) {
     let mut o = Buf::<16>::new();
@@ -279,10 +279,23 @@ pub fn shift_chip(c: &SlotCfg, b: &mut Buf<16>) {
         offset_text(c.offset, false, &mut o);
     }
     b.clear();
-    if c.reverse && !o.is_empty() {
+    if o.is_empty() {
+        b.set(b"S");
+        return;
+    }
+    if c.reverse {
         b.push(if c.split { b"R " } else { b"R" });
     }
     b.push(o.as_bytes());
+}
+
+/// Drop a carried repeater shift when a VFO lands on a simplex segment. A shift the user sets while staying
+/// on that frequency is left alone: callers pass the frequency only when it changed.
+pub fn clear_carried_shift(c: &mut SlotCfg, f: Freq10) {
+    if ferrite_core::bandplan::simplex_segment(f) {
+        c.offset = 0;
+        c.split = false;
+    }
 }
 
 /// "146.520": MHz with three decimals.

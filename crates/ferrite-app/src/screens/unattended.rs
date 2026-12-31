@@ -1,5 +1,6 @@
 //! Unattended watch: the radio scans and identifies what it hears with nobody at the keys.
-//! Receive only. A long BACK ends the watch. The dark screen stays silent unless Listen dark is on.
+//! Receive only. A long BACK ends the watch. The speaker stays quiet unless Listen dark is on.
+//! The screen stays lit unless Screen dark is on.
 
 use super::sigint::{self, SigScan};
 use crate::screens::Screen;
@@ -10,12 +11,17 @@ use ferrite_core::lookout5;
 use ferrite_core::msg::{BroadcastCmd, LiveAll, RadioCmd};
 use ferrite_core::places;
 use ferrite_core::sigint as log;
-use ferrite_ui::fonts::{BODY, BODY_B};
+use ferrite_ui::assets::{DIG_17, DIG_26};
+use ferrite_ui::fonts::{BODY, BODY_B, TITLE};
 use ferrite_ui::gfx::*;
 use ferrite_ui::panel::{Panel, W};
 use ferrite_ui::text::Buf;
 use ferrite_ui::widgets as w;
 use ufmt::uwrite;
+
+/// Activity strip: 24 samples, newest on the right. Kept short so the UI task's RAM leaves the stack its margin.
+const WF_COLS: usize = 24;
+const LIVE_HITS: usize = 3;
 
 /// Steps in one rotation. NOAA is skipped when Scan WX is off.
 pub const STEPS: u8 = 8;
@@ -50,6 +56,22 @@ pub struct Run {
     pub restart_ask: bool,
     /// Summary lists the highest hit count first. Off lists the longest open time first.
     pub sort_count: bool,
+    /// Last frequency that raised an alert, and when.
+    pub alert_f: Freq10,
+    pub alert_at: u32,
+    /// Alerts that beeped or blinked during this watch.
+    pub alert_n: u8,
+    /// Milliseconds when this watch started. Step changes overwrite `since`.
+    pub started: u32,
+    /// Rotations finished. The first pass is 1.
+    pub passes: u16,
+    /// RSSI history for the activity strip, oldest first.
+    pub wf: [u8; WF_COLS],
+    pub wf_n: u8,
+    pub wf_at: u32,
+    /// Sweep segment and frequency to resume when a scan step comes round again. Index 0 is step 0, index 1 is step 7.
+    pub scan_seg: [u16; 2],
+    pub scan_freq: [Freq10; 2],
 }
 
 impl Run {
@@ -78,6 +100,16 @@ impl Run {
             wake: false,
             restart_ask: false,
             sort_count: true,
+            alert_f: 0,
+            alert_at: 0,
+            alert_n: 0,
+            started: 0,
+            passes: 0,
+            wf: [0; WF_COLS],
+            wf_n: 0,
+            wf_at: 0,
+            scan_seg: [0; 2],
+            scan_freq: [0; 2],
         }
     }
 }
@@ -123,6 +155,8 @@ pub fn start(app: &mut App) {
     let r = run_mut(app);
     r.on = true;
     r.since = now;
+    r.started = now;
+    r.passes = 1;
     app.v5.dark = !app.prefs.unattended_screen;
     enter(app, 0);
 }
@@ -152,15 +186,34 @@ pub fn stop(app: &mut App, why: u8) {
     app.screen = Screen::ScanSig(s);
 }
 
+/// Marine DSC channel 70. A busy marina carrier sits here, so unattended ignores it.
+pub fn marine_dsc(freq: Freq10) -> bool {
+    freq.abs_diff(lookout5::DSC_FREQ) <= 2_500
+}
+
+/// One alert per frequency per 5 minutes, and at most 8 in a watch.
+const ALERT_GAP_MS: u32 = 5 * 60 * 1000;
+const ALERT_CAP: u8 = 8;
+
 /// A SAME or DSC alert jumps the rotation.
 pub fn interrupt(app: &mut App, freq: Freq10, rssi: i16) {
-    if !run(app).on {
+    if !run(app).on || marine_dsc(freq) {
+        return;
+    }
+    let now = app.now;
+    let same = run(app).alert_f.abs_diff(freq) <= 500;
+    let recent = run(app).alert_at != 0 && now.wrapping_sub(run(app).alert_at) < ALERT_GAP_MS;
+    if run(app).alert_n >= ALERT_CAP || (same && recent) {
+        note(app, freq, rssi, false);
         return;
     }
     note(app, freq, rssi, true);
-    let now = app.now;
-    run_mut(app).since = now;
-    run_mut(app).led_until = now.wrapping_add(4_000);
+    let r = run_mut(app);
+    r.since = now;
+    r.led_until = now.wrapping_add(4_000);
+    r.alert_f = freq;
+    r.alert_at = now;
+    r.alert_n = r.alert_n.saturating_add(1);
 }
 
 fn dwell_ms(app: &App) -> u32 {
@@ -174,7 +227,11 @@ fn enter(app: &mut App, step: u8) {
     }
     {
         let now = app.now;
+        let wrapped = run(app).on && run(app).started != 0 && step == 0 && run(app).step != 0;
         let r = run_mut(app);
+        if wrapped {
+            r.passes = r.passes.saturating_add(1);
+        }
         r.step = step;
         r.since = now;
         r.paused_until = 0;
@@ -223,22 +280,50 @@ fn enter(app: &mut App, step: u8) {
         app.out.push(RadioCmd::Same(true));
     }
     app.v5.dark = !app.prefs.unattended_screen;
+    if step == 0 || step == 7 {
+        let i = if step == 0 { 0 } else { 1 };
+        s.seg = run(app).scan_seg[i];
+        app.sigint_from = run(app).scan_freq[i];
+    } else {
+        app.sigint_from = 0;
+    }
     app.screen = Screen::ScanSig(s);
+    close_open(app);
+}
+
+/// NOAA WX7 and the 2 m APRS channel, in 10 Hz units.
+pub fn watch_freq(step: u8) -> Freq10 {
+    if step == 4 { mhz(162) + 55_000 } else { mhz(144) + 39_000 }
+}
+
+fn remember_scan(app: &mut App, freq: Freq10) {
+    let step = run(app).step;
+    if step != 0 && step != 7 {
+        return;
+    }
+    let i = if step == 0 { 0 } else { 1 };
+    let seg = match app.screen {
+        Screen::ScanSig(s) => s.seg,
+        _ => 0,
+    };
+    let r = run_mut(app);
+    r.scan_seg[i] = seg;
+    r.scan_freq[i] = freq;
 }
 
 fn band_of(freq: Freq10) -> usize {
-    match freq / 100_000 {
-        1624..=1625 => 0,
-        1560..=1579 => 1,
-        4620..=4679 => 2,
-        1510..=1549 => 3,
-        1440..=1480 => 4,
-        2220..=2250 => 5,
-        4200..=4500 => 6,
-        1080..=1369 => 7,
-        500..=540 => 8,
-        9020..=9280 => 11,
-        _ => 9,
+    match ferrite_core::sigint::band_of(freq) {
+        ferrite_core::sigint::Band::Noaa => 0,
+        ferrite_core::sigint::Band::Marine => 1,
+        ferrite_core::sigint::Band::Gmrs => 2,
+        ferrite_core::sigint::Band::Murs => 3,
+        ferrite_core::sigint::Band::Ham2m => 4,
+        ferrite_core::sigint::Band::Ham125 => 5,
+        ferrite_core::sigint::Band::Ham70 => 6,
+        ferrite_core::sigint::Band::Air => 7,
+        ferrite_core::sigint::Band::Ham6 => 8,
+        ferrite_core::sigint::Band::Ism => 11,
+        ferrite_core::sigint::Band::Public | ferrite_core::sigint::Band::Wide => 9,
     }
 }
 
@@ -277,7 +362,7 @@ fn close_open(app: &mut App) {
 }
 
 fn note(app: &mut App, freq: Freq10, rssi: i16, alert: bool) {
-    if freq == 0 {
+    if freq == 0 || marine_dsc(freq) {
         return;
     }
     if run(app).open_f != 0 && run(app).open_f.abs_diff(freq) > 500 {
@@ -356,8 +441,9 @@ pub fn supervise(app: &mut App, live: &LiveAll) {
     }
     let slot = app.active;
     let lv = live.slots[slot as usize];
+    sample_activity(app, lv.rssi_raw);
     if lv.squelch_open || lv.carrier {
-        let wx = app.prefs.scan_wx && (162_400_000..=162_550_000).contains(&lv.freq);
+        let wx = app.prefs.scan_wx && (mhz(162) + 40_000..=mhz(162) + 55_000).contains(&lv.freq);
         let strong = lv.rssi_raw > -75;
         note(app, lv.freq, lv.rssi_raw, false);
         if strong || wx && lv.rssi_raw > -70 {
@@ -366,10 +452,6 @@ pub fn supervise(app: &mut App, live: &LiveAll) {
         }
     } else if run(app).open_f != 0 {
         close_open(app);
-    }
-    if app.v5.dsc_heard && run(app).step == 3 {
-        interrupt(app, lookout5::DSC_FREQ, lv.rssi_raw);
-        app.v5.dsc_heard = false;
     }
     if !run(app).learned && run(app).step == 0 && app.now.wrapping_sub(run(app).since) >= dwell_ms(app) {
         run_mut(app).learned = true;
@@ -385,16 +467,18 @@ pub fn supervise(app: &mut App, live: &LiveAll) {
             return;
         }
         let next = run(app).step.wrapping_add(1);
+        remember_scan(app, lv.freq);
         enter(app, next);
         return;
     }
     if app.now.wrapping_sub(run(app).since) >= dwell_ms(app) {
         let next = run(app).step.wrapping_add(1);
+        remember_scan(app, lv.freq);
         enter(app, next);
         return;
     }
     if matches!(run(app).step, 4 | 5) {
-        let freq = if run(app).step == 4 { mhz(162) + 550_000 } else { mhz(144) + 390_000 };
+        let freq = watch_freq(run(app).step);
         if !app.sigint_tuned || lv.freq != freq {
             app.out.push(RadioCmd::Scan { slot, on: false });
             app.out.push(RadioCmd::TuneSlot { slot, freq });
@@ -417,6 +501,7 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
     }
     // A tap wakes the summary. Hold BACK is handled above, from the dark screen and the lit one.
     if run(app).on && !run(app).wake && (app.v5.dark || app.prefs.unattended_screen) {
+        close_open(app);
         app.v5.dark = false;
         run_mut(app).wake = true;
         run_mut(app).restart_ask = false;
@@ -427,23 +512,43 @@ pub fn key(s: SigScan, app: &mut App, key: Key, long: bool) -> SigScan {
     }
     let mut s = s;
     match key {
-        Key::Exit | Key::Up if s.page == 40 => {
+        Key::Exit if s.page == 40 => {
             if run(app).on {
                 stop(app, 0);
             }
             s.page = 38;
             s.sel = 0;
         }
+        Key::Down if s.page == 40 && !run(app).restart_ask => {
+            let n = heard_n(app);
+            if n > 0 {
+                s.sel = super::lookout_nav::step_list(s.sel, n, true, false);
+            }
+        }
+        Key::Up if s.page == 40 && !run(app).restart_ask => {
+            let n = heard_n(app);
+            if n > 0 {
+                s.sel = super::lookout_nav::step_list(s.sel, n, false, false);
+            }
+        }
         Key::Left | Key::Right if s.page == 40 && !run(app).restart_ask => {
             let next = !run(app).sort_count;
             run_mut(app).sort_count = next;
+            s.sel = 0;
         }
         Key::Digit(3) if s.page == 40 && !long && !run(app).restart_ask => {
             app.sigint.reset_counts();
             app.show_toast(b"Counts reset", b"frequencies kept", false);
         }
         Key::Menu if s.page == 40 && run(app).restart_ask => start(app),
-        Key::Menu if s.page == 40 => run_mut(app).restart_ask = true,
+        Key::Digit(1) if s.page == 40 && !run(app).restart_ask => run_mut(app).restart_ask = true,
+        Key::Menu if s.page == 40 => {
+            if let Some(row) = heard_at(app, s.sel) {
+                listen_heard(app, row.freq);
+                return s;
+            }
+            run_mut(app).restart_ask = true;
+        }
         _ => {}
     }
     // While the watch is on, enter() may have moved the page. After Exit, keep the page this key chose.
@@ -474,13 +579,11 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, _freq: Freq10, _rssi: i
         return;
     }
     if s.page == 40 {
-        lcd.fill(0, 44, W, w::HINT_Y - 44, BG);
+        // Text fields paint their own background. A full clear every frame made the summary flicker.
         title(lcd, b"Unattended summary");
         let r = run(app);
         if r.restart_ask {
             line(lcd, 80, b"Restart the watch?");
-            line(lcd, 120, b"OK confirms");
-            line(lcd, 160, b"BACK Exit");
             return;
         }
         let mut b = Buf::<32>::new();
@@ -496,10 +599,12 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, _freq: Freq10, _rssi: i
         } else {
             line(lcd, 88, if r.sort_count { b"By count" } else { b"By time" });
         }
+        let n = heard_n(app);
+        let sel = if n == 0 { 0 } else { s.sel.min(n - 1) };
+        let first = super::lookout_nav::window_start(sel, n, 4);
         let mut y = 108;
-        let mut prev = None;
-        for _ in 0..4 {
-            let Some(row) = next_row(app, r.sort_count, prev) else {
+        for i in 0..4u16 {
+            let Some(row) = heard_at(app, first + i) else {
                 break;
             };
             let mut text = Buf::<40>::new();
@@ -507,14 +612,11 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, _freq: Freq10, _rssi: i
             text.push(b" ");
             text.push(places::shown(app.prefs.pack, row.freq).as_bytes());
             let _ = uwrite!(text, " x{} {}s", row.count, row.open_s);
-            line(lcd, y, text.as_bytes());
+            let (fg, bg) = super::lookout_nav::pick_colors(first + i == sel);
+            w::field(lcd, 8, W - 16, y, y + 20, y + 16, text.as_bytes(), &w::st(&BODY, fg, bg, Align::Left));
             y += 22;
-            prev = Some(row);
         }
-        line(lcd, 214, b"Left/Right sort");
-        line(lcd, 232, b"3 resets counts");
-        // The footer already says BACK Exit. This line stays above the extra hint row.
-        line(lcd, 250, b"OK Restart");
+        line(lcd, 232, b"1 restart  3 resets");
     }
 }
 
@@ -538,12 +640,14 @@ fn row_of(app: &App, freq: Freq10) -> Option<Row> {
         .unwrap_or(0);
     let logged = app.sigint.find(freq);
     let open_s = logged.map(|h| h.open_s).unwrap_or(0).max(session);
-    if open_s == 0 {
+    let count = logged.map(|h| h.count).unwrap_or(0);
+    // A hit that has not closed yet still belongs on the list. Hiding it made Hits and By count disagree.
+    if count == 0 && open_s == 0 {
         return None;
     }
     Some(Row {
         freq,
-        count: logged.map(|h| h.count).unwrap_or(1),
+        count: count.max(1),
         open_s,
     })
 }
@@ -555,6 +659,43 @@ fn ahead(a: Row, b: Row, by_count: bool) -> bool {
         b.open_s.cmp(&a.open_s).then(b.count.cmp(&a.count))
     };
     ord.then(a.freq.cmp(&b.freq)) == core::cmp::Ordering::Less
+}
+
+fn heard_n(app: &App) -> u16 {
+    let mut n = 0u16;
+    let mut prev = None;
+    while let Some(row) = next_row(app, run(app).sort_count, prev) {
+        n = n.saturating_add(1);
+        prev = Some(row);
+        if n == 64 {
+            break;
+        }
+    }
+    n
+}
+
+fn heard_at(app: &App, sel: u16) -> Option<Row> {
+    let mut prev = None;
+    for i in 0..=sel {
+        let row = next_row(app, run(app).sort_count, prev)?;
+        if i == sel {
+            return Some(row);
+        }
+        prev = Some(row);
+    }
+    None
+}
+
+/// Stop the watch, tune the heard frequency, and open the receiver.
+fn listen_heard(app: &mut App, freq: Freq10) {
+    if run(app).on {
+        stop(app, 0);
+    }
+    app.sigint_hold = None;
+    app.sigint_tuned = false;
+    app.out.push(RadioCmd::Scan { slot: app.active, on: false });
+    app.set_vfo(app.active, freq);
+    app.go_home();
 }
 
 /// The next summary row after `prev`, highest count or longest open time first.
@@ -604,32 +745,143 @@ fn band_edge(f: Freq10) -> bool {
     EDGES.iter().any(|&e| f.abs_diff(e) <= 2_500)
 }
 
-/// Lit watch: the rotation, the dwell left, the live level, and the latest hits.
-pub fn draw_live(app: &App, lcd: &mut impl Panel, freq: Freq10, rssi: i16) {
-    let r = run(app);
-    lcd.fill(0, 20, W, w::HINT_Y - 21, BG);
-    title(lcd, b"Unattended");
-    line(lcd, 48, step_name(r.step));
-    let mut f = Buf::<28>::new();
-    f.push(w::freq3(freq).as_bytes());
-    let _ = uwrite!(f, "  {} dBm", rssi);
-    line(lcd, 68, f.as_bytes());
-    let dwell = dwell_ms(app);
-    let gone = app.now.wrapping_sub(r.since);
-    let left = dwell.saturating_sub(gone) / 1000;
-    let mut d = Buf::<20>::new();
-    let _ = uwrite!(d, "Dwell {} s", left);
-    line(lcd, 88, d.as_bytes());
-    let mut c = Buf::<28>::new();
-    let _ = uwrite!(c, "Hits {} new {} al {}", r.hits, r.fresh, r.alerts);
-    line(lcd, 108, c.as_bytes());
-    let n = r.seen_n as usize;
-    let show = n.min(4);
-    for i in 0..show {
-        let hit = r.seen[n - show + i];
-        line(lcd, 132 + i as i32 * 18, w::freq3(hit).as_bytes());
+/// Record one RSSI column. The newest sample sits on the right.
+fn sample_activity(app: &mut App, rssi: i16) {
+    let now = app.now;
+    if run(app).wf_at != 0 && now.wrapping_sub(run(app).wf_at) < 250 {
+        return;
     }
-    line(lcd, 250, b"Hold BACK: Exit");
+    let level = w::meter_level(rssi);
+    let r = run_mut(app);
+    r.wf_at = now;
+    if (r.wf_n as usize) < WF_COLS {
+        r.wf[r.wf_n as usize] = level;
+        r.wf_n += 1;
+    } else {
+        r.wf.copy_within(1.., 0);
+        r.wf[WF_COLS - 1] = level;
+    }
+}
+
+fn top_band(r: &Run) -> &'static str {
+    let mut best = 0usize;
+    for i in 1..r.bands.len() {
+        if r.bands[i] > r.bands[best] {
+            best = i;
+        }
+    }
+    if r.bands[best] == 0 {
+        return "none";
+    }
+    // Public and 700/800 share slot 9; slot 10 stays unused.
+    const ORDER: [log::Band; 12] = [
+        log::Band::Noaa,
+        log::Band::Marine,
+        log::Band::Gmrs,
+        log::Band::Murs,
+        log::Band::Ham2m,
+        log::Band::Ham125,
+        log::Band::Ham70,
+        log::Band::Air,
+        log::Band::Ham6,
+        log::Band::Public,
+        log::Band::Wide,
+        log::Band::Ism,
+    ];
+    ORDER[best].name()
+}
+
+fn clock_text(clock: u16, out: &mut Buf<40>) {
+    if clock == 0xFFFF {
+        out.push(b"--:--");
+        return;
+    }
+    let _ = uwrite!(out, "{}:{}", ferrite_ui::text::Zero((clock / 60) as u32, 2), ferrite_ui::text::Zero((clock % 60) as u32, 2));
+}
+
+fn elapsed_text(ms: u32, out: &mut Buf<40>) {
+    let s = ms / 1000;
+    let h = s / 3600;
+    let m = (s / 60) % 60;
+    let sec = s % 60;
+    if h > 0 {
+        let _ = uwrite!(out, "{}:{}:{}", h, ferrite_ui::text::Zero(m, 2), ferrite_ui::text::Zero(sec, 2));
+    } else {
+        let _ = uwrite!(out, "{}:{}", ferrite_ui::text::Zero(m, 2), ferrite_ui::text::Zero(sec, 2));
+    }
+}
+
+/// Lit watch: frequency, band, signal, activity, last hits, totals, GPS, and battery.
+/// The page clear happens once, on entry. Later frames redraw the live rows.
+#[inline(never)]
+pub fn draw_live(app: &mut App, lcd: &mut impl Panel, freq: Freq10, rssi: i16) {
+    let step = run(app).step;
+    let elapsed = app.now.wrapping_sub(run(app).started) / 1000;
+    let mut text = Buf::<40>::new();
+    w::field(lcd, 8, 120, 22, 40, 36, b"Unattended", &w::st(&TITLE, TEXT, BG, Align::Left));
+    w::field(lcd, 128, 104, 22, 40, 36, step_name(step), &w::st(&BODY_B, TEXT, BG, Align::Right));
+    lcd.fill(8, 42, W - 16, 30, BG);
+    w::freq(lcd, 8, W - 8, 68, freq, &DIG_26, &DIG_17, FREQ, SUB, BG);
+    let label = places::shown(app.prefs.pack, freq);
+    let shown = if label.as_bytes().is_empty() { crate::slot::band_name(freq).as_bytes() } else { label.as_bytes() };
+    w::field(lcd, 8, 148, 74, 92, 88, shown, &w::st(&BODY_B, TEXT, BG, Align::Left));
+    w::field(lcd, 156, 76, 74, 92, 88, w::dbm_text(rssi).as_bytes(), &w::st(&BODY_B, TEXT, BG, Align::Right));
+    w::meter(lcd, 8, 96, None, w::meter_level(rssi), GREEN, BG);
+    let wf = run(app).wf;
+    let n = run(app).wf_n as usize;
+    text.clear();
+    for col in 0..WF_COLS {
+        let level = if col + n >= WF_COLS { wf[col + n - WF_COLS] } else { 0 };
+        text.push(if level == 0 { b"." } else if level < 10 { b"+" } else { b"#" });
+    }
+    line(lcd, 112, text.as_bytes());
+    text.clear();
+    let _ = uwrite!(text, "Hits {}  Alerts {}  Top {}", run(app).hits, run(app).alerts, top_band(run(app)));
+    line(lcd, 140, text.as_bytes());
+    // Newest last-seen first. Show this watch's last hits, newest at the top.
+    let since_s = run(app).started / 1000;
+    let mut recent = [(0 as Freq10, 0u16, 0xFFFFu16); LIVE_HITS];
+    let mut recent_n = 0usize;
+    for i in 0..app.sigint.len() {
+        let Some(h) = app.sigint.get(i) else { break };
+        if band_edge(h.freq) || h.last_s < since_s {
+            continue;
+        }
+        recent[recent_n] = (h.freq, h.count, h.last_clock);
+        recent_n += 1;
+        if recent_n == LIVE_HITS {
+            break;
+        }
+    }
+    for (i, hit) in recent.iter().enumerate() {
+        let (freq_i, count, clock) = if i < recent_n { *hit } else { (0, 0, 0xFFFF) };
+        text.clear();
+        if freq_i != 0 {
+            clock_text(clock, &mut text);
+            text.push(b" ");
+            text.push(w::freq3(freq_i).as_bytes());
+            text.push(b" ");
+            text.push(places::shown(app.prefs.pack, freq_i).as_bytes());
+            let _ = uwrite!(text, " x{}", count.max(1));
+        }
+        line(lcd, 160 + i as i32 * 18, text.as_bytes());
+    }
+    text.clear();
+    elapsed_text(elapsed * 1000, &mut text);
+    let _ = uwrite!(text, "  Pass {}", run(app).passes);
+    line(lcd, 234, text.as_bytes());
+    text.clear();
+    if app.gps_ok {
+        let _ = uwrite!(text, "GPS fix {}", app.gps_sats);
+    } else {
+        text.push(b"GPS --");
+    }
+    if app.batt_pct() == 255 {
+        text.push(b"  Batt --");
+    } else {
+        let _ = uwrite!(text, "  Batt {}%", app.batt_pct());
+    }
+    line(lcd, 254, text.as_bytes());
 }
 
 fn title(lcd: &mut impl Panel, text: &[u8]) {

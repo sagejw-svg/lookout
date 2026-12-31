@@ -16,7 +16,7 @@ use ferrite_ui::text::Buf;
 use ferrite_ui::widgets as w;
 use ufmt::uwrite;
 
-const TOOLS: [&[u8]; 10] = [
+const TOOLS: [&[u8]; 16] = [
     b"RDS survey",
     b"Triangulate",
     b"Yagi bearing",
@@ -27,11 +27,17 @@ const TOOLS: [&[u8]; 10] = [
     b"LoRa watch",
     b"Close Call",
     b"Unattended",
+    b"Calling",
+    b"Slot C",
+    b"Erase data",
+    b"Antenna A/B",
+    b"Quiet simplex",
+    b"Reverse check",
 ];
 
 /// Page each tools row opens. The rows and the page numbers are not the same sequence.
 /// Unattended opens its settings. The rotation itself is started from that page.
-const TOOL_PAGE: [u8; 10] = [25, 26, 27, 29, 30, 31, 32, 33, 21, 38];
+const TOOL_PAGE: [u8; 16] = [25, 26, 27, 29, 30, 31, 32, 33, 21, 38, 52, 53, 54, 55, 56, 57];
 
 /// Handle a key on a v5 page. Returns the updated scan state.
 pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -> SigScan {
@@ -41,24 +47,24 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
             s.page = 32;
         }
         Key::Exit if s.page == 24 => {
-            s.page = if matches!(app.lookout_from, 0 | 1) { 44 } else { 0 };
+            super::lookout_nav::return_up(app, &mut s, if matches!(app.lookout_from, 0 | 1) { 44 } else { 0 });
         }
         Key::Exit if s.page == 38 => {
             s.seg = 0;
             s.at = 0;
-            s.page = if matches!(app.lookout_from, 0 | 1) { 44 } else { 24 };
+            super::lookout_nav::return_up(app, &mut s, if matches!(app.lookout_from, 0 | 1) { 44 } else { 24 });
         }
         Key::Exit if s.page == 26 => {
             s.page = 25;
         }
         Key::Exit => {
             stop_tools(app);
-            s.page = if matches!(app.lookout_from, 0 | 1) { 44 } else { 24 };
+            super::lookout_nav::return_up(app, &mut s, if matches!(app.lookout_from, 0 | 1) { 44 } else { 24 });
         }
-        Key::Up if s.page == 24 => s.sel = (s.sel + 1).min(TOOLS.len() as u16 - 1),
-        Key::Down if s.page == 24 => s.sel = s.sel.saturating_sub(1),
-        Key::Up if s.page == 38 => s.sel = (s.sel + 1).min(8),
-        Key::Down if s.page == 38 => s.sel = s.sel.saturating_sub(1),
+        Key::Down if s.page == 24 => s.sel = super::lookout_nav::step_list(s.sel, TOOLS.len() as u16, true, false),
+        Key::Up if s.page == 24 => s.sel = super::lookout_nav::step_list(s.sel, TOOLS.len() as u16, false, false),
+        Key::Down if s.page == 38 => s.sel = super::lookout_nav::step_list(s.sel, 9, true, false),
+        Key::Up if s.page == 38 => s.sel = super::lookout_nav::step_list(s.sel, 9, false, false),
         Key::Menu if s.page == 38 && s.sel == 0 => {
             super::unattended::start(app);
             return match app.screen {
@@ -79,24 +85,24 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
             app.v5.lora_heard = false;
             app.sigint_tuned = false;
         }
-        Key::Up if s.page == 25 => {
+        Key::Down if s.page == 25 => {
             if app.v5.station_n == 0 {
                 app.v5.survey_pick = false;
             } else if !app.v5.survey_pick {
                 app.v5.survey_pick = true;
                 s.sel = 0;
             } else {
-                s.sel = (s.sel + 1).min(app.v5.station_n as u16 - 1);
+                s.sel = super::lookout_nav::step_list(s.sel, app.v5.station_n as u16, true, false);
             }
         }
-        Key::Down if s.page == 25 => {
+        Key::Up if s.page == 25 => {
             if app.v5.survey_pick && s.sel == 0 {
                 app.v5.survey_pick = false;
             } else if app.v5.survey_pick {
                 s.sel = s.sel.saturating_sub(1);
             }
         }
-        Key::Up | Key::Menu if s.page == 33 => {
+        Key::Menu if s.page == 33 => {
             app.v5.lora_sel = (app.v5.lora_sel + 1) % lookout5::LORA_PRESETS.len() as u8;
             app.v5.lora_heard = false;
             app.sigint_tuned = false;
@@ -105,16 +111,13 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
             app.v5.dsc_heard = false;
             app.sigint_tuned = false;
         }
-        Key::Up | Key::Menu if matches!(s.page, 26 | 32) => {
-            stop_tools(app);
-            s.page = 24;
-        }
-        Key::Up if matches!(s.page, 27..=31) => {
+        Key::Menu if matches!(s.page, 26 | 32) => {
             stop_tools(app);
             s.page = 24;
         }
         Key::Menu if s.page == 24 => {
-            let page = TOOL_PAGE[s.sel.min(9) as usize];
+            let page = TOOL_PAGE[s.sel.min(15) as usize];
+            super::lookout_nav::push_up(app, 24, s.sel);
             if page == 21 {
                 app.v5.close_from = 24;
                 s.hold = 0;
@@ -129,6 +132,15 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
             if page == 25 {
                 app.v5.survey_pick = false;
                 s.sel = 0;
+            }
+            if page >= 52 {
+                s.sel = 0;
+                s.hold = 0;
+                s.paused = false;
+                s.jump_back = 0;
+                s.close_look = false;
+                s.at = 0;
+                s.since = 0;
             }
         }
         Key::Menu if s.page == 25 => {
@@ -152,6 +164,7 @@ pub fn key(mut s: SigScan, app: &mut App, key: Key, store: &impl ChannelStore) -
         Key::Right if s.page == 28 => app.v5.heading = (app.v5.heading + 10) % 360,
         Key::Menu if s.page == 28 => {
             app.v5.peak = -127;
+            app.v5.peak_deg = app.v5.heading;
             app.v5.sweep_at = app.now;
             s.since = app.now;
         }
@@ -195,7 +208,7 @@ pub fn tick(mut s: SigScan, app: &mut App, live: &LiveAll) {
     }
     match s.page {
         25 | 26 => survey_tick(app, live),
-        27 => tri_tick(app, live, &s),
+        27 => tri_tick(app, live, &mut s),
         28 => bear_tick(app, live),
         29 => watch_tick(app, live, lookout5::DSC_FREQ, sigint::KIND_DSC),
         31 if app.v5.night_on => night_tick(app, live),
@@ -349,7 +362,7 @@ fn log_station(app: &mut App, st: Station) {
     app.sigint.queue_v5(sigint::KIND_RDS2, freq, st.rssi as i16, st.pi, app.now / 1000, st.gps, st.lat, st.lon, extra2);
 }
 
-fn tri_tick(app: &mut App, live: &LiveAll, s: &SigScan) {
+fn tri_tick(app: &mut App, live: &LiveAll, s: &mut SigScan) {
     let slot = app.active;
     let f = app.v5.tri_freq;
     if !app.sigint_tuned || live.slots[slot as usize].freq != f {
@@ -362,6 +375,7 @@ fn tri_tick(app: &mut App, live: &LiveAll, s: &SigScan) {
     let rssi = live.slots[slot as usize].rssi_raw;
     app.v5.note_read(Reading { lat: app.gps_lat, lon: app.gps_lon, rssi });
     app.sigint.queue_v5(sigint::KIND_TRI, f, rssi, 0, app.now / 1000, true, app.gps_lat, app.gps_lon, [0; 6]);
+    s.since = app.now;
 }
 
 fn bear_tick(app: &mut App, live: &LiveAll) {
@@ -377,6 +391,7 @@ fn bear_tick(app: &mut App, live: &LiveAll) {
     let rssi = live.slots[slot as usize].rssi_raw;
     if rssi > app.v5.peak {
         app.v5.peak = rssi;
+        app.v5.peak_deg = app.v5.heading;
     }
     if app.now.wrapping_sub(app.v5.sweep_at) < 4_000 {
         return;
@@ -407,6 +422,16 @@ fn watch_tick(app: &mut App, live: &LiveAll, freq: Freq10, kind: u8) {
     app.v5.sweep_at = app.now;
     let rssi = live.slots[slot as usize].rssi_raw;
     if rssi < -90 {
+        // The channel went quiet. The next burst may alert again.
+        if kind == sigint::KIND_DSC {
+            app.v5.dsc_heard = false;
+        } else {
+            app.v5.lora_heard = false;
+        }
+        return;
+    }
+    // One chime per burst. A busy carrier used to chime every 400 ms.
+    if kind == sigint::KIND_DSC && app.v5.dsc_heard {
         return;
     }
     let gps = app.prefs.gps_log && app.gps_ok;
@@ -414,12 +439,17 @@ fn watch_tick(app: &mut App, live: &LiveAll, freq: Freq10, kind: u8) {
     if kind == sigint::KIND_DSC {
         app.v5.dsc_heard = true;
         app.v5.night_dsc = app.v5.night_dsc.saturating_add(1);
-        app.show_toast(b"DSC watch", b"Ch 70 activity", true);
     } else {
+        if app.v5.lora_heard {
+            return;
+        }
         app.v5.lora_heard = true;
         app.v5.night_lora = app.v5.night_lora.saturating_add(1);
     }
-    app.out.push(RadioCmd::Chime { sound: app.aprs.sound.max(1), level: app.set.msg_level() });
+    // Unattended keeps the speaker quiet. The watch records the burst without a chime.
+    if !app.unattended.on {
+        app.out.push(RadioCmd::Chime { sound: app.aprs.sound.max(1), level: app.set.msg_level() });
+    }
 }
 
 fn lora_tick(app: &mut App, live: &LiveAll) {
@@ -499,7 +529,7 @@ pub fn draw(app: &App, lcd: &mut impl Panel, s: SigScan, live: &LiveAll) {
         24 => draw_tools(lcd, s),
         25 => draw_survey(app, lcd, s.sel),
         26 => draw_station(app, lcd, s),
-        27 => draw_tri(app, lcd, live),
+        27 => draw_tri(app, lcd, live, s.paused),
         28 => draw_bear(app, lcd),
         29 => draw_dsc(app, lcd, live),
         30 => draw_rpt(app, lcd),
@@ -525,8 +555,8 @@ fn draw_tools(lcd: &mut impl Panel, s: SigScan) {
     let first = (s.sel as usize).saturating_sub(visible - 1);
     for (row, name) in TOOLS.iter().enumerate().skip(first).take(visible) {
         let y = 48 + (row - first) as i32 * 22;
-        let color = if row as u16 == s.sel { BLUE } else { TEXT };
-        w::field(lcd, 8, W - 16, y, y + 20, y + 16, name, &w::st(&BODY, color, BG, Align::Left));
+        let (fg, bg) = super::lookout_nav::pick_colors(row as u16 == s.sel);
+        w::field(lcd, 8, W - 16, y, y + 20, y + 16, name, &w::st(&BODY, fg, bg, Align::Left));
     }
 }
 
@@ -565,16 +595,16 @@ fn draw_unattended(app: &App, lcd: &mut impl Panel, sel: u16) {
         (b"Dwell".as_slice(), dwell.as_bytes()),
         (b"Stop at".as_slice(), batt.as_bytes()),
         (b"Duty".as_slice(), if app.prefs.unattended_duty { b"On".as_slice() } else { b"Off".as_slice() }),
-        (b"Screen on".as_slice(), if app.prefs.unattended_screen { b"On".as_slice() } else { b"Off".as_slice() }),
+        (b"Screen dark".as_slice(), if app.prefs.unattended_screen { b"Off".as_slice() } else { b"On".as_slice() }),
         (b"Dim".as_slice(), if app.prefs.unattended_dim { b"On".as_slice() } else { b"Off".as_slice() }),
     ];
     let visible = 7usize;
     let first = (sel as usize).saturating_sub(visible - 1);
     for (i, (name, val)) in rows.iter().enumerate().skip(first).take(visible) {
         let y = 46 + (i - first) as i32 * 26;
-        let color = if sel as usize == i { BLUE } else { TEXT };
-        w::field(lcd, 8, 140, y, y + 22, y + 16, name, &w::st(&BODY, color, BG, Align::Left));
-        w::field(lcd, 148, 84, y, y + 22, y + 16, val, &w::st(&BODY, color, BG, Align::Left));
+        let (fg, bg) = super::lookout_nav::pick_colors(sel as usize == i);
+        w::field(lcd, 8, 140, y, y + 22, y + 16, name, &w::st(&BODY, fg, bg, Align::Left));
+        w::field(lcd, 148, 84, y, y + 22, y + 16, val, &w::st(&BODY, fg, bg, Align::Left));
     }
     if app.store_ro {
         line(lcd, 270, b"Bring-up: not saved");
@@ -602,7 +632,8 @@ fn draw_survey(app: &App, lcd: &mut impl Panel, sel: u16) {
         }
         let y = 74 + i as i32 * 20;
         if app.v5.survey_pick && i as u16 == sel {
-            w::field(lcd, 8, W - 16, y, y + 18, y + 14, row.as_bytes(), &w::st(&BODY, BLUE, BG, Align::Left));
+            let (fg, bg) = super::lookout_nav::pick_colors(true);
+            w::field(lcd, 8, W - 16, y, y + 18, y + 14, row.as_bytes(), &w::st(&BODY, fg, bg, Align::Left));
         } else {
             line(lcd, y, row.as_bytes());
         }
@@ -626,7 +657,7 @@ fn draw_station(app: &App, lcd: &mut impl Panel, s: SigScan) {
     line(lcd, 184, if st.gps { b"GPS stamped" } else { b"No GPS fix" });
 }
 
-fn draw_tri(app: &App, lcd: &mut impl Panel, live: &LiveAll) {
+fn draw_tri(app: &App, lcd: &mut impl Panel, live: &LiveAll, paused: bool) {
     title(lcd, b"Triangulate");
     let b = freq_mhz(app.v5.tri_freq);
     line(lcd, 50, b.as_bytes());
@@ -635,41 +666,99 @@ fn draw_tri(app: &App, lcd: &mut impl Panel, live: &LiveAll) {
     let _ = uwrite!(r, "RSSI {}  n {}", rssi, app.v5.read_n);
     line(lcd, 74, r.as_bytes());
     if let Some((lat, lon, rad)) = lookout5::estimate(&app.v5.reads[..app.v5.read_n as usize]) {
+        let mut dist = Buf::<16>::new();
+        crate::screens::gps::dist_u(rad, app.set.units, &mut dist);
         let mut e = Buf::<28>::new();
-        let _ = uwrite!(e, "est radius {} m", rad);
+        e.push(b"est radius ");
+        e.push(dist.as_bytes());
         line(lcd, 100, e.as_bytes());
         let cov = lookout5::coverage(&app.v5.reads[..app.v5.read_n as usize], lat, lon);
         let mut c = Buf::<28>::new();
         let _ = uwrite!(c, "directions {}/8", cov);
         line(lcd, 124, c.as_bytes());
         let _ = lon;
-    } else {
+    } else if !app.gps_ok {
+        // Same flag the GPS page's fix sets in note_gps. A missing estimate is not a missing fix.
         line(lcd, 100, b"Need a GPS fix");
+    } else if paused {
+        line(lcd, 100, b"Held");
+    } else if app.v5.read_n == 0 {
+        line(lcd, 100, b"No readings yet");
+    } else {
+        line(lcd, 100, b"Need more readings");
     }
     line(lcd, 160, b"Rough centre, not a fix");
-    line(lcd, 184, b"OK starts logging");
 }
 
 fn draw_bear(app: &App, lcd: &mut impl Panel) {
     title(lcd, b"Yagi bearing");
     let mut b = Buf::<28>::new();
     let _ = uwrite!(b, "Heading {}", app.v5.heading);
-    line(lcd, 52, b.as_bytes());
+    line(lcd, 48, b.as_bytes());
     let mut p = Buf::<28>::new();
-    let _ = uwrite!(p, "Peak {}  n {}", app.v5.peak, app.v5.bear_n);
-    line(lcd, 76, p.as_bytes());
-    if app.v5.bear_n >= 2 {
-        if let Some((lat, lon)) = lookout5::intersect(app.v5.bears[0], app.v5.bears[1]) {
-            line(lcd, 110, b"Bearings cross");
-            let _ = (lat, lon);
-        } else {
-            line(lcd, 110, b"Bearings do not cross");
-        }
+    if app.v5.peak > -127 {
+        let _ = uwrite!(p, "Peak {}  n {}", app.v5.peak, app.v5.bear_n);
     } else {
-        line(lcd, 110, b"OK sweep for peak");
+        let _ = uwrite!(p, "no peak yet  n {}", app.v5.bear_n);
     }
-    line(lcd, 150, b"Body shields the peak");
-    line(lcd, 174, b"Left/Right sets heading");
+    line(lcd, 68, p.as_bytes());
+    draw_rose(lcd, 120, 168, 52, app.v5.heading, (app.v5.peak > -127).then_some(app.v5.peak_deg));
+    let note: &[u8] = if app.v5.bear_n >= 2 {
+        if lookout5::intersect(app.v5.bears[0], app.v5.bears[1]).is_some() {
+            b"Bearings cross"
+        } else {
+            b"Bearings do not cross"
+        }
+    } else if app.v5.sweep_at != 0 {
+        b"Sweeping for a peak"
+    } else {
+        b"Turn for a peak"
+    };
+    line(lcd, 248, note);
+}
+
+/// North-up compass. The arrow is the current heading. The amber tick is the peak bearing.
+/// With no peak yet, a dim hollow tick sits on the current heading so the rose still shows a marker.
+fn draw_rose(lcd: &mut impl Panel, cx: i32, cy: i32, r: i32, heading: u16, peak: Option<u16>) {
+    let _rose = w::overlap_ok();
+    for deg in (0..360).step_by(10) {
+        let x = cx + crate::screens::lists::sin10(deg * 10) * r / 4096;
+        let y = cy - crate::screens::lists::cos10(deg * 10) * r / 4096;
+        lcd.fill(x, y, 2, 2, SUB);
+    }
+    for (deg, label) in [(0, b"N".as_slice()), (90, b"E"), (180, b"S"), (270, b"W")] {
+        let x = cx + crate::screens::lists::sin10(deg * 10) * (r + 12) / 4096;
+        let y = cy - crate::screens::lists::cos10(deg * 10) * (r + 12) / 4096;
+        w::field(lcd, x - 6, 12, y - 7, y + 8, y + 5, label, &w::st(&BODY_B, TEXT, BG, Align::Center));
+    }
+    ray(lcd, cx, cy, heading as i32, 6, r - 8, BLUE);
+    lcd.fill(cx - 2, cy - 2, 4, 4, TEXT);
+    if let Some(deg) = peak {
+        ray(lcd, cx, cy, deg as i32, r - 6, r + 4, AMBER);
+    } else {
+        hollow_tick(lcd, cx, cy, heading as i32, r);
+    }
+}
+
+/// Dim open tick: the peak marker's place, drawn hollow until a peak exists.
+fn hollow_tick(lcd: &mut impl Panel, cx: i32, cy: i32, deg: i32, r: i32) {
+    let s = crate::screens::lists::sin10(deg.rem_euclid(360) * 10);
+    let c = crate::screens::lists::cos10(deg.rem_euclid(360) * 10);
+    for step in [r - 6, r + 4] {
+        let x = cx + s * step / 4096;
+        let y = cy - c * step / 4096;
+        lcd.fill(x, y, 2, 2, SUB);
+    }
+}
+
+fn ray(lcd: &mut impl Panel, cx: i32, cy: i32, deg: i32, r0: i32, r1: i32, color: u16) {
+    let s = crate::screens::lists::sin10(deg.rem_euclid(360) * 10);
+    let c = crate::screens::lists::cos10(deg.rem_euclid(360) * 10);
+    for r in r0..=r1 {
+        let x = cx + s * r / 4096;
+        let y = cy - c * r / 4096;
+        lcd.fill(x, y, 2, 2, color);
+    }
 }
 
 fn draw_dsc(app: &App, lcd: &mut impl Panel, live: &LiveAll) {
@@ -698,7 +787,6 @@ fn draw_rpt(app: &App, lcd: &mut impl Panel) {
     } else {
         line(lcd, 52, b"Scan a repeater first");
     }
-    line(lcd, 140, b"OK saves receive memory");
     line(lcd, 164, b"Full image writes flash");
 }
 
@@ -709,7 +797,6 @@ fn draw_night(app: &App, lcd: &mut impl Panel) {
     let mut b = Buf::<28>::new();
     let _ = uwrite!(b, "Hits {}", app.sigint.len());
     line(lcd, 110, b.as_bytes());
-    line(lcd, 150, b"OK starts the watch");
     line(lcd, 174, b"Any key shows summary");
 }
 
